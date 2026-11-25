@@ -445,8 +445,7 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
 .wa-trust-box {
   padding: 12px 14px;
   background-color: #ffffff;
-  border: 1px solid var(--ni-alabaster-border-strong);
-  border-left: 4px solid var(--ni-whatsapp);
+  border: 1.5px solid var(--ni-whatsapp);
   font-size: 0.875rem;
   line-height: 1.5;
 }
@@ -852,7 +851,8 @@ html[data-senior-light='true'] .ala-price-row {
   gap: 2px;
   padding: 8px 12px;
   background-color: var(--ni-alabaster);
-  border-left: 4px solid var(--ni-royal);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
 }
 
 .withdrawal-voucher__protocol-code {

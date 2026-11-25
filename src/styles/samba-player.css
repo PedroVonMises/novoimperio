@@ -15,18 +15,18 @@
 .samba-deck {
   background-color: var(--ni-alabaster-elevated);
   border: 1.5px solid var(--ni-obsidian);
-  border-left: 5px solid var(--ni-royal);
   border-radius: var(--radius-sm);
   color: var(--ni-obsidian);
   overflow: hidden;
-  transition:
-    border-left-color var(--dur-med) var(--ease-editorial),
-    box-shadow var(--dur-med) var(--ease-editorial);
+  transition: box-shadow var(--dur-med) var(--ease-editorial);
 }
 
 .samba-deck--playing {
-  border-left-color: var(--ni-rose);
   box-shadow: var(--shadow-card-light);
+}
+
+.samba-deck--playing .samba-deck__topbar {
+  border-bottom-color: var(--ni-obsidian);
 }
 
 /* Top Editorial Bar */

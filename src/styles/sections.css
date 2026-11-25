@@ -411,8 +411,8 @@
 .samba-block {
   padding: var(--space-6);
   background-color: var(--ni-alabaster-elevated);
-  border: 1px solid var(--ni-alabaster-border);
-  border-left: 4px solid var(--ni-royal);
+  border: 1px solid var(--ni-alabaster-border-strong);
+  border-top: 2px solid var(--ni-obsidian);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -796,15 +796,12 @@ html[data-senior-light='true'] .ala-stock-note > svg {
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--ni-obsidian-border);
-  border-left: 3px solid transparent;
   padding: var(--space-5) var(--space-4);
   display: grid;
   grid-template-columns: 64px 104px minmax(0, 1fr) auto;
   gap: var(--space-4);
   align-items: center;
-  transition:
-    background-color var(--dur-fast) var(--ease-editorial),
-    border-left-color var(--dur-fast) var(--ease-editorial);
+  transition: background-color var(--dur-fast) var(--ease-editorial);
 }
 
 .history-row:hover {
@@ -813,7 +810,7 @@ html[data-senior-light='true'] .ala-stock-note > svg {
 
 .history-row--active {
   background-color: var(--ni-obsidian-elevated);
-  border-left-color: var(--ni-cerulean);
+  border-bottom-color: var(--ni-obsidian-border-strong);
 }
 
 .history-row__star {
@@ -966,7 +963,6 @@ html[data-senior-light='true'] .history-row__star--active > svg {
 .quadra-visit-form {
   background-color: var(--ni-alabaster-elevated);
   border: 1.5px solid var(--ni-alabaster-border-strong);
-  border-left: 4px solid var(--ni-royal);
   border-radius: var(--radius-sm);
   padding: var(--space-5);
   display: flex;
@@ -975,8 +971,8 @@ html[data-senior-light='true'] .history-row__star--active > svg {
 }
 
 .quadra-visit-confirmed {
+  background-color: var(--ni-alabaster);
   border-color: var(--ni-royal);
-  border-left-width: 4px;
 }
 
 .quadra-cal-grid {

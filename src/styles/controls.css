@@ -303,9 +303,10 @@
 
 [data-polarity='light'] .ni-error {
   color: var(--ni-obsidian);
-  background-color: rgba(255, 105, 180, 0.22);
-  border-left: 3px solid var(--ni-rose);
-  padding: 4px 8px;
+  background-color: rgba(255, 105, 180, 0.16);
+  border: 1px solid var(--ni-rose);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
 }
 
 @media (max-width: 599px) {
