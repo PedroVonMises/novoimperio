@@ -89,19 +89,10 @@ export function Enredo2027Section({
             </div>
           </dl>
 
-          <div className="samba-block">
-            <p className="t-eyebrow t-eyebrow--accent">SAMBA-ENREDO OFICIAL 2027</p>
-            <blockquote className="samba-block__quote">
-              “{ENREDO_2027.signatureRefrain}”
-            </blockquote>
-            <p className="muted" style={{ fontSize: '0.9375rem' }}>
-              <strong style={{ color: 'var(--ni-obsidian)' }}>Intérprete Oficial:</strong>{' '}
-              {ENREDO_2027.interpreter} ·{' '}
-              <strong style={{ color: 'var(--ni-obsidian)' }}>Compositores:</strong>{' '}
-              {ENREDO_2027.composers}.
-            </p>
-            <SambaAudioPlayer />
-          </div>
+          <SambaAudioPlayer
+            interpreter={ENREDO_2027.interpreter}
+            composers={ENREDO_2027.composers}
+          />
 
           <div className="media-frame enredo-cinema-frame">
             <img

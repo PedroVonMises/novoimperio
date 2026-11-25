@@ -738,10 +738,33 @@ html[data-senior-light='true'] .ala-stock-note > svg {
 
 .ocp-ledger__row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
   gap: var(--space-4);
+  align-items: start;
   padding-block: var(--space-5);
   border-bottom: 1px solid var(--ni-alabaster-border);
+}
+
+.ocp-ledger__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  background-color: var(--ni-alabaster-elevated);
+  border: 1.5px solid var(--ni-obsidian);
+  border-radius: var(--radius-sm);
+  color: var(--ni-royal);
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial);
+}
+
+.ocp-ledger__row:hover .ocp-ledger__icon {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: var(--ni-alabaster);
 }
 
 @media (max-width: 900px) {

@@ -7,6 +7,16 @@ import {
 } from '../_lib/catalog.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import type { PaymentMethod } from '../_lib/gateways/types.js';
+import { appendKpiEvent } from '../_lib/kpiStore.js';
+
+function sanitizeTrackingToken(raw: unknown, maxLen = 64): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = raw
+    .trim()
+    .replace(/[^A-Za-z0-9_.:-]/g, '')
+    .slice(0, maxLen);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
 
 interface ServerlessReq {
   method?: string;
@@ -26,6 +36,8 @@ interface CheckoutCreateBody {
   paymentMethod?: unknown;
   installments?: unknown;
   referralCode?: unknown;
+  sessionId?: unknown;
+  leadHash?: unknown;
   buyer?: {
     name?: unknown;
     cpf?: unknown;
@@ -63,6 +75,8 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
 
     const { items, totalQuantity, amountBrl } = cartResult.cart;
     const referralCode = sanitizeReferralCode(body.referralCode);
+    const sessionId = sanitizeTrackingToken(body.sessionId, 64);
+    const leadHash = sanitizeTrackingToken(body.leadHash, 64);
 
     const method: PaymentMethod =
       body.paymentMethod === 'CREDIT_CARD' || body.paymentMethod === 'BOLETO'
@@ -119,6 +133,18 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       referralCode,
       description,
       updatedAt: new Date().toISOString(),
+    });
+
+    await appendKpiEvent({
+      type: 'charge_created',
+      timestamp: new Date().toISOString(),
+      sessionId,
+      leadHash,
+      orderId: charge.orderId,
+      paymentMethod: method,
+      quantity: totalQuantity,
+      amountBrl: charge.amountBrl,
+      referralCode,
     });
 
     res.status(200).json({

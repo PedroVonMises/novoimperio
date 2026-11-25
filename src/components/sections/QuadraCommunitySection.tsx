@@ -6,6 +6,7 @@ import { ScrollReveal } from '../ui/MotionPrimitives';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
 import { buildWhatsAppUrl, PLACEHOLDER_CONTACTS } from '../../data/placeholders';
 import { fireImperialConfetti } from '../../utils/celebrate';
+import { setQuadraLeadHash, trackCheckoutEvent } from '../../utils/referral';
 import type { GalleryInspectItem } from './Enredo2027Section';
 
 interface QuadraCommunitySectionProps {
@@ -180,6 +181,12 @@ export function QuadraCommunitySection({
     } catch {
       // Ignore storage failures in private browsing
     }
+
+    setQuadraLeadHash(phoneDigits);
+    trackCheckoutEvent('quadra_lead_submitted', {
+      dateIso: selectedDate,
+      hour: selectedHour,
+    });
 
     setConfirmedLead(nextLead);
     fireImperialConfetti();

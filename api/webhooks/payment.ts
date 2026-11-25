@@ -1,6 +1,7 @@
 import { updateOrderStatus } from '../_lib/catalog.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import type { PaymentStatus } from '../_lib/gateways/types.js';
+import { appendKpiEvent } from '../_lib/kpiStore.js';
 
 interface ServerlessReq {
   method?: string;
@@ -168,6 +169,25 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     details.status,
     details.paidAt,
   );
+
+  if (details.status === 'PAID') {
+    const resolvedOrderId = updated?.orderId ?? details.orderId ?? details.providerChargeId;
+    const totalQuantity =
+      updated && updated.items.length > 0
+        ? updated.items.reduce((sum, item) => sum + item.quantity, 0)
+        : undefined;
+    const resolvedAmountBrl =
+      updated && updated.amountBrl > 0 ? updated.amountBrl : undefined;
+
+    await appendKpiEvent({
+      type: 'paid',
+      timestamp: updated?.paidAt ?? details.paidAt ?? new Date().toISOString(),
+      orderId: resolvedOrderId,
+      quantity: totalQuantity,
+      amountBrl: resolvedAmountBrl,
+      referralCode: updated?.referralCode,
+    });
+  }
 
   res.status(200).json({
     received: true,

@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/analytics/cron-snapshot",
+      "schedule": "0 */6 * * *"
+    }
+  ]
+}

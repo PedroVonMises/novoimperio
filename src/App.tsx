@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { HeroSection } from './components/sections/HeroSection';
@@ -17,6 +17,7 @@ import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import type { EditorialHighlight } from './data/news';
+import { trackCheckoutEvent } from './utils/referral';
 
 function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
   return {
@@ -48,6 +49,7 @@ export function App() {
   const [lightboxIndex, setLightboxIndex] = useState<number>(-1);
 
   const [activeArticle, setActiveArticle] = useState<EditorialHighlight | null>(null);
+  const pageViewSentRef = useRef(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -58,6 +60,11 @@ export function App() {
       } catch {
         // Ignore storage restrictions in private browsing modes
       }
+    }
+
+    if (!pageViewSentRef.current) {
+      pageViewSentRef.current = true;
+      trackCheckoutEvent('page_view');
     }
 
     const alaParam = params.get('ala')?.trim();
@@ -80,6 +87,7 @@ export function App() {
   }, []);
 
   const handleInspectAla = useCallback((ala: AlaItem) => {
+    trackCheckoutEvent('ala_detail_view', { alaId: ala.id, alaCode: ala.code });
     const allAlaItems = ALAS_2027.map(alaToInspectItem);
     const idx = Math.max(0, ALAS_2027.findIndex((item) => item.id === ala.id));
     setLightboxItems(allAlaItems);
