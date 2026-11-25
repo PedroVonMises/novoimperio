@@ -1,15 +1,20 @@
 import { useState } from 'react';
-import { ChevronDown, Star } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
-import { m, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import { SectionShell } from '../ui/SectionShell';
 import { ScrollReveal } from '../ui/MotionPrimitives';
+import { PavilionStar } from '../ui/PavilionStar';
 import { CHAMPIONSHIPS, SCHOOL_IDENTITY } from '../../data/heritage';
+import '../../styles/history-stars.css';
 
 export function HistoryTimelineSection() {
   const [activeYear, setActiveYear] = useState<number>(2022);
   const [listRef] = useAutoAnimate<HTMLDivElement>({ duration: 220 });
   const shouldReduceMotion = useReducedMotion();
+
+  const activeChampionship =
+    CHAMPIONSHIPS.find((item) => item.year === activeYear) ?? CHAMPIONSHIPS[CHAMPIONSHIPS.length - 1];
 
   return (
     <SectionShell id="historia" polarity="dark" ariaLabelledBy="historia-heading">
@@ -37,6 +42,44 @@ export function HistoryTimelineSection() {
         </div>
       </ScrollReveal>
 
+      <ScrollReveal delay={0.04}>
+        <div className="history-constellation-wrap">
+          <div className="history-constellation__caption">
+            <span className="t-eyebrow t-eyebrow--accent">CONSTELAÇÃO DO PAVILHÃO · 01–07</span>
+            <span className="history-constellation__summary" aria-live="polite">
+              Estrela {activeChampionship.order} · {activeChampionship.year} — “
+              {activeChampionship.enredo}”
+            </span>
+          </div>
+
+          <div
+            className="history-constellation"
+            role="group"
+            aria-label="Constelação interativa das sete estrelas do Grupo Especial"
+          >
+            {CHAMPIONSHIPS.map((item, idx) => {
+              const isActive = activeYear === item.year;
+              return (
+                <button
+                  key={item.year}
+                  type="button"
+                  className="history-constellation__btn"
+                  aria-pressed={isActive}
+                  aria-label={`Estrela ${item.order} de 07: ${item.year}, ${item.enredo}`}
+                  onClick={() => setActiveYear(item.year)}
+                >
+                  <PavilionStar active={isActive} size={24} delay={idx * 0.045} />
+                  <span className="history-constellation__year">{item.year}</span>
+                  <span className="history-constellation__idx" aria-hidden="true">
+                    {item.order}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </ScrollReveal>
+
       <ScrollReveal delay={0.08}>
         <div
           ref={listRef}
@@ -44,28 +87,30 @@ export function HistoryTimelineSection() {
           role="region"
           aria-label="Linha do tempo dos sete títulos do Grupo Especial"
         >
-          {CHAMPIONSHIPS.map((item) => {
+          {CHAMPIONSHIPS.map((item, idx) => {
             const isActive = activeYear === item.year;
             return (
               <button
                 key={item.year}
                 type="button"
-                className={`history-row ${isActive ? 'history-row--active' : ''}`.trim()}
+                className={`history-row history-row--indexed ${isActive ? 'history-row--active' : ''}`.trim()}
                 aria-expanded={isActive}
                 onClick={() => setActiveYear(item.year)}
               >
-                <m.span
-                  className={`history-row__star ${isActive ? 'history-row__star--active' : ''}`.trim()}
-                  animate={
-                    shouldReduceMotion
-                      ? { rotate: 0, scale: 1 }
-                      : { rotate: isActive ? 360 : 0, scale: isActive ? 1.15 : 1 }
-                  }
-                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <Star size={22} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="sr-only">Estrela {item.order}</span>
-                </m.span>
+                <span className="history-row__anchor">
+                  <span
+                    className={`history-row__order ${isActive ? 'history-row__order--active' : ''}`.trim()}
+                    aria-hidden="true"
+                  >
+                    {item.order}
+                  </span>
+                  <span
+                    className={`history-row__star ${isActive ? 'history-row__star--active' : ''}`.trim()}
+                  >
+                    <PavilionStar active={isActive} size={24} delay={idx * 0.04} />
+                    <span className="sr-only">Estrela {item.order}</span>
+                  </span>
+                </span>
                 <span className="history-row__year">{item.year}</span>
                 <span className="history-row__title">
                   <span>“{item.enredo}”</span>
@@ -78,7 +123,7 @@ export function HistoryTimelineSection() {
                   style={{
                     color: isActive ? 'var(--ni-cerulean)' : 'var(--ni-obsidian-muted)',
                     transform: isActive ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 160ms ease',
+                    transition: shouldReduceMotion ? 'none' : 'transform 160ms ease',
                   }}
                 />
                 {isActive && <span className="history-row__detail">{item.milestone}</span>}

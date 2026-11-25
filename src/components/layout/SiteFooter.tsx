@@ -2,7 +2,7 @@ import { ArrowUp, ExternalLink } from 'lucide-react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
-import { PLACEHOLDER_CONTACTS, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
+import { buildWhatsAppUrl, PLACEHOLDER_CONTACTS, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
 
 interface SiteFooterProps {
   onOpenRegistration: () => void;
@@ -42,6 +42,9 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
             <a href="#bateria" className="site-footer__link">Orquestra (O.C.P.)</a>
             <a href="#historia" className="site-footer__link">História & 7 Estrelas</a>
             <a href="#quadra" className="site-footer__link">Quadra em Caratoíra</a>
+            <a href="#projetos-sociais" className="site-footer__link">
+              Projetos Sociais & Shows O.C.P.
+            </a>
           </div>
 
           <div className="site-footer__col">
@@ -54,6 +57,18 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
               className="link-positive"
             >
               Instagram {SCHOOL_IDENTITY.instagramHandle}
+              <ExternalLink size={15} aria-hidden="true" />
+            </a>
+            <a
+              href={buildWhatsAppUrl(
+                `Olá, diretoria da ${SCHOOL_IDENTITY.shortName}! Gostaria de informações para contratar um show da ${SCHOOL_IDENTITY.bateriaAcronym} / evento.`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-positive"
+              data-assumed="true"
+            >
+              Contratar Show da O.C.P. / Eventos
               <ExternalLink size={15} aria-hidden="true" />
             </a>
             <p className="muted" style={{ fontSize: '0.875rem' }} data-assumed="true">

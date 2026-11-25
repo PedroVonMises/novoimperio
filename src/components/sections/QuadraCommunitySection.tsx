@@ -8,6 +8,7 @@ import { buildWhatsAppUrl, PLACEHOLDER_CONTACTS } from '../../data/placeholders'
 import { fireImperialConfetti } from '../../utils/celebrate';
 import { setQuadraLeadHash, trackCheckoutEvent } from '../../utils/referral';
 import type { GalleryInspectItem } from './Enredo2027Section';
+import '../../styles/history-stars.css';
 
 interface QuadraCommunitySectionProps {
   onOpenRsvp?: () => void;
@@ -451,6 +452,63 @@ export function QuadraCommunitySection({
           </div>
         </ScrollReveal>
       </div>
+
+      <ScrollReveal delay={0.12}>
+        <div
+          id="projetos-sociais"
+          className="quadra-institutional"
+          aria-labelledby="projetos-sociais-heading"
+        >
+          <div className="quadra-institutional__block">
+            <p className="t-eyebrow t-eyebrow--accent">AÇÃO COMUNITÁRIA · CARATOÍRA</p>
+            <h3 id="projetos-sociais-heading" className="t-h3">
+              Projetos Sociais & Transparência em Caratoíra
+            </h3>
+            <p className="muted" style={{ fontSize: '0.9375rem' }}>
+              Como associação cultural sem fins lucrativos enraizada na região de Santo Antônio, a{' '}
+              {SCHOOL_IDENTITY.fullName} mantém a quadra aberta à formação contínua de ritmistas,
+              aos ofícios manuais do barracão e à convivência intergeracional da{' '}
+              {SCHOOL_IDENTITY.communityName}.
+            </p>
+            <ul className="quadra-institutional__pillars" aria-label="Frentes comunitárias em Caratoíra">
+              <li>Formação de ritmistas na quadra</li>
+              <li>Ofício popular e barracão comunitário</li>
+              <li>Prestação de contas e apoio institucional</li>
+            </ul>
+            <p className="muted" style={{ fontSize: '0.875rem' }} data-assumed="true">
+              Parcerias culturais, apoio social e documentos institucionais podem ser solicitados
+              diretamente à diretoria pelo canal oficial de atendimento.
+            </p>
+          </div>
+
+          <div className="quadra-institutional__show-panel">
+            <p className="t-eyebrow t-eyebrow--accent">
+              APRESENTAÇÕES · {SCHOOL_IDENTITY.bateriaAcronym}
+            </p>
+            <h3 className="t-h3" style={{ fontSize: '1.375rem' }}>
+              Contratar Show da O.C.P. / Eventos
+            </h3>
+            <p className="muted" style={{ fontSize: '0.9375rem' }}>
+              Leve a cadência da {SCHOOL_IDENTITY.bateriaName} e segmentos da escola para eventos
+              corporativos, festivais culturais e celebrações no Espírito Santo.
+            </p>
+            <div className="quadra-institutional__actions">
+              <a
+                href={buildWhatsAppUrl(
+                  `Olá, diretoria da ${SCHOOL_IDENTITY.shortName}! Gostaria de consultar disponibilidade e orçamento para contratar um show da ${SCHOOL_IDENTITY.bateriaAcronym} / apresentação em evento.`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ni-btn ni-btn--proceed"
+                data-assumed="true"
+              >
+                Contratar Show da O.C.P. / Eventos
+                <ArrowUpRight size={17} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </ScrollReveal>
     </SectionShell>
   );
 }
