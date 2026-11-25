@@ -1,0 +1,371 @@
+/* ==========================================================================
+   PAVILION SEVEN STARS, HEADER CONSTELLATION & INSTITUTIONAL QUADRA STRIP
+   Isolated stylesheet (Wave 1B) — zero edits to existing core stylesheets.
+   ========================================================================== */
+
+/* --- 1. PavilionStar Vector Emblem & GPU Radial Halo --- */
+.pavilion-star {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ni-cerulean);
+  transition: color var(--dur-med) var(--ease-editorial);
+}
+
+.pavilion-star--active {
+  color: var(--ni-rose);
+}
+
+.pavilion-star__halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(49, 150, 206, 0.58) 0%,
+    rgba(49, 150, 206, 0) 70%
+  );
+  will-change: transform, opacity;
+}
+
+.pavilion-star--active .pavilion-star__halo {
+  background: radial-gradient(
+    circle,
+    rgba(255, 105, 180, 0.66) 0%,
+    rgba(255, 105, 180, 0) 72%
+  );
+}
+
+.pavilion-star__svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  overflow: visible;
+  will-change: transform;
+}
+
+.pavilion-star__fill {
+  fill: currentColor;
+}
+
+.pavilion-star__stroke {
+  fill: none;
+  stroke: currentColor;
+}
+
+/* --- 2. Synchronized 7-Star Constellation Bar (History Header) --- */
+.history-constellation-wrap {
+  margin-bottom: var(--space-10);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--ni-obsidian-border);
+}
+
+.history-constellation__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.history-constellation__summary {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ni-obsidian-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-constellation {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.history-constellation::before {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 24px;
+  height: 1px;
+  background-color: var(--ni-obsidian-border);
+  pointer-events: none;
+}
+
+.history-constellation__btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background-color: var(--ni-obsidian);
+  color: var(--ni-alabaster);
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial);
+}
+
+.history-constellation__btn:hover {
+  border-color: var(--ni-obsidian-border-strong);
+  background-color: var(--ni-obsidian-elevated);
+}
+
+.history-constellation__btn[aria-pressed='true'] {
+  border-color: var(--ni-rose);
+  background-color: var(--ni-obsidian-elevated);
+}
+
+.history-constellation__year {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--ni-obsidian-muted);
+}
+
+.history-constellation__btn[aria-pressed='true'] .history-constellation__year {
+  color: var(--ni-alabaster);
+}
+
+.history-constellation__idx {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  color: var(--ni-cerulean);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-constellation__btn[aria-pressed='true'] .history-constellation__idx {
+  color: var(--ni-rose);
+}
+
+/* --- 3. Editorial Index Anchor (01-07) + Star inside .history-row --- */
+.history-row.history-row--indexed {
+  grid-template-columns: 92px 104px minmax(0, 1fr) auto;
+}
+
+.history-row__anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.history-row__order {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ni-obsidian-muted);
+  min-width: 24px;
+  transition: color var(--dur-fast) var(--ease-editorial);
+}
+
+.history-row__order--active {
+  color: var(--ni-rose);
+  font-weight: 700;
+}
+
+/* --- 4. Senior Light Mode (AAA Contrast) & Senior Reading Mode --- */
+html[data-senior-light='true'] .pavilion-star {
+  color: var(--ni-royal);
+}
+
+html[data-senior-light='true'] .pavilion-star--active {
+  color: var(--ni-rose);
+}
+
+html[data-senior-light='true'] .pavilion-star--active .pavilion-star__stroke {
+  stroke: var(--ni-obsidian);
+  stroke-width: 2;
+}
+
+html[data-senior-light='true'] .pavilion-star__halo {
+  background: radial-gradient(
+    circle,
+    rgba(23, 105, 178, 0.24) 0%,
+    rgba(23, 105, 178, 0) 70%
+  );
+}
+
+html[data-senior-light='true'] .pavilion-star--active .pavilion-star__halo {
+  background: radial-gradient(
+    circle,
+    rgba(255, 105, 180, 0.34) 0%,
+    rgba(255, 105, 180, 0) 72%
+  );
+}
+
+html[data-senior-light='true'] .history-constellation-wrap {
+  border-bottom-color: var(--ni-alabaster-border-strong);
+}
+
+html[data-senior-light='true'] .history-constellation::before {
+  background-color: var(--ni-alabaster-border-strong);
+}
+
+html[data-senior-light='true'] .history-constellation__summary,
+html[data-senior-light='true'] .history-constellation__year,
+html[data-senior-light='true'] .history-row__order {
+  color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .history-constellation__idx {
+  color: var(--ni-royal);
+}
+
+html[data-senior-light='true'] .history-constellation__btn {
+  background-color: var(--ni-alabaster-elevated);
+  border-color: var(--ni-alabaster-border-strong);
+  color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .history-constellation__btn[aria-pressed='true'] {
+  border-color: var(--ni-obsidian);
+  background-color: var(--ni-alabaster);
+  box-shadow: inset 0 0 0 1px var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .history-constellation__btn[aria-pressed='true'] .history-constellation__idx,
+html[data-senior-light='true'] .history-row__order--active {
+  color: var(--ni-obsidian);
+  text-decoration: underline;
+  text-decoration-color: var(--ni-rose);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+html[data-senior='true'] .history-constellation__btn {
+  min-height: 88px;
+  padding: 12px 8px;
+}
+
+html[data-senior='true'] .pavilion-star__halo {
+  display: none;
+}
+
+/* --- 5. Quadra Institutional Strip: Projetos Sociais & Show O.C.P. --- */
+.quadra-institutional {
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--ni-alabaster-border-strong);
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-8) var(--space-12);
+  align-items: start;
+}
+
+.quadra-institutional__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.quadra-institutional__pillars {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--ni-obsidian);
+}
+
+.quadra-institutional__pillars li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quadra-institutional__pillars li::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--ni-royal);
+  flex-shrink: 0;
+}
+
+.quadra-institutional__show-panel {
+  padding: var(--space-5) var(--space-6);
+  background-color: var(--ni-alabaster-elevated);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.quadra-institutional__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+
+/* --- 6. Responsive Adjustments --- */
+@media (max-width: 900px) {
+  .history-constellation {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .history-constellation::before {
+    display: none;
+  }
+
+  .quadra-institutional {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+    margin-top: var(--space-10);
+  }
+}
+
+@media (max-width: 599px) {
+  .history-constellation {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .history-constellation__btn {
+    min-height: 68px;
+    padding: 8px 4px;
+  }
+
+  .history-row.history-row--indexed {
+    grid-template-columns: 68px 66px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .history-row__anchor {
+    gap: 6px;
+  }
+
+  .history-row__order {
+    font-size: 0.75rem;
+    min-width: 20px;
+  }
+
+  .quadra-institutional__show-panel {
+    padding: var(--space-4);
+  }
+
+  .quadra-institutional__actions > .ni-btn {
+    width: 100%;
+  }
+}
