@@ -1,0 +1,146 @@
+/* ==========================================================================
+   A.C.S.E.G.R.E.S. NOVO IMPÉRIO — DESIGN SYSTEM TOKENS
+   Strict 85–90% Monochrome Editorial Base + Locked Semantic Action Contract
+   ========================================================================== */
+
+:root {
+  /* === 1. Five Core Brand & Semantic Hex Tokens (Strict Lock) === */
+  --ni-obsidian: #121212;
+  --ni-alabaster: #F3F2F7;
+  --ni-royal: #1769B2;
+  --ni-cerulean: #3196CE;
+  --ni-rose: #FF69B4;
+
+  /* === 2. Derived Neutral Steps (Opacity-Only — Zero Hue Drift) === */
+  --ni-obsidian-elevated: #1A1A1C;
+  --ni-obsidian-surface: #1E1E21;
+  --ni-obsidian-border: rgba(243, 242, 247, 0.14);
+  --ni-obsidian-border-strong: rgba(243, 242, 247, 0.28);
+  --ni-obsidian-muted: rgba(243, 242, 247, 0.74);
+
+  --ni-alabaster-elevated: #FFFFFF;
+  --ni-alabaster-border: rgba(18, 18, 18, 0.14);
+  --ni-alabaster-border-strong: rgba(18, 18, 18, 0.30);
+  --ni-alabaster-muted: rgba(18, 18, 18, 0.78);
+
+  /* === 3. Semantic Scrim Tokens === */
+  --ni-scrim-dark-bottom: linear-gradient(
+    180deg,
+    rgba(18, 18, 18, 0) 0%,
+    rgba(18, 18, 18, 0.45) 52%,
+    rgba(18, 18, 18, 0.94) 100%
+  );
+  --ni-scrim-dark-left: linear-gradient(
+    90deg,
+    rgba(18, 18, 18, 0.94) 0%,
+    rgba(18, 18, 18, 0.74) 44%,
+    rgba(18, 18, 18, 0.14) 100%
+  );
+  --ni-scrim-dark-mobile: linear-gradient(
+    180deg,
+    rgba(18, 18, 18, 0.52) 0%,
+    rgba(18, 18, 18, 0.78) 32%,
+    rgba(18, 18, 18, 0.96) 76%
+  );
+  --ni-scrim-editorial-blue: linear-gradient(
+    180deg,
+    rgba(18, 18, 18, 0.06) 0%,
+    rgba(23, 105, 178, 0.62) 56%,
+    rgba(14, 34, 68, 0.96) 100%
+  );
+
+  /* === 4. Typography Families === */
+  --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* === 5. Type Scale (Desktop 1440px Baseline) === */
+  --text-h1: 4.5rem;      /* 72px */
+  --text-h2: 3rem;        /* 48px */
+  --text-h3: 1.75rem;     /* 28px */
+  --text-lead: 1.25rem;   /* 20px */
+  --text-body: 1rem;      /* 16px */
+  --text-ui: 0.9375rem;   /* 15px */
+  --text-eyebrow: 0.75rem;/* 12px */
+  --text-stat: 4rem;      /* 64px — strictly subordinate to 72px H1 */
+
+  /* === 6. Baseline Spacing (4px / 8px Grid) === */
+  --space-1: 0.25rem;  /* 4px */
+  --space-2: 0.5rem;   /* 8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-5: 1.25rem;  /* 20px */
+  --space-6: 1.5rem;   /* 24px */
+  --space-8: 2rem;     /* 32px */
+  --space-10: 2.5rem;  /* 40px */
+  --space-12: 3rem;    /* 48px */
+  --space-16: 4rem;    /* 64px */
+  --space-20: 5rem;    /* 80px */
+  --space-24: 6rem;    /* 96px */
+  --space-28: 7rem;    /* 112px */
+
+  /* === 7. Radius & Elevation === */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-pill: 9999px;
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.62);
+  --shadow-card-dark: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-card-light: 0 12px 32px rgba(18, 18, 18, 0.12);
+
+  /* === 8. Motion === */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-med: 320ms;
+  --dur-reveal: 560ms;
+
+  /* === 9. Container & Layout === */
+  --wrap-max: 1320px;
+  --wrap-pad: 48px;
+  --grid-gap: 24px;
+  --section-py: 112px;
+  --header-h: 72px;
+}
+
+/* Breakpoint: 1024px Laptop */
+@media (max-width: 1199px) {
+  :root {
+    --text-h1: 3.625rem; /* 58px */
+    --text-h2: 2.5rem;   /* 40px */
+    --text-h3: 1.5rem;   /* 24px */
+    --text-lead: 1.125rem; /* 18px */
+    --text-stat: 4rem;   /* 64px */
+    --wrap-pad: 32px;
+    --grid-gap: 20px;
+    --section-py: 96px;
+  }
+}
+
+/* Breakpoint: 768px Tablet */
+@media (max-width: 900px) {
+  :root {
+    --text-h1: 3rem;     /* 48px */
+    --text-h2: 2.125rem; /* 34px */
+    --text-h3: 1.375rem; /* 22px */
+    --text-lead: 1.0625rem; /* 17px */
+    --text-stat: 3.25rem;/* 52px */
+    --wrap-pad: 24px;
+    --grid-gap: 16px;
+    --section-py: 72px;
+  }
+}
+
+/* Breakpoint: 390px Mobile */
+@media (max-width: 599px) {
+  :root {
+    --text-h1: 2.375rem; /* 38px */
+    --text-h2: 1.75rem;  /* 28px */
+    --text-h3: 1.25rem;  /* 20px */
+    --text-lead: 1rem;   /* 16px */
+    --text-eyebrow: 0.6875rem; /* 11px */
+    --text-stat: 2.75rem;/* 44px */
+    --wrap-pad: 20px;
+    --grid-gap: 16px;
+    --section-py: 56px;
+    --header-h: 64px;
+  }
+}

@@ -1,0 +1,23 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+*.local
+
+# Environment Secrets
+.env
+.env.local
+.env.*.local
+
+# Local QA Profiles, Screenshots, Third-Party References & Agent Tooling Cache
+.taste-skill/
+shots/
+references/
+.agents/
+skills-lock.json
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

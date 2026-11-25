@@ -1,0 +1,225 @@
+/* ==========================================================================
+   ARCHITECTURAL GRID, POLARITY BANDS & SECTION LAYOUTS
+   Equal Left/Right Edges Across 1440px, 1024px, 768px & 390px
+   ========================================================================== */
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wrap-max) + (var(--wrap-pad) * 2));
+  margin-inline: auto;
+  padding-inline: var(--wrap-pad);
+}
+
+.band {
+  position: relative;
+  padding-block: var(--section-py);
+}
+
+.band--dark {
+  background-color: var(--ni-obsidian);
+  color: var(--ni-alabaster);
+}
+
+.band--light {
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+}
+
+.band--dark .muted {
+  color: var(--ni-obsidian-muted);
+}
+
+.band--light .muted {
+  color: var(--ni-alabaster-muted);
+}
+
+/* Section Header Pattern */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-bottom: var(--space-12);
+}
+
+.section-head__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 720px;
+}
+
+/* 12-Column Editorial Grid */
+.grid-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--grid-gap);
+}
+
+/* 3-Column Card Grid */
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--grid-gap);
+}
+
+/* 2-Column Split Grid */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--grid-gap);
+}
+
+@media (max-width: 900px) and (min-width: 600px) {
+  .grid-12 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-3 > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .grid-3 > .ala-card:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .grid-3 > .news-card:first-child {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+@media (max-width: 599px) {
+  .grid-12,
+  .grid-3,
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .section-head {
+    margin-bottom: var(--space-8);
+  }
+}
+
+/* Clipped Image Frame with Restrained Hover Zoom */
+.media-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-none);
+  background-color: #18181a;
+}
+
+.media-frame > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-med) var(--ease-editorial);
+}
+
+.interactive-card:hover .media-frame > img,
+.media-frame--zoom:hover > img {
+  transform: scale(1.03);
+}
+
+/* Subtle Hover Lift on Interactive Cards */
+.interactive-card {
+  transition:
+    transform var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    box-shadow var(--dur-fast) var(--ease-editorial);
+}
+
+.interactive-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Editorial Positive Links */
+.link-positive {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: var(--text-ui);
+  min-height: 44px;
+  position: relative;
+  transition: color var(--dur-fast) var(--ease-editorial);
+}
+
+[data-polarity='dark'] .link-positive {
+  color: var(--ni-cerulean); /* 5.70:1 on #121212 */
+}
+
+[data-polarity='dark'] .link-positive:hover {
+  color: var(--ni-alabaster);
+}
+
+[data-polarity='light'] .link-positive {
+  color: var(--ni-royal); /* 5.10:1 on #F3F2F7 */
+}
+
+[data-polarity='light'] .link-positive:hover {
+  color: var(--ni-obsidian);
+}
+
+.link-positive::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  height: 2px;
+  background-color: var(--ni-cerulean);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-fast) var(--ease-editorial);
+}
+
+.link-positive:hover::after {
+  transform: scaleX(1);
+}
+
+/* EXCLUSIVO Editorial Pill Badge (ref5.jpg pattern) */
+.editorial-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background-color: var(--ni-royal); /* #1769B2 */
+  color: var(--ni-alabaster);        /* #F3F2F7 -> 5.10:1 AA */
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* Architectural Placeholder Notice Chip */
+.placeholder-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+[data-polarity='light'] .placeholder-tag {
+  background-color: rgba(18, 18, 18, 0.07);
+  color: var(--ni-obsidian);
+  border: 1px solid var(--ni-alabaster-border);
+}
+
+[data-polarity='dark'] .placeholder-tag {
+  background-color: rgba(243, 242, 247, 0.08);
+  color: var(--ni-alabaster);
+  border: 1px solid var(--ni-obsidian-border);
+}

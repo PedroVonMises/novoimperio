@@ -1,0 +1,203 @@
+import { useEffect, useState } from 'react';
+import { Menu, Sun, Type, X } from 'lucide-react';
+import { BrandCrest } from '../ui/BrandCrest';
+import { ActionButton } from '../ui/ActionButton';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
+
+interface SiteHeaderProps {
+  onOpenCheckout: () => void;
+  seniorMode: boolean;
+  highContrastLight: boolean;
+  onToggleSeniorMode: () => void;
+  onToggleHighContrastLight: () => void;
+}
+
+const NAV_LINKS = [
+  { href: '#enredo-2027', label: 'Enredo 2027' },
+  { href: '#alas', label: 'Fantasias' },
+  { href: '#bateria', label: 'Orquestra' },
+  { href: '#historia', label: 'História' },
+  { href: '#quadra', label: 'Quadra' },
+  { href: '#noticias', label: 'Destaques' },
+] as const;
+
+export function SiteHeader({
+  onOpenCheckout,
+  seniorMode,
+  highContrastLight,
+  onToggleSeniorMode,
+  onToggleHighContrastLight,
+}: SiteHeaderProps) {
+  const [scrolled, setScrolled] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useDialogFocusTrap(drawerOpen, () => setDrawerOpen(false));
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return (
+    <>
+      <header
+        data-polarity="dark"
+        className={`site-header ${scrolled ? 'site-header--scrolled' : ''}`.trim()}
+      >
+        <div className="wrap site-header__inner">
+          <a href="#inicio" aria-label="A.C.S.E.G.R.E.S. Novo Império — Ir para o início">
+            <BrandCrest compact polarity="dark" />
+          </a>
+
+          <nav className="site-nav" aria-label="Navegação principal">
+            {NAV_LINKS.map((item) => (
+              <a key={item.href} href={item.href} className="site-nav__link">
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="site-header__actions">
+            <button
+              type="button"
+              className="senior-toggle-btn"
+              aria-pressed={seniorMode}
+              aria-label={
+                seniorMode
+                  ? 'Desativar Modo Leitura Ampliada (Texto Maior)'
+                  : 'Ativar Modo Leitura Ampliada (Texto Maior para leitura confortável)'
+              }
+              onClick={onToggleSeniorMode}
+            >
+              <Type size={16} aria-hidden="true" />
+              <span>{seniorMode ? 'Texto Maior: Ligado' : 'A+ Texto Maior'}</span>
+            </button>
+
+            <ActionButton
+              intent="confirm"
+              size="sm"
+              className="site-header__desktop-cta"
+              onClick={onOpenCheckout}
+            >
+              Comprar Fantasia
+            </ActionButton>
+
+            <ActionButton
+              intent="proceed"
+              size="sm"
+              className="mobile-menu-toggle"
+              aria-label="Abrir menu de navegação"
+              aria-expanded={drawerOpen}
+              aria-controls="menu-movel"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={20} aria-hidden="true" />
+              <span>Menu</span>
+            </ActionButton>
+          </div>
+        </div>
+      </header>
+
+      {seniorMode && (
+        <div
+          data-polarity="light"
+          className="senior-comfort-bar"
+          role="region"
+          aria-label="Controles de leitura ampliada"
+        >
+          <div className="wrap senior-comfort-bar__inner">
+            <p style={{ fontWeight: 700, fontSize: '0.9375rem' }}>
+              Modo Leitura Ampliada ativado — textos maiores, botões amplos e sem animações.
+            </p>
+            <div className="senior-comfort-bar__actions">
+              <ActionButton
+                intent={highContrastLight ? 'confirm' : 'proceed'}
+                size="sm"
+                aria-pressed={highContrastLight}
+                onClick={onToggleHighContrastLight}
+              >
+                <Sun size={16} aria-hidden="true" />
+                {highContrastLight ? 'Fundo Claro: Ligado' : 'Ativar Fundo Claro'}
+              </ActionButton>
+              <ActionButton intent="cancel" size="sm" onClick={onToggleSeniorMode}>
+                Desativar Texto Maior
+              </ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {drawerOpen && (
+        <div
+          id="menu-movel"
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu principal"
+          data-polarity="dark"
+          className="mobile-drawer"
+          tabIndex={-1}
+        >
+          <div>
+            <div className="mobile-drawer__head">
+              <BrandCrest compact polarity="dark" />
+              <ActionButton
+                intent="cancel"
+                size="sm"
+                aria-label="Fechar menu"
+                onClick={() => setDrawerOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+                <span>Fechar</span>
+              </ActionButton>
+            </div>
+
+            <nav className="mobile-drawer__links" aria-label="Links do menu móvel">
+              {NAV_LINKS.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="mobile-drawer__link"
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  <span>{item.label}</span>
+                  <span className="t-eyebrow t-eyebrow--accent">→</span>
+                </a>
+              ))}
+            </nav>
+          </div>
+
+          <div
+            className="ni-btn-stack-mobile"
+            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          >
+            <ActionButton
+              intent="proceed"
+              onClick={() => {
+                onToggleHighContrastLight();
+              }}
+            >
+              <Sun size={18} aria-hidden="true" />
+              {highContrastLight ? 'Desativar Fundo Claro' : 'Ativar Fundo Claro (Alto Contraste)'}
+            </ActionButton>
+
+            <ActionButton
+              intent="confirm"
+              onClick={() => {
+                setDrawerOpen(false);
+                onOpenCheckout();
+              }}
+            >
+              Comprar Fantasia 2027
+            </ActionButton>
+
+            <ActionButton intent="cancel" onClick={() => setDrawerOpen(false)}>
+              Fechar Menu
+            </ActionButton>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

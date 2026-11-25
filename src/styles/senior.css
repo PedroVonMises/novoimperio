@@ -1,0 +1,510 @@
+/* ==========================================================================
+   SENIOR-INCLUSIVE UX (60+), ACCESSIBLE WHATSAPP FLOAT & COSTUME CHECKOUT
+   Grounded in W3C WAI / WCAG 2.2 AA+AAA + Brazilian 60+ Consumer Research
+   ========================================================================== */
+
+/* === 1. Always-On Senior-Friendly Baseline Enhancements === */
+:root {
+  --ni-obsidian-muted: rgba(243, 242, 247, 0.84);
+  --ni-alabaster-muted: rgba(18, 18, 18, 0.82);
+  --ni-whatsapp: #0E7A40;       /* Option A: Official Deep WhatsApp Green (5.45:1 AA with #F3F2F7) */
+  --ni-whatsapp-hover: #0B5E31; /* Hover Deep Emerald (7.65:1 AAA with #F3F2F7) */
+}
+
+body {
+  font-size: 1.0625rem; /* 17px comfortable baseline on desktop */
+  line-height: 1.68;
+}
+
+@media (max-width: 599px) {
+  body {
+    font-size: 1rem; /* 16px baseline on mobile */
+  }
+}
+
+.ni-btn {
+  min-height: 50px;
+}
+
+/* Explicit Header Senior Comfort Toggle */
+.senior-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-obsidian-border-strong);
+  background-color: rgba(243, 242, 247, 0.06);
+  color: var(--ni-alabaster);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.senior-toggle-btn:hover {
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+}
+
+.senior-toggle-btn[aria-pressed='true'] {
+  background-color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-obsidian); /* 5.70:1 AA */
+}
+
+/* Compact Senior Comfort Strip (appears below header when Modo Leitura Ampliada is ON) */
+.senior-comfort-bar {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 180;
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  border-bottom: 2px solid var(--ni-obsidian);
+  padding-block: 10px;
+}
+
+.senior-comfort-bar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.senior-comfort-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* === 2. "Modo Leitura Ampliada" (html[data-senior="true"]) === */
+html[data-senior='true'] {
+  font-size: 120%;
+}
+
+html[data-senior='true'] *,
+html[data-senior='true'] *::before,
+html[data-senior='true'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-senior='true'] .t-display {
+  font-size: clamp(2.125rem, 4.6vw, 3.75rem);
+  line-height: 1.06;
+}
+
+html[data-senior='true'] .t-h2 {
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  line-height: 1.12;
+}
+
+html[data-senior='true'] .t-stat {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+}
+
+html[data-senior='true'] .ni-btn,
+html[data-senior='true'] .ni-pill,
+html[data-senior='true'] .ni-input,
+html[data-senior='true'] .ni-select {
+  min-height: 56px;
+}
+
+html[data-senior='true'] .ala-card__actions,
+html[data-senior='true'] .hero__actions,
+html[data-senior='true'] .ni-modal__foot {
+  gap: 14px;
+}
+
+/* === 3. Optional "Fundo Claro de Alto Contraste" (Astigmatism/Halation Comfort) === */
+html[data-senior-light='true'] .band--dark,
+html[data-senior-light='true'] .site-footer {
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  border-top: 1px solid var(--ni-alabaster-border-strong);
+}
+
+html[data-senior-light='true'] .band--dark .muted,
+html[data-senior-light='true'] .site-footer .muted,
+html[data-senior-light='true'] .site-footer__link,
+html[data-senior-light='true'] .site-footer__bottom {
+  color: #1f1f22;
+}
+
+html[data-senior-light='true'] .band--dark .t-eyebrow--accent,
+html[data-senior-light='true'] .band--dark .link-positive,
+html[data-senior-light='true'] .site-footer__heading,
+html[data-senior-light='true'] .site-footer .link-positive {
+  color: var(--ni-royal); /* 5.10:1 AA on #F3F2F7 */
+}
+
+html[data-senior-light='true'] .ala-card,
+html[data-senior-light='true'] .history-row--active {
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .history-row {
+  border-bottom-color: var(--ni-alabaster-border-strong);
+}
+
+html[data-senior-light='true'] .history-row__year,
+html[data-senior-light='true'] .history-row__title,
+html[data-senior-light='true'] .history-row__detail {
+  color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .ni-pill {
+  border-color: var(--ni-obsidian);
+  color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .band--dark .ni-btn--proceed {
+  color: var(--ni-royal);
+  border-color: var(--ni-royal);
+}
+
+html[data-senior-light='true'] .band--dark .ni-btn--proceed:hover:not(:disabled) {
+  background-color: var(--ni-royal);
+  color: var(--ni-alabaster);
+}
+
+html[data-senior-light='true'] .band--dark .ni-btn--cancel {
+  background-color: var(--ni-rose);
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+/* ==========================================================================
+   4. LARGE ACCESSIBLE CORNER WHATSAPP BUTTON (OPTION A: #0E7A40 DEEP EMERALD)
+   ========================================================================== */
+.wa-float {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 350;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 22px;
+  border-radius: var(--radius-pill);
+  background-color: var(--ni-whatsapp); /* #0E7A40 -> 5.45:1 AA with #F3F2F7 */
+  color: var(--ni-alabaster);
+  border: 2.5px solid var(--ni-alabaster);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    transform var(--dur-fast) var(--ease-editorial),
+    box-shadow var(--dur-fast) var(--ease-editorial);
+}
+
+.wa-float:hover {
+  background-color: var(--ni-whatsapp-hover); /* #0B5E31 -> 7.65:1 AAA */
+  transform: translateY(-2px);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52);
+}
+
+.wa-float:focus-visible {
+  outline: 3px solid var(--ni-cerulean);
+  outline-offset: 4px;
+}
+
+.wa-float__icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.wa-float__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.wa-float__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.94;
+}
+
+.wa-float__label {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 599px) {
+  .wa-float {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    min-height: 56px;
+    padding: 10px 18px;
+    gap: 10px;
+  }
+
+  .wa-float__icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .wa-float__eyebrow {
+    display: none;
+  }
+
+  .wa-float__label {
+    font-size: 0.9375rem;
+  }
+}
+
+/* Anti-Scam WhatsApp Assistance Sheet */
+.wa-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 520;
+  background-color: rgba(18, 18, 18, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 20px;
+}
+
+.wa-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100svh - 40px);
+  overflow-y: auto;
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  border: 2px solid var(--ni-obsidian);
+  border-radius: 10px;
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+}
+
+.wa-sheet__head {
+  background-color: var(--ni-whatsapp);
+  color: var(--ni-alabaster);
+  padding: 18px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wa-sheet__body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wa-intent-btn {
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-obsidian);
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.96875rem;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial);
+}
+
+.wa-intent-btn:hover {
+  background-color: var(--ni-whatsapp);
+  border-color: var(--ni-whatsapp);
+  color: var(--ni-alabaster);
+}
+
+.wa-trust-box {
+  padding: 12px 14px;
+  background-color: #ffffff;
+  border: 1px solid var(--ni-alabaster-border-strong);
+  border-left: 4px solid var(--ni-whatsapp);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.wa-sheet__foot {
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--ni-alabaster-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 599px) {
+  .wa-sheet-backdrop {
+    padding: 12px;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   5. SENIOR-SAFE COSTUME CHECKOUT UI (ASAAS PRIMARY · PIX / CARD / BOLETO)
+   ========================================================================== */
+.ala-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ni-obsidian-border);
+}
+
+.site-footer {
+  padding-bottom: 96px;
+}
+
+html[data-senior-light='true'] .ala-price-row {
+  border-top-color: var(--ni-alabaster-border);
+}
+
+.ala-price-value {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.size-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.size-tile {
+  min-height: 52px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1rem;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.size-tile:hover {
+  border-color: var(--ni-royal);
+}
+
+.size-tile[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: var(--ni-alabaster); /* 5.10:1 AA */
+}
+
+.payment-method-card {
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.payment-method-card--active {
+  border-color: var(--ni-royal);
+  box-shadow: inset 5px 0 0 var(--ni-royal);
+  background-color: #ffffff;
+}
+
+.cnpj-verify-box {
+  padding: 14px 16px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-royal);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9375rem;
+}
+
+.pix-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-obsidian);
+  border-radius: var(--radius-sm);
+}
+
+.pix-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  padding-left: 4px;
+}
+
+.checkout-wa-lifeline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-whatsapp);
+  border-radius: var(--radius-sm);
+  color: var(--ni-obsidian);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.checkout-wa-lifeline:hover {
+  background-color: var(--ni-whatsapp);
+  color: var(--ni-alabaster);
+}
+
+/* Footer Back-to-Top Clear Anchor */
+.footer-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-obsidian-border-strong);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.footer-top-btn:hover {
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+}

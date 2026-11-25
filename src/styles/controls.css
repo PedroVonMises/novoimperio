@@ -1,0 +1,321 @@
+/* ==========================================================================
+   SEMANTIC ACTION CONTRACT — BLUE CONFIRM vs. PINK CANCEL/BACK
+   Every pairing mathematically verified >= WCAG 2.1 AA (4.5:1 text / 3:1 UI)
+   ========================================================================== */
+
+.ni-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 12px 22px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: var(--text-ui);
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    transform var(--dur-fast) var(--ease-editorial),
+    box-shadow var(--dur-fast) var(--ease-editorial);
+}
+
+.ni-btn:disabled {
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.ni-btn--sm {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 0.875rem;
+}
+
+.ni-btn--icon {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+/* ==========================================================================
+   1. BLUE CONFIRM / PRIMARY POSITIVE (#1769B2 -> #3196CE hover with #121212 ink)
+   ========================================================================== */
+.ni-btn--confirm {
+  background-color: var(--ni-royal);     /* #1769B2 */
+  color: var(--ni-alabaster);            /* #F3F2F7 = 5.10:1 AA */
+  border-color: var(--ni-royal);
+}
+
+.ni-btn--confirm:hover:not(:disabled) {
+  background-color: var(--ni-cerulean);  /* #3196CE */
+  color: var(--ni-obsidian);             /* #121212 = 5.70:1 AA */
+  border-color: var(--ni-cerulean);
+  transform: translateY(-1px);
+}
+
+.ni-btn--confirm:active:not(:disabled) {
+  background-color: var(--ni-royal);
+  color: var(--ni-alabaster);
+  box-shadow: inset 0 0 0 2px var(--ni-cerulean);
+  transform: translateY(0);
+}
+
+[data-polarity='dark'] .ni-btn--confirm:focus-visible {
+  outline: 2px solid var(--ni-cerulean);
+  outline-offset: 3px;
+}
+
+[data-polarity='light'] .ni-btn--confirm:focus-visible {
+  outline: 2px solid var(--ni-royal);
+  outline-offset: 3px;
+}
+
+[data-polarity='dark'] .ni-btn--confirm:disabled {
+  background-color: rgba(243, 242, 247, 0.1);
+  color: rgba(243, 242, 247, 0.42);
+  border-color: rgba(243, 242, 247, 0.14);
+}
+
+[data-polarity='light'] .ni-btn--confirm:disabled {
+  background-color: rgba(18, 18, 18, 0.08);
+  color: rgba(18, 18, 18, 0.42);
+  border-color: rgba(18, 18, 18, 0.14);
+}
+
+/* ==========================================================================
+   2. BLUE SECONDARY PROCEED / OUTLINE POSITIVE
+   ========================================================================== */
+[data-polarity='dark'] .ni-btn--proceed {
+  background-color: transparent;
+  color: var(--ni-cerulean);             /* 5.70:1 on #121212 */
+  border-color: var(--ni-cerulean);
+}
+
+[data-polarity='dark'] .ni-btn--proceed:hover:not(:disabled) {
+  background-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);             /* 5.70:1 AA */
+  transform: translateY(-1px);
+}
+
+[data-polarity='dark'] .ni-btn--proceed:active:not(:disabled) {
+  background-color: var(--ni-royal);
+  color: var(--ni-alabaster);
+  border-color: var(--ni-royal);
+  transform: translateY(0);
+}
+
+[data-polarity='light'] .ni-btn--proceed {
+  background-color: transparent;
+  color: var(--ni-royal);                /* 5.10:1 on #F3F2F7 */
+  border-color: var(--ni-royal);
+}
+
+[data-polarity='light'] .ni-btn--proceed:hover:not(:disabled) {
+  background-color: var(--ni-royal);
+  color: var(--ni-alabaster);            /* 5.10:1 AA */
+  transform: translateY(-1px);
+}
+
+[data-polarity='light'] .ni-btn--proceed:active:not(:disabled) {
+  background-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);
+  border-color: var(--ni-cerulean);
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   3. PINK CANCEL / GO BACK / DISMISS / RESET (#FF69B4 — STRICT SEMANTIC LOCK)
+      ZERO white text on #FF69B4; ZERO raw #FF69B4 text directly on #F3F2F7!
+   ========================================================================== */
+[data-polarity='dark'] .ni-btn--cancel {
+  background-color: transparent;
+  color: var(--ni-rose);                 /* 7.08:1 AAA on #121212 */
+  border-color: var(--ni-rose);
+}
+
+[data-polarity='dark'] .ni-btn--cancel:hover:not(:disabled) {
+  background-color: var(--ni-rose);
+  color: var(--ni-obsidian);             /* 7.08:1 AAA */
+  border-color: var(--ni-rose);
+  transform: translateY(-1px);
+}
+
+[data-polarity='dark'] .ni-btn--cancel:active:not(:disabled) {
+  background-color: rgba(255, 105, 180, 0.85);
+  color: var(--ni-obsidian);
+  transform: translateY(0);
+}
+
+[data-polarity='dark'] .ni-btn--cancel:focus-visible {
+  outline: 2px solid var(--ni-rose);     /* 7.08:1 AAA */
+  outline-offset: 3px;
+}
+
+/* Solid Pink Cancel (Dirty-Form Discard Confirmation on Dark) */
+[data-polarity='dark'] .ni-btn--cancel-solid {
+  background-color: var(--ni-rose);
+  color: var(--ni-obsidian);             /* 7.08:1 AAA */
+  border-color: var(--ni-rose);
+}
+
+[data-polarity='dark'] .ni-btn--cancel-solid:hover:not(:disabled) {
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  border-color: var(--ni-rose);
+  transform: translateY(-1px);
+}
+
+/* Light-Mode Pink Cancel / Back (Solid #FF69B4 + #121212 Ink + #121212 Keyline) */
+[data-polarity='light'] .ni-btn--cancel {
+  background-color: var(--ni-rose);      /* #FF69B4 */
+  color: var(--ni-obsidian);             /* #121212 = 7.08:1 AAA */
+  border-color: var(--ni-obsidian);      /* 16.82:1 boundary against #F3F2F7 */
+}
+
+[data-polarity='light'] .ni-btn--cancel:hover:not(:disabled) {
+  background-color: var(--ni-obsidian);  /* #121212 */
+  color: var(--ni-rose);                 /* #FF69B4 = 7.08:1 AAA */
+  border-color: var(--ni-obsidian);
+  transform: translateY(-1px);
+}
+
+[data-polarity='light'] .ni-btn--cancel:active:not(:disabled) {
+  background-color: var(--ni-rose);
+  color: var(--ni-obsidian);
+  box-shadow: inset 0 0 0 2px var(--ni-obsidian);
+  transform: translateY(0);
+}
+
+[data-polarity='light'] .ni-btn--cancel:focus-visible {
+  outline: 2px solid var(--ni-obsidian);
+  box-shadow: 0 0 0 4px var(--ni-rose);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   4. FILTER PILLS (Selected = Blue #1769B2; Unselected = Neutral Monochrome)
+   ========================================================================== */
+.ni-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 1.5px solid var(--ni-obsidian-border-strong);
+  background: transparent;
+  color: var(--ni-alabaster);
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial);
+}
+
+.ni-pill:hover {
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+}
+
+.ni-pill[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: var(--ni-alabaster); /* 5.10:1 AA */
+}
+
+.ni-pill[aria-pressed='true']:hover {
+  background-color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-obsidian); /* 5.70:1 AA */
+}
+
+/* ==========================================================================
+   5. FORM CONTROLS (High-Contrast Monochrome + Blue Focus + Pink Error)
+   ========================================================================== */
+.ni-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ni-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ni-input,
+.ni-select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-body);
+  transition: border-color var(--dur-fast) var(--ease-editorial);
+}
+
+[data-polarity='dark'] .ni-input,
+[data-polarity='dark'] .ni-select {
+  background-color: var(--ni-obsidian);
+  color: var(--ni-alabaster);
+  border: 1.5px solid var(--ni-obsidian-border-strong);
+}
+
+[data-polarity='dark'] .ni-input:focus,
+[data-polarity='dark'] .ni-select:focus {
+  border-color: var(--ni-cerulean);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(49, 150, 206, 0.35);
+}
+
+[data-polarity='light'] .ni-input,
+[data-polarity='light'] .ni-select {
+  background-color: var(--ni-alabaster-elevated);
+  color: var(--ni-obsidian);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+}
+
+[data-polarity='light'] .ni-input:focus,
+[data-polarity='light'] .ni-select:focus {
+  border-color: var(--ni-royal);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(23, 105, 178, 0.25);
+}
+
+.ni-error {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+[data-polarity='dark'] .ni-error {
+  color: var(--ni-rose); /* 7.08:1 AAA on #121212 */
+}
+
+[data-polarity='light'] .ni-error {
+  color: var(--ni-obsidian);
+  background-color: rgba(255, 105, 180, 0.22);
+  border-left: 3px solid var(--ni-rose);
+  padding: 4px 8px;
+}
+
+@media (max-width: 599px) {
+  .ni-btn-stack-mobile {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .ni-btn-stack-mobile > .ni-btn {
+    width: 100%;
+  }
+}
