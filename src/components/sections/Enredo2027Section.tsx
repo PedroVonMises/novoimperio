@@ -3,6 +3,7 @@ import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
 import { SambaAudioPlayer } from '../ui/SambaAudioPlayer';
+import { SAMBA_TRACKS } from '../../data/samba-tracks';
 import { ENREDO_2027 } from '../../data/heritage';
 
 export interface GalleryInspectItem {
@@ -90,6 +91,8 @@ export function Enredo2027Section({
           </dl>
 
           <SambaAudioPlayer
+            tracks={SAMBA_TRACKS}
+            initialTrackId="samba-2027"
             interpreter={ENREDO_2027.interpreter}
             composers={ENREDO_2027.composers}
           />

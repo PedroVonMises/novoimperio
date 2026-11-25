@@ -6,6 +6,7 @@ import { Enredo2027Section, type GalleryInspectItem } from './components/section
 import { AlasShowcaseSection } from './components/sections/AlasShowcaseSection';
 import { OrquestraSection } from './components/sections/OrquestraSection';
 import { HistoryTimelineSection } from './components/sections/HistoryTimelineSection';
+import { SchoolSegmentsSection } from './components/sections/SchoolSegmentsSection';
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
@@ -154,6 +155,8 @@ export function App() {
         <OrquestraSection onOpenRsvp={() => setRsvpOpen(true)} />
 
         <HistoryTimelineSection />
+
+        <SchoolSegmentsSection />
 
         <QuadraCommunitySection
           onOpenRsvp={() => setRsvpOpen(true)}

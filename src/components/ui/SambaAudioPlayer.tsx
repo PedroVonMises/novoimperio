@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { ENREDO_2027 } from '../../data/heritage';
+import {
+  SAMBA_TRACKS,
+  SambaTrack,
+  defaultSambaTrack,
+  sambaTrackById,
+} from '../../data/samba-tracks';
 import '../../styles/samba-player.css';
+import '../../styles/samba-tracks.css';
 
 interface SambaAudioPlayerProps {
+  /** Faixas disponíveis (metadados da Onda 2A). Quando omitido, usa uma única faixa com interpreter/composers. */
+  tracks?: readonly SambaTrack[];
+  initialTrackId?: string;
   interpreter?: string;
   composers?: string;
 }
@@ -19,14 +29,18 @@ const CAIXA_ACCENTS = new Set([0, 3, 6, 8, 11, 14]);
 const CAIXA_GHOSTS = new Set([2, 5, 7, 10, 13, 15]);
 const TAMBORIM_STEPS = new Set([0, 2, 4, 7, 9, 11, 13, 14]);
 
-const REFRAIN_DISPLAY = ['Ser Imperiano', 'é minha', 'religião!'] as const;
-
 const CADENCE_CUES = [
   'Surdo de marcação O.C.P.',
   'Repique e caixa na avenida',
   'Virada de tamborim',
   'Refrão da Família Imperiana',
 ] as const;
+
+const KIND_LABEL: Record<string, string> = {
+  'oficial-2027': 'Samba-enredo oficial 2027',
+  campeao: 'Campeão — Grupo Especial',
+  historico: 'Histórico — Grupo Especial',
+};
 
 function formatClock(seconds: number): string {
   const clamped = Math.max(0, Math.min(CYCLE_SECONDS, Math.floor(seconds)));
@@ -127,9 +141,21 @@ function triggerTamborim(
 }
 
 export function SambaAudioPlayer({
+  tracks: tracksProp,
+  initialTrackId,
   interpreter = ENREDO_2027.interpreter,
   composers = ENREDO_2027.composers,
 }: SambaAudioPlayerProps) {
+  const tracks = useMemo(
+    () => (tracksProp?.length ? tracksProp : [defaultSambaTrack(interpreter, composers)]),
+    [tracksProp, interpreter, composers],
+  );
+
+  const [activeTrackId, setActiveTrackId] = useState<string>(
+    initialTrackId ?? tracks[0].id,
+  );
+  const activeTrack = tracks.find((track) => track.id === activeTrackId)!;
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -146,6 +172,19 @@ export function SambaAudioPlayer({
   const lastTickMsRef = useRef<number>(0);
   const mutedRef = useRef<boolean>(false);
 
+  const refrainIsOfficial =
+    Boolean(activeTrack.refrain) && !activeTrack.refrain.startsWith('[');
+  const refrainPhrases: string[] = refrainIsOfficial
+    ? [activeTrack.refrain]
+    : ['Letra oficial', 'não divulgada'];
+
+  const bpmInfo =
+    activeTrack.bpm !== undefined
+      ? `${activeTrack.bpm} BPM (oficial)`
+      : activeTrack.bpmStatus === 'sugestao-editorial'
+      ? `${activeTrack.bpmDisplay} · sugestão editorial`
+      : 'BPM não confirmado · [PENDENTE DIRETORIA]';
+
   const stopTimers = useCallback(() => {
     if (schedulerIdRef.current !== null) {
       window.clearInterval(schedulerIdRef.current);
@@ -156,6 +195,33 @@ export function SambaAudioPlayer({
       uiTimerIdRef.current = null;
     }
   }, []);
+
+  // Troca limpa de faixa: encerra o gráfico de áudio anterior, limpa todos os
+  // timers e zera o estado antes de carregar a próxima faixa. Não vaza
+  // AudioContext nem setInterval.
+  const switchTrack = useCallback(
+    (nextId: string) => {
+      if (nextId === activeTrackId) return;
+
+      stopTimers();
+      setIsPlaying(false);
+
+      const ctx = audioCtxRef.current;
+      audioCtxRef.current = null;
+      masterGainRef.current = null;
+      noiseBufferRef.current = null;
+      if (ctx) {
+        void ctx.close().catch(() => {});
+      }
+
+      elapsedRef.current = 0;
+      currentStepRef.current = 0;
+      setElapsed(0);
+      setStepIndex(0);
+      setActiveTrackId(nextId);
+    },
+    [activeTrackId, stopTimers],
+  );
 
   const ensureAudioGraph = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
@@ -314,7 +380,7 @@ export function SambaAudioPlayer({
   }, [stopTimers]);
 
   const progressPct = (elapsed / CYCLE_SECONDS) * 100;
-  const activePhraseIndex = isPlaying ? Math.floor((elapsed % 6) / 2) % REFRAIN_DISPLAY.length : -1;
+  const activePhraseIndex = isPlaying ? Math.floor((elapsed % 6) / 2) % refrainPhrases.length : -1;
   const activeCueIndex = isPlaying ? Math.floor(elapsed / 6) % CADENCE_CUES.length : 0;
   const isBeatAccent = isPlaying && stepIndex % 4 === 0;
 
@@ -327,15 +393,13 @@ export function SambaAudioPlayer({
       ]
         .filter(Boolean)
         .join(' ')}
-      aria-label="Samba-Enredo Oficial 2027 e prévia da Orquestra Capixaba de Percussão"
+      aria-label={`Samba-Enredo ${activeTrack.year} — ${activeTrack.title} e cadência da Orquestra Capixaba de Percussão`}
     >
       <div className="samba-deck__topbar">
         <span className="samba-deck__kicker">SAMBA-ENREDO OFICIAL 2027</span>
 
         <span
-          className={`samba-deck__tempo ${
-            isPlaying ? 'samba-deck__tempo--live' : ''
-          }`}
+          className={`samba-deck__tempo ${isPlaying ? 'samba-deck__tempo--live' : ''}`}
         >
           <span className="samba-deck__meter" aria-hidden="true">
             <span className="samba-deck__meter-bar" />
@@ -347,29 +411,67 @@ export function SambaAudioPlayer({
         </span>
       </div>
 
+      {/* Trilho editorial de faixas — troca limpa, sem recarregar a página */}
+      <div className="samba-deck__tracks" role="tablist" aria-label="Faixas do samba-enredo">
+        {tracks.map((track) => {
+          const selected = track.id === activeTrackId;
+          return (
+            <button
+              key={track.id}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`samba-track-panel-${track.id}`}
+              id={`samba-track-tab-${track.id}`}
+              className={`samba-deck__track${selected ? ' samba-deck__track--active' : ''}`}
+              onClick={() => switchTrack(track.id)}
+            >
+              <span className="samba-deck__track-year" aria-hidden="true">
+                {track.year}
+              </span>
+              {track.title}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="samba-deck__stage">
         <div className="samba-deck__editorial">
-          <blockquote className="samba-deck__refrain" aria-live="off">
-            <span aria-hidden="true">“</span>
-            {REFRAIN_DISPLAY.map((phrase, index) => (
-              <span
-                key={phrase}
-                className={`samba-deck__phrase ${
-                  activePhraseIndex === index ? 'samba-deck__phrase--active' : ''
-                }`}
-              >
-                {phrase}
-              </span>
-            ))}
-            <span aria-hidden="true">”</span>
-          </blockquote>
+          <div className="samba-deck__refrain-group">
+            {refrainIsOfficial ? (
+              <blockquote className="samba-deck__refrain" aria-live="off">
+                <span aria-hidden="true">“</span>
+                {refrainPhrases.map((phrase, index) => (
+                  <span
+                    key={phrase}
+                    className={`samba-deck__phrase ${
+                      activePhraseIndex === index ? 'samba-deck__phrase--active' : ''
+                    }`}
+                  >
+                    {phrase}
+                  </span>
+                ))}
+                <span aria-hidden="true">”</span>
+              </blockquote>
+            ) : (
+              <p className="samba-deck__refrain samba-deck__refrain--pending" aria-live="off">
+                {refrainPhrases.join(' ')} · {activeTrack.note ?? ''}
+              </p>
+            )}
+            <p className="samba-deck__bpm" aria-hidden="true">{bpmInfo}</p>
+          </div>
 
           <div className="samba-deck__credits">
             <p>
-              <strong>Intérprete Oficial:</strong> {interpreter}
+              <strong>Faixa:</strong> {activeTrack.year} · {KIND_LABEL[activeTrack.kind]}
             </p>
             <p>
-              <strong>Compositores:</strong> {composers}
+              <strong>Intérprete Oficial:</strong> {activeTrack.interpreter}
+            </p>
+            <p>
+              <strong>Carnavalesco:</strong> {activeTrack.carnavalesco}
+            </p>
+            <p>
+              <strong>Compositores:</strong> {activeTrack.composers}
             </p>
           </div>
         </div>
@@ -381,8 +483,8 @@ export function SambaAudioPlayer({
           aria-pressed={isPlaying}
           aria-label={
             isPlaying
-              ? 'Pausar cadência do Samba-Enredo 2027'
-              : 'Ouvir cadência do Samba-Enredo 2027'
+              ? `Pausar cadência do samba-enredo ${activeTrack.year}`
+              : `Ouvir cadência do samba-enredo ${activeTrack.year}`
           }
         >
           <span className="samba-deck__disc" aria-hidden="true">
@@ -401,8 +503,8 @@ export function SambaAudioPlayer({
           aria-pressed={isPlaying}
           aria-label={
             isPlaying
-              ? 'Pausar prévia da bateria O.C.P.'
-              : 'Ouvir prévia da bateria O.C.P.'
+              ? `Pausar prévia da bateria O.C.P. (${activeTrack.title})`
+              : `Ouvir prévia da bateria O.C.P. (${activeTrack.title})`
           }
           onClick={handleTogglePlay}
         >
@@ -472,3 +574,6 @@ export function SambaAudioPlayer({
     </section>
   );
 }
+
+export type { SambaTrack };
+export { SAMBA_TRACKS, sambaTrackById };
