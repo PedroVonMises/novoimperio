@@ -4,6 +4,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { ALAS_2027 } from '../../data/alas';
 import { ENREDO_2027 } from '../../data/heritage';
+import { fireImperialConfetti } from '../../utils/celebrate';
 
 interface AlaRegistrationModalProps {
   isOpen: boolean;
@@ -78,6 +79,7 @@ export function AlaRegistrationModal({
     setErrors({});
     const code = `NI2027-${Math.floor(1000 + Math.random() * 9000)}`;
     setProtocol(code);
+    fireImperialConfetti();
   };
 
   return (
@@ -100,7 +102,7 @@ export function AlaRegistrationModal({
           <div>
             <p className="t-eyebrow t-eyebrow--accent">DESFILE CARNAVAL 2027 · SAMBÃO DO POVO</p>
             <h2 id="ala-modal-title" className="t-h3" style={{ marginTop: '4px' }}>
-              {protocol ? 'Pré-Inscrição Registrada' : 'Inscrição de Ala — 70 Anos'}
+              {protocol ? 'Pré-Inscrição Registrada' : 'Inscrição de Ala - 70 Anos'}
             </h2>
           </div>
 
@@ -132,17 +134,12 @@ export function AlaRegistrationModal({
                   <Check size={15} aria-hidden="true" /> PROTOCOLO PROVISÓRIO {protocol}
                 </p>
                 <p style={{ fontWeight: 700, fontSize: '1.125rem' }}>
-                  {fullName} — {selectedAla.code} ({selectedAla.title})
+                  {fullName} - {selectedAla.code} ({selectedAla.title})
                 </p>
                 <p className="muted" style={{ fontSize: '0.9375rem' }}>
                   Tamanho selecionado: {size} · Desfile em {ENREDO_2027.paradeDate}.
                 </p>
               </div>
-
-              <p className="placeholder-tag" data-assumed="true">
-                Envio demonstrativo local — conectar ao canal oficial da diretoria antes da
-                publicação final.
-              </p>
             </div>
 
             <div className="ni-modal__foot">
@@ -198,7 +195,7 @@ export function AlaRegistrationModal({
                 >
                   {ALAS_2027.map((ala) => (
                     <option key={ala.id} value={ala.id}>
-                      {ala.code} — {ala.title} ({ala.category})
+                      {ala.code} - {ala.title} ({ala.category})
                     </option>
                   ))}
                 </select>

@@ -1,23 +1,38 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Barcode,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   CreditCard,
+  Plus,
   QrCode,
+  Share2,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { WhatsAppIcon } from '../ui/WhatsAppFloat';
+import { WithdrawalVoucher, type VoucherCostumeItem } from './WithdrawalVoucher';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { ALAS_2027, COSTUME_SIZES, formatBrl, type CostumeSize } from '../../data/alas';
 import { ENREDO_2027 } from '../../data/heritage';
 import { buildWhatsAppUrl, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
+import { fireImperialConfetti } from '../../utils/celebrate';
+import { parsePromoParams, trackCheckoutEvent } from '../../utils/referral';
 
 export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'BOLETO';
+
+interface CartItemEntry {
+  uid: string;
+  alaId: string;
+  size: CostumeSize;
+  participantName: string;
+}
 
 interface CheckoutChargeResult {
   orderId: string;
@@ -36,6 +51,27 @@ interface CostumeCheckoutModalProps {
   isOpen: boolean;
   initialAlaId?: string;
   onClose: () => void;
+}
+
+const SIZE_MEASUREMENT_GUIDE: ReadonlyArray<{
+  size: CostumeSize;
+  manequim: string;
+  chest: string;
+  waist: string;
+}> = [
+  { size: 'P', manequim: '36-38', chest: '88-96 cm', waist: '72-80 cm' },
+  { size: 'M', manequim: '40-42', chest: '97-104 cm', waist: '81-88 cm' },
+  { size: 'G', manequim: '44-46', chest: '105-112 cm', waist: '89-96 cm' },
+  { size: 'GG', manequim: '48-50', chest: '113-122 cm', waist: '97-106 cm' },
+  { size: 'EXG', manequim: '52+', chest: '123+ cm', waist: '107+ cm' },
+];
+
+function createCartUid(): string {
+  return `item_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function resolveAla(alaId?: string) {
+  return ALAS_2027.find((item) => item.id === alaId) ?? ALAS_2027[0];
 }
 
 function formatCpfInput(raw: string): string {
@@ -115,9 +151,16 @@ export function CostumeCheckoutModal({
   onClose,
 }: CostumeCheckoutModalProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [alaId, setAlaId] = useState(initialAlaId || ALAS_2027[0].id);
-  const [size, setSize] = useState<CostumeSize>('M');
-  const [quantity, setQuantity] = useState(1);
+  const [cartItems, setCartItems] = useState<CartItemEntry[]>(() => [
+    {
+      uid: createCartUid(),
+      alaId: resolveAla(initialAlaId).id,
+      size: 'M',
+      participantName: '',
+    },
+  ]);
+  const [openSizeGuides, setOpenSizeGuides] = useState<Record<string, boolean>>({});
+  const [referralCode, setReferralCode] = useState<string | undefined>(undefined);
 
   const [buyerName, setBuyerName] = useState('');
   const [buyerCpf, setBuyerCpf] = useState('');
@@ -132,23 +175,128 @@ export function CostumeCheckoutModal({
   const [showDiscardGuard, setShowDiscardGuard] = useState(false);
   const [charge, setCharge] = useState<CheckoutChargeResult | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [sharedForPayer, setSharedForPayer] = useState(false);
+
+  const paidTrackedOrderRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      const promo = parsePromoParams();
+      const promoAlaValid = promo.alaId && ALAS_2027.some((a) => a.id === promo.alaId);
+      const resolvedAlaId = initialAlaId
+        ? resolveAla(initialAlaId).id
+        : promoAlaValid
+          ? promo.alaId!
+          : ALAS_2027[0].id;
+      const firstUid = createCartUid();
+
       setStep(1);
-      setAlaId(initialAlaId || ALAS_2027[0].id);
+      setCartItems([
+        {
+          uid: firstUid,
+          alaId: resolvedAlaId,
+          size: 'M',
+          participantName: '',
+        },
+      ]);
+      setOpenSizeGuides({ [firstUid]: true });
+      setReferralCode(promo.refCode);
       setStepError(null);
       setShowDiscardGuard(false);
       setCharge(null);
       setCopiedCode(false);
+      setSharedForPayer(false);
+      paidTrackedOrderRef.current = null;
+
+      trackCheckoutEvent('checkout_opened', {
+        alaId: resolvedAlaId,
+        referralCode: promo.refCode,
+      });
     }
   }, [isOpen, initialAlaId]);
 
-  const selectedAla = ALAS_2027.find((item) => item.id === alaId) ?? ALAS_2027[0];
-  const totalAmount = selectedAla.priceBrl * quantity;
+  // Poll live gateway status every 5s while waiting on a non-demo PENDING charge
+  useEffect(() => {
+    if (
+      !isOpen ||
+      step !== 4 ||
+      !charge ||
+      charge.provider === 'demo' ||
+      charge.status !== 'PENDING'
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(
+          `/api/checkout/status?orderId=${encodeURIComponent(charge.orderId)}`,
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { status?: string };
+        if (!cancelled && data.status === 'PAID') {
+          setCharge((prev) => (prev ? { ...prev, status: 'PAID' } : prev));
+          fireImperialConfetti();
+        }
+      } catch {
+        // Ignore transient network failures during background polling
+      }
+    };
+
+    const intervalId = window.setInterval(pollStatus, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [isOpen, step, charge?.orderId, charge?.provider, charge?.status]);
+
+  // Track paid analytics event once per confirmed order
+  useEffect(() => {
+    if (
+      charge?.status === 'PAID' &&
+      paidTrackedOrderRef.current !== charge.orderId
+    ) {
+      paidTrackedOrderRef.current = charge.orderId;
+      trackCheckoutEvent('paid', {
+        orderId: charge.orderId,
+        protocol: charge.protocol,
+        provider: charge.provider,
+        method: charge.method,
+        amountBrl: charge.amountBrl,
+        itemCount: cartItems.length,
+        referralCode,
+      });
+    }
+  }, [charge, cartItems.length, referralCode]);
+
+  const resolvedItems: VoucherCostumeItem[] = useMemo(
+    () =>
+      cartItems.map((entry) => {
+        const ala = resolveAla(entry.alaId);
+        return {
+          alaId: ala.id,
+          alaCode: ala.code,
+          alaTitle: ala.title,
+          size: entry.size,
+          unitPriceBrl: ala.priceBrl,
+          participantName: entry.participantName.trim() || undefined,
+        };
+      }),
+    [cartItems],
+  );
+
+  const primaryItem = resolvedItems[0];
+  const totalQuantity = resolvedItems.length;
+  const totalAmount = resolvedItems.reduce((sum, item) => sum + item.unitPriceBrl, 0);
 
   const isDirty =
-    (buyerName.trim().length > 0 || buyerCpf.trim().length > 0 || buyerWhatsapp.trim().length > 0) &&
+    (buyerName.trim().length > 0 ||
+      buyerCpf.trim().length > 0 ||
+      buyerWhatsapp.trim().length > 0 ||
+      cartItems.length > 1) &&
     step < 4;
 
   const requestClose = () => {
@@ -169,7 +317,52 @@ export function CostumeCheckoutModal({
 
   if (!isOpen) return null;
 
-  const helpMessage = `Olá, diretoria da Novo Império! Preciso de ajuda para finalizar a compra da fantasia ${selectedAla.code} — ${selectedAla.title} (Tamanho ${size}, Qtd ${quantity}, ${formatBrl(totalAmount)}).`;
+  const updateCartItem = (uid: string, patch: Partial<Omit<CartItemEntry, 'uid'>>) => {
+    setCartItems((prev) =>
+      prev.map((item) => (item.uid === uid ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const handleAddCartItem = () => {
+    const lastItem = cartItems[cartItems.length - 1];
+    const newUid = createCartUid();
+    setCartItems((prev) => [
+      ...prev,
+      {
+        uid: newUid,
+        alaId: lastItem ? lastItem.alaId : ALAS_2027[0].id,
+        size: 'M',
+        participantName: '',
+      },
+    ]);
+    setOpenSizeGuides((prev) => ({ ...prev, [newUid]: false }));
+  };
+
+  const handleRemoveCartItem = (uid: string) => {
+    setCartItems((prev) => (prev.length > 1 ? prev.filter((item) => item.uid !== uid) : prev));
+  };
+
+  const toggleSizeGuide = (uid: string) => {
+    setOpenSizeGuides((prev) => ({ ...prev, [uid]: !prev[uid] }));
+  };
+
+  const helpSummary = resolvedItems
+    .map((item, idx) => `${idx + 1}. ${item.alaCode} (${item.size})`)
+    .join(', ');
+
+  const helpMessage = `Olá, diretoria da Novo Império! Preciso de ajuda para finalizar a compra (${totalQuantity} fantasia(s): ${helpSummary}, Total ${formatBrl(totalAmount)}).`;
+
+  const handleAdvanceFromStep1 = () => {
+    setStepError(null);
+    trackCheckoutEvent('step_2', {
+      itemCount: totalQuantity,
+      totalQuantity,
+      totalAmountBrl: totalAmount,
+      items: resolvedItems,
+      referralCode,
+    });
+    setStep(2);
+  };
 
   const handleAdvanceFromStep2 = () => {
     const cpfDigits = buyerCpf.replace(/\D/g, '');
@@ -189,6 +382,12 @@ export function CostumeCheckoutModal({
     }
 
     setStepError(null);
+    trackCheckoutEvent('step_3', {
+      itemCount: totalQuantity,
+      totalQuantity,
+      totalAmountBrl: totalAmount,
+      referralCode,
+    });
     setStep(3);
   };
 
@@ -196,29 +395,43 @@ export function CostumeCheckoutModal({
     setIsSubmitting(true);
     setStepError(null);
 
+    const requestBody = {
+      alaId: primaryItem.alaId,
+      size: primaryItem.size,
+      quantity: totalQuantity,
+      items: resolvedItems,
+      referralCode: referralCode || undefined,
+      paymentMethod,
+      installments: paymentMethod === 'CREDIT_CARD' ? installments : 1,
+      buyer: {
+        name: buyerName.trim(),
+        cpf: buyerCpf.replace(/\D/g, ''),
+        whatsapp: buyerWhatsapp.replace(/\D/g, ''),
+        email: buyerEmail.trim() || undefined,
+      },
+    };
+
     try {
       const response = await fetch('/api/checkout/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          alaId: selectedAla.id,
-          size,
-          quantity,
-          paymentMethod,
-          installments: paymentMethod === 'CREDIT_CARD' ? installments : 1,
-          buyer: {
-            name: buyerName.trim(),
-            cpf: buyerCpf.replace(/\D/g, ''),
-            whatsapp: buyerWhatsapp.replace(/\D/g, ''),
-            email: buyerEmail.trim() || undefined,
-          },
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       if (response.ok) {
         const data = (await response.json()) as CheckoutChargeResult;
         setCharge(data);
         setStep(4);
+        trackCheckoutEvent('charge_created', {
+          orderId: data.orderId,
+          protocol: data.protocol,
+          provider: data.provider,
+          method: data.method,
+          amountBrl: data.amountBrl,
+          itemCount: totalQuantity,
+          referralCode,
+        });
+        fireImperialConfetti();
         return;
       }
     } catch {
@@ -231,7 +444,7 @@ export function CostumeCheckoutModal({
     const demoPixPayload = `00020126580014BR.GOV.BCB.PIX0136asaas-novo-imperio-${protocol.toLowerCase()}5204000053039865406${totalAmount.toFixed(2)}5802BR5925ACSEGRES NOVO IMPERIO6007VITORIA62070503***6304DEMO`;
     const demoBoletoLine = `46191.11000 00000.202704 00000.${Math.floor(100000 + Math.random() * 899999)} 1 999900000${Math.round(totalAmount * 100)}`;
 
-    setCharge({
+    const demoCharge: CheckoutChargeResult = {
       orderId: `demo_${protocol}`,
       protocol,
       provider: 'demo',
@@ -241,8 +454,20 @@ export function CostumeCheckoutModal({
       pixPayload: paymentMethod === 'PIX' ? demoPixPayload : undefined,
       boletoLine: paymentMethod === 'BOLETO' ? demoBoletoLine : undefined,
       expiresInMinutes: 30,
-    });
+    };
+
+    setCharge(demoCharge);
     setStep(4);
+    trackCheckoutEvent('charge_created', {
+      orderId: demoCharge.orderId,
+      protocol: demoCharge.protocol,
+      provider: demoCharge.provider,
+      method: demoCharge.method,
+      amountBrl: demoCharge.amountBrl,
+      itemCount: totalQuantity,
+      referralCode,
+    });
+    fireImperialConfetti();
   };
 
   const handleCopyCode = async (text: string) => {
@@ -255,9 +480,73 @@ export function CostumeCheckoutModal({
     window.setTimeout(() => setCopiedCode(false), 6000);
   };
 
+  const buildOtherPayerSummary = (currentCharge: CheckoutChargeResult): string => {
+    const baseUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}?ala=${encodeURIComponent(primaryItem.alaId)}`
+        : '';
+    const itemsText = resolvedItems
+      .map((item, idx) => {
+        const who = item.participantName || buyerName.trim() || 'Desfilante';
+        return `- ${idx + 1}. ${item.alaCode} ${item.alaTitle} (Tam. ${item.size}) - ${who}: ${formatBrl(item.unitPriceBrl)}`;
+      })
+      .join('\n');
+
+    const lines = [
+      `Pagamento de Fantasia - ${PLACEHOLDER_WHATSAPP.officialReceiverName}`,
+      `Protocolo: ${currentCharge.protocol}`,
+      `Pedido feito por: ${buyerName.trim() || 'Desfilante Imperiano'}`,
+      `Valor total: ${formatBrl(currentCharge.amountBrl)}`,
+      'Fantasias:',
+      itemsText,
+    ];
+
+    if (currentCharge.pixPayload) {
+      lines.push('', 'Pix Copia e Cola:', currentCharge.pixPayload);
+    }
+    if (currentCharge.boletoLine) {
+      lines.push('', 'Linha digitável do Boleto:', currentCharge.boletoLine);
+    }
+    if (currentCharge.checkoutUrl) {
+      lines.push('', `Link seguro de pagamento: ${currentCharge.checkoutUrl}`);
+    } else if (baseUrl) {
+      lines.push('', `Página oficial da escola: ${baseUrl}`);
+    }
+
+    return lines.join('\n');
+  };
+
+  const handleShareForOtherPayer = async (currentCharge: CheckoutChargeResult) => {
+    const summary = buildOtherPayerSummary(currentCharge);
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(summary);
+      }
+    } catch {
+      // Fallback still reveals copyable box below
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `Pagamento Fantasia Novo Império - ${currentCharge.protocol}`,
+          text: summary,
+        });
+      } catch {
+        // User cancelled native share sheet or unsupported desktop context
+      }
+    }
+
+    setSharedForPayer(true);
+  };
+
   const handleSimulatePaid = () => {
     setCharge((prev) => (prev ? { ...prev, status: 'PAID' } : prev));
+    fireImperialConfetti();
   };
+
+  const otherPayerSummary = charge ? buildOtherPayerSummary(charge) : '';
 
   return (
     <div
@@ -274,7 +563,7 @@ export function CostumeCheckoutModal({
         aria-labelledby="checkout-modal-title"
         data-polarity="light"
         className="ni-modal ni-modal--light"
-        style={{ maxWidth: '640px' }}
+        style={{ maxWidth: '660px' }}
         tabIndex={-1}
       >
         <div className="ni-modal__head">
@@ -317,6 +606,14 @@ export function CostumeCheckoutModal({
             </div>
           )}
 
+          {referralCode && step <= 3 && (
+            <div className="checkout-ref-badge" role="status">
+              <span>
+                Indicação ativa: <strong>{referralCode}</strong>
+              </span>
+            </div>
+          )}
+
           {showDiscardGuard && (
             <div className="discard-guard" role="alert">
               <p style={{ fontWeight: 700, color: 'var(--ni-obsidian)' }}>
@@ -348,67 +645,168 @@ export function CostumeCheckoutModal({
             </div>
           )}
 
-          {/* STEP 1: Costume, Size Tiles & Transparent Total */}
+          {/* STEP 1: Multi-Ala / Family Group Cart, Size Tiles & Inline Guided Size Helper */}
           {step === 1 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <div className="ni-field">
-                <label htmlFor="checkout-ala" className="ni-label">
-                  Qual fantasia você deseja comprar?
-                </label>
-                <select
-                  id="checkout-ala"
-                  className="ni-select"
-                  value={alaId}
-                  onChange={(e) => setAlaId(e.target.value)}
-                >
-                  {ALAS_2027.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.code} — {item.title} ({formatBrl(item.priceBrl)})
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {cartItems.map((entry, idx) => {
+                const entryAla = resolveAla(entry.alaId);
+                const guideOpen = Boolean(openSizeGuides[entry.uid]);
+                const entryLabelId = `checkout-ala-${entry.uid}`;
+                const participantInputId = `checkout-participant-${entry.uid}`;
 
-              <div className="ni-field">
-                <span className="ni-label">Selecione o tamanho (toque no botão):</span>
-                <div className="size-tile-grid" role="group" aria-label="Tamanhos da fantasia">
-                  {COSTUME_SIZES.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="size-tile"
-                      aria-pressed={size === s}
-                      onClick={() => setSize(s)}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-                <p className="muted" style={{ fontSize: '0.875rem', marginTop: '4px' }}>
-                  Guia simples: {selectedAla.sizeGuide}
-                </p>
-              </div>
+                return (
+                  <div key={entry.uid} className="cart-item-card">
+                    {cartItems.length > 1 && (
+                      <div className="cart-item-card__head">
+                        <span className="cart-item-card__title">
+                          Fantasia {idx + 1} · {formatBrl(entryAla.priceBrl)}
+                        </span>
+                        <ActionButton
+                          intent="cancel"
+                          size="sm"
+                          aria-label={`Remover fantasia ${idx + 1}`}
+                          onClick={() => handleRemoveCartItem(entry.uid)}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                          <span>Remover</span>
+                        </ActionButton>
+                      </div>
+                    )}
 
-              <div className="ni-field">
-                <label htmlFor="checkout-qty" className="ni-label">
-                  Quantidade de fantasias
-                </label>
-                <select
-                  id="checkout-qty"
-                  className="ni-select"
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value))}
-                >
-                  <option value={1}>1 fantasia — {formatBrl(selectedAla.priceBrl)}</option>
-                  <option value={2}>2 fantasias — {formatBrl(selectedAla.priceBrl * 2)}</option>
-                  <option value={3}>3 fantasias — {formatBrl(selectedAla.priceBrl * 3)}</option>
-                  <option value={4}>4 fantasias — {formatBrl(selectedAla.priceBrl * 4)}</option>
-                </select>
-              </div>
+                    <div className="ni-field">
+                      <label htmlFor={entryLabelId} className="ni-label">
+                        {cartItems.length > 1
+                          ? `Ala da fantasia ${idx + 1}`
+                          : 'Qual fantasia você deseja comprar?'}
+                      </label>
+                      <select
+                        id={entryLabelId}
+                        className="ni-select"
+                        value={entry.alaId}
+                        onChange={(e) => updateCartItem(entry.uid, { alaId: e.target.value })}
+                      >
+                        {ALAS_2027.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.code} - {item.title} ({formatBrl(item.priceBrl)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-              <div className="cnpj-verify-box">
+                    <div className="ni-field">
+                      <span className="ni-label">Selecione o tamanho (toque no botão):</span>
+                      <div
+                        className="size-tile-grid"
+                        role="group"
+                        aria-label={`Tamanhos da fantasia ${idx + 1}`}
+                      >
+                        {COSTUME_SIZES.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            className="size-tile"
+                            aria-pressed={entry.size === s}
+                            onClick={() => updateCartItem(entry.uid, { size: s })}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="size-guide-wrap">
+                        <button
+                          type="button"
+                          className="size-guide-toggle"
+                          aria-expanded={guideOpen}
+                          onClick={() => toggleSizeGuide(entry.uid)}
+                        >
+                          <span>Guia de medidas (Peito e Cintura - P ao EXG)</span>
+                          {guideOpen ? (
+                            <ChevronUp size={18} aria-hidden="true" />
+                          ) : (
+                            <ChevronDown size={18} aria-hidden="true" />
+                          )}
+                        </button>
+
+                        {guideOpen && (
+                          <div className="size-guide-table-wrap">
+                            <table className="size-guide-table">
+                              <thead>
+                                <tr>
+                                  <th scope="col">Tam.</th>
+                                  <th scope="col">Manequim</th>
+                                  <th scope="col">Peito</th>
+                                  <th scope="col">Cintura</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {SIZE_MEASUREMENT_GUIDE.map((row) => (
+                                  <tr
+                                    key={row.size}
+                                    className={
+                                      entry.size === row.size ? 'size-guide-row--selected' : undefined
+                                    }
+                                  >
+                                    <td>
+                                      <strong>{row.size}</strong>
+                                    </td>
+                                    <td>{row.manequim}</td>
+                                    <td>{row.chest}</td>
+                                    <td>{row.waist}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="ni-field">
+                      <label htmlFor={participantInputId} className="ni-label">
+                        Nome de quem vai vestir (opcional - ideal para familiar ou amigo)
+                      </label>
+                      <input
+                        id={participantInputId}
+                        type="text"
+                        className="ni-input"
+                        placeholder="Ex.: Ana Paula (deixe em branco se for para você)"
+                        value={entry.participantName}
+                        onChange={(e) =>
+                          updateCartItem(entry.uid, { participantName: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                className="ni-btn ni-btn--proceed add-costume-btn"
+                onClick={handleAddCartItem}
+              >
+                <Plus size={18} aria-hidden="true" />
+                <span>+ Adicionar outra fantasia (familiar/amigo)</span>
+              </button>
+
+              <div className="cnpj-verify-box" aria-live="polite">
+                {cartItems.length > 1 && (
+                  <ul className="cart-summary-list">
+                    {resolvedItems.map((item, idx) => (
+                      <li key={`${item.alaId}-${idx}`} className="cart-summary-list__row">
+                        <span>
+                          {idx + 1}. {item.alaCode} - {item.alaTitle} (Tam. {item.size})
+                          {item.participantName ? ` - ${item.participantName}` : ''}
+                        </span>
+                        <strong>{formatBrl(item.unitPriceBrl)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <p style={{ fontWeight: 800, fontSize: '1.125rem' }}>
-                  Total a pagar: {formatBrl(totalAmount)}
+                  Total a pagar ({totalQuantity}{' '}
+                  {totalQuantity === 1 ? 'fantasia' : 'fantasias'}): {formatBrl(totalAmount)}
                 </p>
                 <p className="muted" style={{ fontSize: '0.875rem' }}>
                   Sem taxas escondidas. Você poderá revisar tudo com calma antes de pagar.
@@ -484,7 +882,7 @@ export function CostumeCheckoutModal({
 
               <div className="ni-field">
                 <label htmlFor="buyer-email" className="ni-label">
-                  E-mail (opcional — para receber cópia do comprovante)
+                  E-mail (opcional, para receber cópia do comprovante)
                 </label>
                 <input
                   id="buyer-email"
@@ -510,16 +908,31 @@ export function CostumeCheckoutModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="cnpj-verify-box">
                 <p className="t-eyebrow t-eyebrow--accent">RESUMO DO PEDIDO</p>
-                <p style={{ fontWeight: 800 }}>
-                  {quantity}× {selectedAla.code} — {selectedAla.title} (Tamanho {size}) ·{' '}
+                <ul className="cart-summary-list">
+                  {resolvedItems.map((item, idx) => (
+                    <li key={`${item.alaId}-${idx}`} className="cart-summary-list__row">
+                      <span>
+                        {item.alaCode} - {item.alaTitle} (Tam. {item.size})
+                        {item.participantName ? ` - ${item.participantName}` : ''}
+                      </span>
+                      <strong>{formatBrl(item.unitPriceBrl)}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p style={{ fontWeight: 800, marginTop: '4px' }}>
+                  Total ({totalQuantity} {totalQuantity === 1 ? 'fantasia' : 'fantasias'}):{' '}
                   {formatBrl(totalAmount)}
                 </p>
                 <p className="muted" style={{ fontSize: '0.875rem' }}>
-                  Desfilante: {buyerName} · Desfile em {ENREDO_2027.paradeDate}
+                  Responsável: {buyerName} · Desfile em {ENREDO_2027.paradeDate}
                 </p>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} role="radiogroup" aria-label="Forma de pagamento">
+              <div
+                style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
+                role="radiogroup"
+                aria-label="Forma de pagamento"
+              >
                 <button
                   type="button"
                   role="radio"
@@ -529,7 +942,7 @@ export function CostumeCheckoutModal({
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
                     <QrCode size={20} style={{ color: 'var(--ni-royal)' }} aria-hidden="true" />
-                    Pix — Aprovação na hora (Recomendado)
+                    Pix: Aprovação na hora (Recomendado)
                   </span>
                   <span className="muted" style={{ fontSize: '0.875rem' }}>
                     Pague pelo app do seu banco com QR Code ou Copia e Cola. Sem juros e com menor
@@ -590,26 +1003,20 @@ export function CostumeCheckoutModal({
             </div>
           )}
 
-          {/* STEP 4: Senior-Safe Pix / Card / Boleto Completion + Anti-Fraud CNPJ Verification */}
+          {/* STEP 4: Senior-Safe Payment Completion, Share for Other Payer, Polling & Withdrawal Voucher */}
           {step === 4 && charge && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {charge.status === 'PAID' ? (
-                <div className="cnpj-verify-box" style={{ borderColor: 'var(--ni-whatsapp)', borderWidth: '2px' }}>
-                  <p style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, color: 'var(--ni-whatsapp)', fontSize: '1.125rem' }}>
-                    <Check size={22} aria-hidden="true" />
-                    Pedido {charge.protocol} Confirmado!
-                  </p>
-                  <p>
-                    <strong>{buyerName}</strong> — {quantity}× {selectedAla.code} ({selectedAla.title}),
-                    Tamanho <strong>{size}</strong> · Total pago:{' '}
-                    <strong>{formatBrl(charge.amountBrl)}</strong>.
-                  </p>
-                  <p className="muted" style={{ fontSize: '0.9375rem' }}>
-                    Guarde o número <strong>{charge.protocol}</strong> para retirar sua fantasia na
-                    quadra em Caratoíra. Você também pode enviar este comprovante para o WhatsApp da
-                    escola abaixo.
-                  </p>
-                </div>
+                <WithdrawalVoucher
+                  protocol={charge.protocol}
+                  orderId={charge.orderId}
+                  amountBrl={charge.amountBrl}
+                  paymentMethod={charge.method}
+                  buyerName={buyerName}
+                  buyerWhatsapp={buyerWhatsapp}
+                  items={resolvedItems}
+                  referralCode={referralCode}
+                />
               ) : (
                 <>
                   <div className="cnpj-verify-box">
@@ -624,6 +1031,11 @@ export function CostumeCheckoutModal({
                       {PLACEHOLDER_WHATSAPP.cnpjDisplay} · Pedido <strong>{charge.protocol}</strong> ·
                       Valor: <strong>{formatBrl(charge.amountBrl)}</strong>
                     </p>
+                    {charge.provider !== 'demo' && (
+                      <p className="checkout-polling-note" role="status" aria-live="polite">
+                        Aguardando confirmação automática do pagamento (atualiza a cada 5 segundos)...
+                      </p>
+                    )}
                   </div>
 
                   {charge.method === 'PIX' && charge.pixPayload && (
@@ -654,7 +1066,7 @@ export function CostumeCheckoutModal({
                         </li>
                         <li>
                           <strong>2.</strong> Abra o aplicativo do seu banco e escolha{' '}
-                          <strong>Pix → Pix Copia e Cola</strong>.
+                          <strong>Pix -&gt; Pix Copia e Cola</strong>.
                         </li>
                         <li>
                           <strong>3.</strong> Confira o nome{' '}
@@ -722,17 +1134,47 @@ export function CostumeCheckoutModal({
                     </div>
                   )}
 
-                  {charge.provider === 'demo' && (
+                  {/* Share payment summary so a relative/friend can pay for the shopper */}
+                  <div className="share-payer-box">
+                    <ActionButton
+                      intent="proceed"
+                      style={{ width: '100%' }}
+                      onClick={() => handleShareForOtherPayer(charge)}
+                    >
+                      <Share2 size={18} aria-hidden="true" />
+                      <span>
+                        {sharedForPayer
+                          ? 'Resumo copiado! Envie para quem vai pagar'
+                          : 'Gerar link para outro pagar'}
+                      </span>
+                    </ActionButton>
+                    <p className="muted" style={{ fontSize: '0.875rem' }}>
+                      Copia o resumo completo com Pix Copia e Cola ou link para um familiar ou
+                      amigo pagar para você.
+                    </p>
+
+                    {sharedForPayer && (
+                      <div className="share-payer-preview" role="region" aria-label="Resumo copiado para outro pagador">
+                        <pre className="share-payer-preview__text">{otherPayerSummary}</pre>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(otherPayerSummary)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ni-btn ni-btn--proceed ni-btn--sm"
+                          style={{ width: '100%' }}
+                        >
+                          <WhatsAppIcon className="share-payer-preview__wa-icon" />
+                          <span>Enviar este resumo no WhatsApp</span>
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  {charge.provider === 'demo' && charge.method !== 'CREDIT_CARD' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <p className="placeholder-tag" data-assumed="true">
-                        Modo demonstração local ativo — conecte a chave ASAAS_API_KEY nas variáveis
-                        de ambiente do servidor para emitir cobranças reais.
-                      </p>
-                      {charge.method !== 'CREDIT_CARD' && (
-                        <ActionButton intent="proceed" size="sm" onClick={handleSimulatePaid}>
-                          Simular Confirmação de Pagamento (Teste)
-                        </ActionButton>
-                      )}
+                      <ActionButton intent="proceed" size="sm" onClick={handleSimulatePaid}>
+                        Simular Confirmação de Pagamento (Teste)
+                      </ActionButton>
                     </div>
                   )}
                 </>
@@ -744,12 +1186,12 @@ export function CostumeCheckoutModal({
           <a
             href={buildWhatsAppUrl(
               charge
-                ? `Olá, Novo Império! Fiz o pedido ${charge.protocol} (${selectedAla.code}, Tamanho ${size}) e gostaria de confirmar/tirar uma dúvida.`
+                ? `Olá, Novo Império! Fiz o pedido ${charge.protocol} (${helpSummary}) e gostaria de confirmar/tirar uma dúvida.`
                 : helpMessage,
             )}
             target="_blank"
             rel="noopener noreferrer"
-            className="checkout-wa-lifeline"
+            className="checkout-wa-lifeline no-print"
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
               <WhatsAppIcon className="wa-float__icon" />
@@ -759,7 +1201,7 @@ export function CostumeCheckoutModal({
           </a>
         </div>
 
-        <div className="ni-modal__foot">
+        <div className="ni-modal__foot no-print">
           {step === 4 ? (
             <>
               <ActionButton intent="cancel" onClick={requestClose}>
@@ -787,7 +1229,7 @@ export function CostumeCheckoutModal({
               </ActionButton>
 
               {step === 1 && (
-                <ActionButton intent="confirm" onClick={() => setStep(2)}>
+                <ActionButton intent="confirm" onClick={handleAdvanceFromStep1}>
                   Avançar para Dados
                   <ArrowRight size={18} aria-hidden="true" />
                 </ActionButton>

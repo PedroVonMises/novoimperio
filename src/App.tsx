@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { HeroSection } from './components/sections/HeroSection';
@@ -13,6 +13,7 @@ import { CostumeCheckoutModal } from './components/flows/CostumeCheckoutModal';
 import { QuadraRsvpModal } from './components/flows/QuadraRsvpModal';
 import { NewsReaderDrawer } from './components/flows/NewsReaderDrawer';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
+import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import type { EditorialHighlight } from './data/news';
@@ -21,11 +22,12 @@ function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
   return {
     id: ala.id,
     code: `${ala.code} · ${ala.category.toUpperCase()}`,
-    title: `${ala.title} — ${formatBrl(ala.priceBrl)}`,
+    title: `${ala.title} - ${formatBrl(ala.priceBrl)}`,
     subtitle: `${ala.chapter} · ${ala.pixAdvantage}`,
     image: ala.image,
+    documentaryImage: ala.documentaryImage,
     description: `${ala.description} Acabamento: ${ala.materials}`,
-    detailNote: `${ala.quotaNote} · ${ala.sizeGuide}`,
+    detailNote: ala.sizeGuide,
     alaId: ala.id,
   };
 }
@@ -46,6 +48,31 @@ export function App() {
   const [lightboxIndex, setLightboxIndex] = useState<number>(-1);
 
   const [activeArticle, setActiveArticle] = useState<EditorialHighlight | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref')?.trim();
+    if (ref) {
+      try {
+        window.sessionStorage.setItem('ni_referral_code', ref);
+      } catch {
+        // Ignore storage restrictions in private browsing modes
+      }
+    }
+
+    const alaParam = params.get('ala')?.trim();
+    if (alaParam) {
+      const matchedAla = ALAS_2027.find((item) => item.id === alaParam);
+      if (matchedAla) {
+        setCheckoutAlaId(matchedAla.id);
+        if (params.get('checkout') === '1') {
+          setCheckoutOpen(true);
+        } else {
+          document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    }
+  }, []);
 
   const openCheckout = useCallback((alaId?: string) => {
     setCheckoutAlaId(alaId);
@@ -81,7 +108,7 @@ export function App() {
     checkoutOpen || rsvpOpen || lightboxIndex >= 0 || Boolean(activeArticle);
 
   return (
-    <>
+    <MotionProvider>
       <SiteHeader
         onOpenCheckout={() => openCheckout()}
         seniorMode={seniorMode}
@@ -92,6 +119,8 @@ export function App() {
 
       <main id="conteudo-principal">
         <HeroSection onOpenRegistration={() => openCheckout()} />
+
+        <FestiveMarquee />
 
         <Enredo2027Section
           onInspectArtwork={handleInspectSingle}
@@ -144,7 +173,7 @@ export function App() {
         onClose={() => setActiveArticle(null)}
         onTriggerAction={handleArticleAction}
       />
-    </>
+    </MotionProvider>
   );
 }
 

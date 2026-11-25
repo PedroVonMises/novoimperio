@@ -1,4 +1,5 @@
 import { ArrowDownRight } from 'lucide-react';
+import { m, useReducedMotion } from 'motion/react';
 import { ActionButton } from '../ui/ActionButton';
 import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
 
@@ -7,6 +8,17 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
+  const shouldReduceMotion = useReducedMotion();
+
+  const enterProps = (delay: number) =>
+    shouldReduceMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 18 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.56, delay, ease: [0.22, 1, 0.36, 1] as const },
+        };
+
   return (
     <section id="inicio" data-polarity="dark" className="hero" aria-labelledby="hero-heading">
       <div className="hero__media" aria-hidden="true">
@@ -18,44 +30,45 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
           fetchPriority="high"
         />
       </div>
+      <div className="hero__festive-glow" aria-hidden="true" />
       <div className="hero__scrim" aria-hidden="true" />
 
       <div className="wrap hero__content">
         <div className="hero__copy">
-          <p className="t-eyebrow t-eyebrow--accent hero-enter">
-            CARATOÍRA · VITÓRIA–ES · DESDE {SCHOOL_IDENTITY.foundedYear} · {SCHOOL_IDENTITY.anniversary2027} ANOS
-          </p>
+          <m.p className="t-eyebrow t-eyebrow--accent" {...enterProps(0)}>
+            CARATOÍRA, VITÓRIA · 70 ANOS DE HISTÓRIA
+          </m.p>
 
-          <h1 id="hero-heading" className="t-display hero-enter hero-enter-d1">
+          <m.h1 id="hero-heading" className="t-display" {...enterProps(0.08)}>
             {ENREDO_2027.title}.
-          </h1>
+          </m.h1>
 
-          <p className="t-lead muted hero-enter hero-enter-d2">
+          <m.p className="t-lead muted" {...enterProps(0.16)}>
             Sete vezes campeã do Grupo Especial do Carnaval de Vitória. Em{' '}
             <strong style={{ color: 'var(--ni-alabaster)' }}>{ENREDO_2027.paradeDate}</strong>, a{' '}
             {SCHOOL_IDENTITY.communityName} leva os 70 anos da {SCHOOL_IDENTITY.shortName} ao Sambão
             do Povo com assinatura do carnavalesco {ENREDO_2027.carnavalesco}.
-          </p>
+          </m.p>
 
-          <div className="hero__actions ni-btn-stack-mobile hero-enter hero-enter-d3">
+          <m.div className="hero__actions ni-btn-stack-mobile" {...enterProps(0.24)}>
             <ActionButton intent="confirm" onClick={onOpenRegistration}>
-              Desfilar em 2027
+              Comprar Fantasia 2027
             </ActionButton>
             <a href="#enredo-2027" className="ni-btn ni-btn--proceed">
               Conhecer o Enredo
               <ArrowDownRight size={17} aria-hidden="true" />
             </a>
-          </div>
+          </m.div>
         </div>
 
-        <dl className="hero__facts hero-enter hero-enter-d3">
+        <m.dl className="hero__facts" {...enterProps(0.3)}>
           <div className="hero__fact">
             <dt className="hero__fact-label">FUNDAÇÃO</dt>
             <dd className="hero__fact-value">{SCHOOL_IDENTITY.foundedDate}</dd>
           </div>
           <div className="hero__fact">
             <dt className="hero__fact-label">GRUPO ESPECIAL</dt>
-            <dd className="hero__fact-value">7× Campeã (1978–2022)</dd>
+            <dd className="hero__fact-value">7× Campeã (1978-2022)</dd>
           </div>
           <div className="hero__fact">
             <dt className="hero__fact-label">SAMBÃO DO POVO</dt>
@@ -63,7 +76,7 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
               {ENREDO_2027.paradeDate} · {ENREDO_2027.paradeSlot}
             </dd>
           </div>
-        </dl>
+        </m.dl>
       </div>
     </section>
   );

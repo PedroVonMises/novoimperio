@@ -95,6 +95,31 @@ html[data-senior='true'] *::after {
   transition-duration: 0.01ms !important;
 }
 
+html[data-senior='true'] .festive-marquee__track {
+  width: 100%;
+  animation: none !important;
+  justify-content: center;
+}
+
+html[data-senior='true'] .festive-marquee__group[aria-hidden='true'],
+html[data-senior='true'] .wa-float__pulse,
+html[data-senior='true'] .festive-progress {
+  display: none !important;
+}
+
+html[data-senior='true'] .festive-marquee__group {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  padding-inline: var(--wrap-pad);
+}
+
+html[data-senior='true'] .wa-float {
+  min-width: 64px;
+  min-height: 64px;
+  padding: 15px;
+}
+
 html[data-senior='true'] .t-display {
   font-size: clamp(2.125rem, 4.6vw, 3.75rem);
   line-height: 1.06;
@@ -145,10 +170,21 @@ html[data-senior-light='true'] .site-footer .link-positive {
 }
 
 html[data-senior-light='true'] .ala-card,
-html[data-senior-light='true'] .history-row--active {
+html[data-senior-light='true'] .history-row--active,
+html[data-senior-light='true'] .festive-marquee {
   background-color: #ffffff;
   color: var(--ni-obsidian);
   border-color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .ala-card__meta-chip {
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .festive-marquee__star--cerulean {
+  color: var(--ni-royal);
 }
 
 html[data-senior-light='true'] .history-row {
@@ -183,8 +219,23 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
 }
 
 /* ==========================================================================
-   4. LARGE ACCESSIBLE CORNER WHATSAPP BUTTON (OPTION A: #0E7A40 DEEP EMERALD)
+   4. CORNER WHATSAPP BUTTON - COMPACT ICON AT REST, HOVER/TAP TO REVEAL TEXT
    ========================================================================== */
+@keyframes waPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+}
+
 .wa-float {
   position: fixed;
   right: 20px;
@@ -192,9 +243,10 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
   z-index: 350;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  padding: 12px 22px;
+  justify-content: center;
+  min-width: 58px;
+  min-height: 58px;
+  padding: 12px;
   border-radius: var(--radius-pill);
   background-color: var(--ni-whatsapp); /* #0E7A40 -> 5.45:1 AA with #F3F2F7 */
   color: var(--ni-alabaster);
@@ -204,13 +256,33 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
   transition:
     background-color var(--dur-fast) var(--ease-editorial),
     transform var(--dur-fast) var(--ease-editorial),
-    box-shadow var(--dur-fast) var(--ease-editorial);
+    box-shadow var(--dur-fast) var(--ease-editorial),
+    padding var(--dur-med) var(--ease-editorial);
 }
 
-.wa-float:hover {
+.wa-float__pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--ni-whatsapp);
+  pointer-events: none;
+  animation: waPulseRing 3s var(--ease-editorial) infinite;
+}
+
+.wa-float:hover,
+.wa-float:focus-visible,
+.wa-float--expanded {
   background-color: var(--ni-whatsapp-hover); /* #0B5E31 -> 7.65:1 AAA */
+  padding: 12px 20px 12px 16px;
   transform: translateY(-2px);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52);
+}
+
+.wa-float:hover .wa-float__pulse,
+.wa-float:focus-visible .wa-float__pulse,
+.wa-float--expanded .wa-float__pulse {
+  animation: none;
+  opacity: 0;
 }
 
 .wa-float:focus-visible {
@@ -219,12 +291,33 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
 }
 
 .wa-float__icon {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
 }
 
+.wa-float__text-wrap {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  margin-left: 0;
+  transition:
+    grid-template-columns var(--dur-med) var(--ease-editorial),
+    opacity var(--dur-fast) var(--ease-editorial),
+    margin-left var(--dur-med) var(--ease-editorial);
+}
+
+.wa-float:hover .wa-float__text-wrap,
+.wa-float:focus-visible .wa-float__text-wrap,
+.wa-float--expanded .wa-float__text-wrap {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  margin-left: 10px;
+}
+
 .wa-float__text {
+  overflow: hidden;
+  white-space: nowrap;
   display: flex;
   flex-direction: column;
   line-height: 1.15;
@@ -247,9 +340,15 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
   .wa-float {
     right: 16px;
     bottom: calc(16px + env(safe-area-inset-bottom));
+    min-width: 56px;
     min-height: 56px;
-    padding: 10px 18px;
-    gap: 10px;
+    padding: 12px;
+  }
+
+  .wa-float:hover,
+  .wa-float:focus-visible,
+  .wa-float--expanded {
+    padding: 10px 18px 10px 14px;
   }
 
   .wa-float__icon {
@@ -263,6 +362,12 @@ html[data-senior-light='true'] .band--dark .ni-btn--cancel {
 
   .wa-float__label {
     font-size: 0.9375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-float__pulse {
+    display: none;
   }
 }
 
@@ -507,4 +612,402 @@ html[data-senior-light='true'] .ala-price-row {
 .footer-top-btn:hover {
   border-color: var(--ni-cerulean);
   color: var(--ni-cerulean);
+}
+
+/* ==========================================================================
+   6. MULTI-ALA CART, INLINE SIZE HELPER, SHARE FOR OTHER PAYER & VOUCHER
+   ========================================================================== */
+.checkout-ref-badge {
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-royal);
+  border-radius: var(--radius-sm);
+  color: var(--ni-obsidian);
+  font-size: 0.875rem;
+}
+
+.cart-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.cart-item-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ni-alabaster-border);
+}
+
+.cart-item-card__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--ni-obsidian);
+}
+
+.add-costume-btn {
+  width: 100%;
+  border-style: dashed;
+  border-width: 2px;
+  white-space: normal;
+  text-align: center;
+}
+
+.cart-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.cart-summary-list__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+  color: var(--ni-obsidian);
+}
+
+.size-guide-wrap {
+  margin-top: 8px;
+  border: 1px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--ni-alabaster);
+  overflow: hidden;
+}
+
+.size-guide-toggle {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: transparent;
+  border: none;
+  color: var(--ni-royal);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.size-guide-toggle:hover {
+  background-color: rgba(23, 105, 178, 0.08);
+}
+
+.size-guide-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--ni-alabaster-border);
+}
+
+.size-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  color: var(--ni-obsidian);
+  background-color: #ffffff;
+}
+
+.size-guide-table th,
+.size-guide-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--ni-alabaster-border);
+  white-space: nowrap;
+}
+
+.size-guide-table th {
+  background-color: var(--ni-alabaster);
+  font-weight: 800;
+  color: var(--ni-obsidian);
+}
+
+.size-guide-row--selected {
+  background-color: rgba(23, 105, 178, 0.12);
+  font-weight: 700;
+}
+
+.checkout-polling-note {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ni-royal);
+}
+
+.share-payer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.share-payer-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background-color: var(--ni-alabaster);
+  border: 1px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.share-payer-preview__text {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ni-obsidian);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.share-payer-preview__wa-icon,
+.withdrawal-voucher__wa-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* Digital Withdrawal Pass ("Comprovante de Retirada") */
+.withdrawal-voucher {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  border: 2px solid var(--ni-obsidian);
+  border-radius: var(--radius-sm);
+}
+
+.withdrawal-voucher__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--ni-alabaster-border-strong);
+}
+
+.withdrawal-voucher__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--ni-whatsapp);
+  color: var(--ni-alabaster);
+  font-weight: 800;
+  font-size: 0.8125rem;
+}
+
+.withdrawal-voucher__hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.withdrawal-voucher__qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px solid var(--ni-obsidian);
+  border-radius: var(--radius-sm);
+  background-color: #ffffff;
+}
+
+.withdrawal-voucher__qr-caption {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ni-obsidian);
+}
+
+.withdrawal-voucher__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.withdrawal-voucher__protocol-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  background-color: var(--ni-alabaster);
+  border-left: 4px solid var(--ni-royal);
+}
+
+.withdrawal-voucher__protocol-code {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ni-royal);
+  letter-spacing: 0.04em;
+}
+
+.withdrawal-voucher__meta-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ni-alabaster-muted);
+}
+
+.withdrawal-voucher__meta-value {
+  font-weight: 700;
+  color: var(--ni-obsidian);
+}
+
+.withdrawal-voucher__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ni-alabaster-border-strong);
+}
+
+.withdrawal-voucher__section-title {
+  font-weight: 800;
+  font-size: 0.9375rem;
+  color: var(--ni-obsidian);
+}
+
+.withdrawal-voucher__items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.withdrawal-voucher__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background-color: var(--ni-alabaster);
+  border: 1px solid var(--ni-alabaster-border);
+  border-radius: var(--radius-sm);
+}
+
+.withdrawal-voucher__item-price {
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--ni-obsidian);
+}
+
+.withdrawal-voucher__pickup {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--ni-alabaster);
+  border: 1.5px solid var(--ni-royal);
+  border-radius: var(--radius-sm);
+}
+
+.withdrawal-voucher__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.withdrawal-voucher__wa-btn {
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .withdrawal-voucher__hero {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .cart-summary-list__row,
+  .withdrawal-voucher__item {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* Senior Mode Enhancements for New Checkout Controls */
+html[data-senior='true'] .size-tile,
+html[data-senior='true'] .size-guide-toggle,
+html[data-senior='true'] .add-costume-btn {
+  min-height: 56px;
+}
+
+html[data-senior='true'] .size-guide-table {
+  font-size: 0.9375rem;
+}
+
+html[data-senior-light='true'] .cart-item-card,
+html[data-senior-light='true'] .withdrawal-voucher,
+html[data-senior-light='true'] .share-payer-box {
+  border-color: var(--ni-obsidian);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .size-tile,
+  .add-costume-btn,
+  .size-guide-toggle {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean Print Output for "Imprimir / Salvar PDF" Digital Withdrawal Pass */
+@media print {
+  .site-header,
+  main,
+  .site-footer,
+  .wa-float,
+  .ni-modal__head,
+  .ni-modal__foot,
+  .no-print {
+    display: none !important;
+  }
+
+  .ni-backdrop {
+    position: static !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .ni-modal {
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  .ni-modal__body {
+    padding: 0 !important;
+  }
+
+  .withdrawal-voucher {
+    border: 2px solid #121212 !important;
+    break-inside: avoid;
+  }
 }

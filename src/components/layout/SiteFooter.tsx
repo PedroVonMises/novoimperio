@@ -13,11 +13,11 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
   return (
     <footer data-polarity="dark" className="site-footer">
       <img
-        src="/assets/brand/novo-imperio-crest.svg"
+        src="/assets/brand/logo-real.png"
         alt=""
         aria-hidden="true"
         width={420}
-        height={280}
+        height={320}
         className="site-footer__watermark"
         loading="lazy"
       />
@@ -80,7 +80,7 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
 
         <div className="site-footer__bottom">
           <span>
-            © 2026–2027 {SCHOOL_IDENTITY.fullName} · Vitória–ES.
+            © 2026-2027 {SCHOOL_IDENTITY.fullName} · Vitória-ES.
           </span>
           <span>
             Acervo visual: Arte Oficial Carnaval 2027, Registros da Quadra em Caratoíra & Estúdio Editorial.
