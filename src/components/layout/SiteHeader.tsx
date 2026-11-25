@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Menu, Sun, Type, X } from 'lucide-react';
+import {
+  AnimatePresence,
+  m,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+} from 'motion/react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
+import { FestiveScrollProgress } from '../ui/MotionPrimitives';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 
 interface SiteHeaderProps {
@@ -30,14 +38,16 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollY } = useScroll();
   const drawerRef = useDialogFocusTrap(drawerOpen, () => setDrawerOpen(false));
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const isScrolled = latest > 24;
+    if (isScrolled !== scrolled) {
+      setScrolled(isScrolled);
+    }
+  });
 
   return (
     <>
@@ -46,7 +56,7 @@ export function SiteHeader({
         className={`site-header ${scrolled ? 'site-header--scrolled' : ''}`.trim()}
       >
         <div className="wrap site-header__inner">
-          <a href="#inicio" aria-label="A.C.S.E.G.R.E.S. Novo Império — Ir para o início">
+          <a href="#inicio" aria-label="A.C.S.E.G.R.E.S. Novo Império - Ir para o início">
             <BrandCrest compact polarity="dark" />
           </a>
 
@@ -80,7 +90,7 @@ export function SiteHeader({
               className="site-header__desktop-cta"
               onClick={onOpenCheckout}
             >
-              Comprar Fantasia
+              Comprar Fantasia 2027
             </ActionButton>
 
             <ActionButton
@@ -97,6 +107,8 @@ export function SiteHeader({
             </ActionButton>
           </div>
         </div>
+
+        <FestiveScrollProgress />
       </header>
 
       {seniorMode && (
@@ -108,7 +120,7 @@ export function SiteHeader({
         >
           <div className="wrap senior-comfort-bar__inner">
             <p style={{ fontWeight: 700, fontSize: '0.9375rem' }}>
-              Modo Leitura Ampliada ativado — textos maiores, botões amplos e sem animações.
+              Modo Leitura Ampliada ativado: textos maiores, botões amplos e sem animações.
             </p>
             <div className="senior-comfort-bar__actions">
               <ActionButton
@@ -128,76 +140,82 @@ export function SiteHeader({
         </div>
       )}
 
-      {drawerOpen && (
-        <div
-          id="menu-movel"
-          ref={drawerRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu principal"
-          data-polarity="dark"
-          className="mobile-drawer"
-          tabIndex={-1}
-        >
-          <div>
-            <div className="mobile-drawer__head">
-              <BrandCrest compact polarity="dark" />
-              <ActionButton
-                intent="cancel"
-                size="sm"
-                aria-label="Fechar menu"
-                onClick={() => setDrawerOpen(false)}
-              >
-                <X size={18} aria-hidden="true" />
-                <span>Fechar</span>
-              </ActionButton>
-            </div>
-
-            <nav className="mobile-drawer__links" aria-label="Links do menu móvel">
-              {NAV_LINKS.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="mobile-drawer__link"
+      <AnimatePresence>
+        {drawerOpen && (
+          <m.div
+            id="menu-movel"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu principal"
+            data-polarity="dark"
+            className="mobile-drawer"
+            tabIndex={-1}
+            initial={shouldReduceMotion ? false : { opacity: 0, x: '100%' }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, x: '100%' }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div>
+              <div className="mobile-drawer__head">
+                <BrandCrest compact polarity="dark" />
+                <ActionButton
+                  intent="cancel"
+                  size="sm"
+                  aria-label="Fechar menu"
                   onClick={() => setDrawerOpen(false)}
                 >
-                  <span>{item.label}</span>
-                  <span className="t-eyebrow t-eyebrow--accent">→</span>
-                </a>
-              ))}
-            </nav>
-          </div>
+                  <X size={18} aria-hidden="true" />
+                  <span>Fechar</span>
+                </ActionButton>
+              </div>
 
-          <div
-            className="ni-btn-stack-mobile"
-            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
-          >
-            <ActionButton
-              intent="proceed"
-              onClick={() => {
-                onToggleHighContrastLight();
-              }}
+              <nav className="mobile-drawer__links" aria-label="Links do menu móvel">
+                {NAV_LINKS.map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="mobile-drawer__link"
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    <span>{item.label}</span>
+                    <span className="t-eyebrow t-eyebrow--accent">→</span>
+                  </a>
+                ))}
+              </nav>
+            </div>
+
+            <div
+              className="ni-btn-stack-mobile"
+              style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
             >
-              <Sun size={18} aria-hidden="true" />
-              {highContrastLight ? 'Desativar Fundo Claro' : 'Ativar Fundo Claro (Alto Contraste)'}
-            </ActionButton>
+              <ActionButton
+                intent="proceed"
+                onClick={() => {
+                  onToggleHighContrastLight();
+                }}
+              >
+                <Sun size={18} aria-hidden="true" />
+                {highContrastLight ? 'Desativar Fundo Claro' : 'Ativar Fundo Claro (Alto Contraste)'}
+              </ActionButton>
 
-            <ActionButton
-              intent="confirm"
-              onClick={() => {
-                setDrawerOpen(false);
-                onOpenCheckout();
-              }}
-            >
-              Comprar Fantasia 2027
-            </ActionButton>
+              <ActionButton
+                intent="confirm"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenCheckout();
+                }}
+              >
+                Comprar Fantasia 2027
+              </ActionButton>
 
-            <ActionButton intent="cancel" onClick={() => setDrawerOpen(false)}>
-              Fechar Menu
-            </ActionButton>
-          </div>
-        </div>
-      )}
+              <ActionButton intent="cancel" onClick={() => setDrawerOpen(false)}>
+                Fechar Menu
+              </ActionButton>
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

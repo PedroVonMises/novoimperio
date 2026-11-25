@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { PLACEHOLDER_QUADRA_EVENTS } from '../../data/placeholders';
+import { fireImperialConfetti } from '../../utils/celebrate';
 
 interface QuadraRsvpModalProps {
   isOpen: boolean;
@@ -57,6 +58,7 @@ export function QuadraRsvpModal({ isOpen, onClose }: QuadraRsvpModalProps) {
 
   const handleConfirm = () => {
     setConfirmedCode(`QUADRA-${Math.floor(100 + Math.random() * 900)}`);
+    fireImperialConfetti();
   };
 
   return (
@@ -127,9 +129,6 @@ export function QuadraRsvpModal({ isOpen, onClose }: QuadraRsvpModalProps) {
                   {visitorName} · {guests} {guests === '1' ? 'pessoa' : 'pessoas'} · {selectedEvent.location}
                 </p>
               </div>
-              <p className="placeholder-tag" data-assumed="true">
-                Horários de quadra provisórios — valide a agenda semanal no Instagram @novoimperio.
-              </p>
             </div>
           ) : step === 1 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

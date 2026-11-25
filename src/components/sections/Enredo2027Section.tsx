@@ -1,6 +1,8 @@
 import { Maximize2 } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
+import { ScrollReveal } from '../ui/MotionPrimitives';
+import { SambaAudioPlayer } from '../ui/SambaAudioPlayer';
 import { ENREDO_2027 } from '../../data/heritage';
 
 export interface GalleryInspectItem {
@@ -9,6 +11,7 @@ export interface GalleryInspectItem {
   title: string;
   subtitle: string;
   image: string;
+  documentaryImage?: string;
   description: string;
   detailNote: string;
   alaId?: string;
@@ -36,7 +39,7 @@ export function Enredo2027Section({
   return (
     <SectionShell id="enredo-2027" polarity="light" ariaLabelledBy="enredo-heading">
       <div className="enredo-grid">
-        <div className="enredo-plate">
+        <ScrollReveal className="enredo-plate">
           <div className="media-frame media-frame--zoom enredo-plate__frame">
             <img
               src="/assets/official/enredo-2027-keyart.webp"
@@ -57,13 +60,10 @@ export function Enredo2027Section({
             <Maximize2 size={16} aria-hidden="true" />
             Ampliar Arte Oficial 2027
           </ActionButton>
-        </div>
+        </ScrollReveal>
 
-        <div className="enredo-body">
+        <ScrollReveal delay={0.08} className="enredo-body">
           <div className="enredo-body__header">
-            <p className="t-eyebrow t-eyebrow--accent">
-              CARNAVAL DE VITÓRIA 2027 · ENREDO OFICIAL
-            </p>
             <h2 id="enredo-heading" className="t-h2">
               A arte que nasce nos becos e coroa a avenida.
             </h2>
@@ -100,6 +100,7 @@ export function Enredo2027Section({
               <strong style={{ color: 'var(--ni-obsidian)' }}>Compositores:</strong>{' '}
               {ENREDO_2027.composers}.
             </p>
+            <SambaAudioPlayer />
           </div>
 
           <div className="media-frame enredo-cinema-frame">
@@ -118,10 +119,10 @@ export function Enredo2027Section({
 
           <div>
             <ActionButton intent="confirm" onClick={onOpenRegistration}>
-              Reservar Vaga no Desfile 2027
+              Comprar Fantasia 2027
             </ActionButton>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </SectionShell>
   );

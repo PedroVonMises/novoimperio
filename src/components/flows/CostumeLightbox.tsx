@@ -1,7 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
+import {
+  ALAS_2027,
+  COSTUME_SIZES,
+  LOW_STOCK_THRESHOLD,
+  getTotalRemaining,
+} from '../../data/alas';
 import type { GalleryInspectItem } from '../sections/Enredo2027Section';
 
 interface CostumeLightboxProps {
@@ -21,6 +27,11 @@ export function CostumeLightbox({
 }: CostumeLightboxProps) {
   const isOpen = currentIndex >= 0 && currentIndex < items.length;
   const dialogRef = useDialogFocusTrap(isOpen, onClose);
+  const [photoTab, setPhotoTab] = useState<'studio' | 'quadra'>('studio');
+
+  useEffect(() => {
+    setPhotoTab('studio');
+  }, [currentIndex]);
 
   useEffect(() => {
     if (!isOpen || items.length <= 1) return;
@@ -40,6 +51,16 @@ export function CostumeLightbox({
   if (!isOpen) return null;
   const item = items[currentIndex];
   const hasMultiple = items.length > 1;
+  const documentaryImage = (item as GalleryInspectItem & { documentaryImage?: string })
+    .documentaryImage;
+  const hasDocumentary = Boolean(documentaryImage);
+  const activeStageImage =
+    photoTab === 'quadra' && documentaryImage ? documentaryImage : item.image;
+  const activeStageAlt =
+    photoTab === 'quadra' && documentaryImage
+      ? `${item.title} - Registro Real na Quadra`
+      : item.title;
+  const matchedAla = item.alaId ? ALAS_2027.find((ala) => ala.id === item.alaId) : undefined;
 
   return (
     <div
@@ -58,7 +79,7 @@ export function CostumeLightbox({
         tabIndex={-1}
       >
         <div className="ni-lightbox__stage">
-          <img src={item.image} alt={item.title} />
+          <img src={activeStageImage} alt={activeStageAlt} />
         </div>
 
         <div className="ni-lightbox__panel">
@@ -78,6 +99,33 @@ export function CostumeLightbox({
               </ActionButton>
             </div>
 
+            {hasDocumentary && (
+              <div
+                className="lightbox-photo-tabs"
+                role="tablist"
+                aria-label="Alternar foto da fantasia"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={photoTab === 'studio'}
+                  className="lightbox-photo-tabs__btn"
+                  onClick={() => setPhotoTab('studio')}
+                >
+                  Protótipo de Estúdio
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={photoTab === 'quadra'}
+                  className="lightbox-photo-tabs__btn"
+                  onClick={() => setPhotoTab('quadra')}
+                >
+                  Registro Real na Quadra
+                </button>
+              </div>
+            )}
+
             <div>
               <h2 id="lightbox-title" className="t-h3">
                 {item.title}
@@ -89,7 +137,35 @@ export function CostumeLightbox({
 
             <p style={{ fontSize: '0.9375rem', lineHeight: 1.65 }}>{item.description}</p>
 
-            <p className="placeholder-tag">{item.detailNote}</p>
+            <p className="muted" style={{ fontSize: '0.875rem' }}>{item.detailNote}</p>
+
+            {matchedAla && (
+              <div className="lightbox-stock" aria-label="Disponibilidade por tamanho">
+                <div className="lightbox-stock__head">
+                  <span className="t-eyebrow t-eyebrow--accent">Vagas por tamanho</span>
+                  <span className="lightbox-stock__total">
+                    {getTotalRemaining(matchedAla)} vagas no total
+                  </span>
+                </div>
+                <div className="lightbox-stock__grid">
+                  {COSTUME_SIZES.map((size) => {
+                    const count = matchedAla.stockBySize[size] ?? 0;
+                    const isLow = count > 0 && count <= LOW_STOCK_THRESHOLD;
+                    return (
+                      <span
+                        key={size}
+                        className={`lightbox-stock__badge${
+                          isLow ? ' lightbox-stock__badge--low' : ''
+                        }`}
+                      >
+                        <strong>{size}</strong>
+                        <span>{count > 0 ? `${count} vagas` : 'Esgotado'}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '28px', paddingTop: '20px', borderTop: '1px solid var(--ni-obsidian-border)' }}>

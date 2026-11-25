@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, PhoneCall, ShieldCheck, X } from 'lucide-react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { ActionButton } from './ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { buildWhatsAppUrl, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
@@ -27,7 +28,21 @@ export function WhatsAppIcon({ className = '' }: { className?: string }) {
 
 export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloatProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const floatRef = useRef<HTMLButtonElement>(null);
+  const shouldReduceMotion = useReducedMotion();
   const sheetRef = useDialogFocusTrap(sheetOpen, () => setSheetOpen(false));
+
+  useEffect(() => {
+    if (!expanded) return;
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      if (floatRef.current && !floatRef.current.contains(event.target as Node)) {
+        setExpanded(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    return () => document.removeEventListener('pointerdown', handlePointerDownOutside);
+  }, [expanded]);
 
   if (suppressed && !sheetOpen) return null;
 
@@ -39,7 +54,7 @@ export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloa
         ? `Quero ajuda para comprar a ${contextAla.code} (${contextAla.title})`
         : 'Quero ajuda para escolher e comprar minha fantasia 2027',
       message: contextAla
-        ? `Olá, Família Imperiana! Estou no site oficial da Novo Império e gostaria de ajuda para comprar a fantasia ${contextAla.code} — ${contextAla.title} (${formatBrl(contextAla.priceBrl)}).`
+        ? `Olá, Família Imperiana! Estou no site oficial da Novo Império e gostaria de ajuda para comprar a fantasia ${contextAla.code} - ${contextAla.title} (${formatBrl(contextAla.priceBrl)}).`
         : 'Olá, Família Imperiana! Estou no site oficial da Novo Império e preciso de ajuda para escolher e comprar minha fantasia para o Carnaval 2027.',
     },
     {
@@ -54,99 +69,128 @@ export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloa
     },
   ];
 
+  const handleFloatClick = () => {
+    const isTouchPointer =
+      typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
+    if (isTouchPointer && !expanded) {
+      setExpanded(true);
+      return;
+    }
+    setExpanded(false);
+    setSheetOpen(true);
+  };
+
   return (
     <>
       {!sheetOpen && (
         <button
+          ref={floatRef}
           type="button"
-          className="wa-float"
+          className={`wa-float ${expanded ? 'wa-float--expanded' : ''}`.trim()}
           aria-label="Precisa de ajuda? Abrir atendimento oficial no WhatsApp da Novo Império"
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
-          onClick={() => setSheetOpen(true)}
+          onMouseEnter={() => setExpanded(true)}
+          onMouseLeave={() => setExpanded(false)}
+          onFocus={() => setExpanded(true)}
+          onBlur={() => setExpanded(false)}
+          onClick={handleFloatClick}
         >
+          <span className="wa-float__pulse" aria-hidden="true" />
           <WhatsAppIcon className="wa-float__icon" />
-          <span className="wa-float__text">
-            <span className="wa-float__eyebrow">Precisa de ajuda?</span>
-            <span className="wa-float__label">Fale no WhatsApp</span>
+          <span className="wa-float__text-wrap" aria-hidden={!expanded}>
+            <span className="wa-float__text">
+              <span className="wa-float__eyebrow">Precisa de ajuda?</span>
+              <span className="wa-float__label">Fale no WhatsApp</span>
+            </span>
           </span>
         </button>
       )}
 
-      {sheetOpen && (
-        <div
-          className="wa-sheet-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSheetOpen(false);
-          }}
-        >
-          <div
-            ref={sheetRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="wa-sheet-title"
-            data-polarity="light"
-            className="wa-sheet"
-            tabIndex={-1}
+      <AnimatePresence>
+        {sheetOpen && (
+          <m.div
+            className="wa-sheet-backdrop"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSheetOpen(false);
+            }}
           >
-            <div className="wa-sheet__head">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <WhatsAppIcon className="wa-float__icon" />
-                <div>
-                  <h2 id="wa-sheet-title" className="t-h3" style={{ fontSize: '1.25rem', color: '#F3F2F7' }}>
-                    Atendimento Oficial
-                  </h2>
-                  <p style={{ fontSize: '0.8125rem', opacity: 0.94 }}>
-                    A.C.S.E.G.R.E.S. Novo Império · Caratoíra, Vitória–ES
-                  </p>
+            <m.div
+              ref={sheetRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="wa-sheet-title"
+              data-polarity="light"
+              className="wa-sheet"
+              tabIndex={-1}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="wa-sheet__head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <WhatsAppIcon className="wa-float__icon" />
+                  <div>
+                    <h2 id="wa-sheet-title" className="t-h3" style={{ fontSize: '1.25rem', color: '#F3F2F7' }}>
+                      Atendimento Oficial
+                    </h2>
+                    <p style={{ fontSize: '0.8125rem', opacity: 0.94 }}>
+                      A.C.S.E.G.R.E.S. Novo Império · Caratoíra, Vitória-ES
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="wa-sheet__body">
-              <div className="wa-trust-box">
-                <p style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-                  <ShieldCheck size={18} style={{ color: 'var(--ni-whatsapp)', flexShrink: 0 }} aria-hidden="true" />
-                  Canal verificado da Família Imperiana
-                </p>
-                <p style={{ marginTop: '4px' }}>
-                  Toque em uma das opções abaixo para abrir o WhatsApp com sua mensagem já pronta —
-                  você não precisa digitar nada.
-                </p>
-                <p style={{ marginTop: '6px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }} data-assumed="true">
-                  <PhoneCall size={15} aria-hidden="true" />
-                  {PLACEHOLDER_WHATSAPP.displayPhone} · {PLACEHOLDER_WHATSAPP.serviceHours}
-                </p>
+              <div className="wa-sheet__body">
+                <div className="wa-trust-box">
+                  <p style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                    <ShieldCheck size={18} style={{ color: 'var(--ni-whatsapp)', flexShrink: 0 }} aria-hidden="true" />
+                    Canal verificado da Família Imperiana
+                  </p>
+                  <p style={{ marginTop: '4px' }}>
+                    Toque em uma das opções abaixo para abrir o WhatsApp com sua mensagem já pronta,
+                    sem precisar digitar nada.
+                  </p>
+                  <p style={{ marginTop: '6px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }} data-assumed="true">
+                    <PhoneCall size={15} aria-hidden="true" />
+                    {PLACEHOLDER_WHATSAPP.displayPhone} · {PLACEHOLDER_WHATSAPP.serviceHours}
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {quickIntents.map((intent) => (
+                    <a
+                      key={intent.label}
+                      href={buildWhatsAppUrl(intent.message)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="wa-intent-btn"
+                    >
+                      <span>{intent.label}</span>
+                      <ArrowUpRight size={20} style={{ flexShrink: 0 }} aria-hidden="true" />
+                    </a>
+                  ))}
+                </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {quickIntents.map((intent) => (
-                  <a
-                    key={intent.label}
-                    href={buildWhatsAppUrl(intent.message)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="wa-intent-btn"
-                  >
-                    <span>{intent.label}</span>
-                    <ArrowUpRight size={20} style={{ flexShrink: 0 }} aria-hidden="true" />
-                  </a>
-                ))}
+              <div className="wa-sheet__foot">
+                <span className="muted" style={{ fontSize: '0.8125rem' }}>
+                  Abre o aplicativo WhatsApp com segurança.
+                </span>
+                <ActionButton intent="cancel" size="sm" onClick={() => setSheetOpen(false)}>
+                  <X size={16} aria-hidden="true" />
+                  Fechar
+                </ActionButton>
               </div>
-            </div>
-
-            <div className="wa-sheet__foot">
-              <span className="muted" style={{ fontSize: '0.8125rem' }}>
-                Abre o aplicativo WhatsApp com segurança.
-              </span>
-              <ActionButton intent="cancel" size="sm" onClick={() => setSheetOpen(false)}>
-                <X size={16} aria-hidden="true" />
-                Fechar
-              </ActionButton>
-            </div>
-          </div>
-        </div>
-      )}
+            </m.div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

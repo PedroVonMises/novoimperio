@@ -25,7 +25,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
       'A direção artística revelou os primeiros protótipos das alas que darão forma visual ao jubileu de 70 anos no Sambão do Povo.',
     body: [
       'A Família Imperiana conheceu em clima de celebração na quadra de Caratoíra os protótipos inaugurais do desfile de 2027, assinados pelo carnavalesco Cahê Rodrigues.',
-      'As peças combinam o rigor plástico do azul real, branco e rosa — marcas históricas da agremiação — com referências diretas à arte urbana, aos murais de escadaria e ao trabalho manual dos artesãos capixabas.',
+      'As peças combinam o rigor plástico do azul real, branco e rosa, marcas históricas da agremiação, com referências diretas à arte urbana, aos murais de escadaria e ao trabalho manual dos artesãos capixabas.',
       'As pré-inscrições de alas comunitárias e comerciais já podem ser solicitadas diretamente nesta página para encaminhamento à diretoria de carnaval.',
     ],
     ctaLabel: 'Reservar Fantasia 2027',
