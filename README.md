@@ -1,28 +1,85 @@
 # A.C.S.E.G.R.E.S. Novo Império — Site Oficial & Loja de Fantasias
 
-Site oficial da **A.C.S.E.G.R.E.S. Novo Império** (Caratoíra, Vitória–ES — fundada em 20 de dezembro de 1956, 7× campeã do Grupo Especial, *Orquestra Capixaba de Percussão*), celebrando os **70 anos da Família Imperiana** e o enredo do Carnaval de Vitória 2027: **"O Império da Arte Desce o Morro"** (carnavalesco **Cahê Rodrigues**).
+Site oficial da **A.C.S.E.G.R.E.S. Novo Império** (Caratoíra, Vitória–ES — fundada em 20 de dezembro de 1956, 7× campeã do Grupo Especial, *Orquestra Capixaba de Percussão*), celebrando os **70 anos da Família Imperiana** e o enredo do Carnaval de Vitória 2027: **"O Império da Arte Desce o Morro"** (carnavalesco **Cahê Rodrigues**, desfile marcado para sábado, 30/01/2027 às 22h00 no Sambão do Povo).
+
+Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
 
 ## Destaques da Arquitetura
-- **Identidade Editorial & Sistema Semântico:** Base 85–90% monocromática (`#121212` e `#F3F2F7`) com contrato semântico rígido (**Azul `#1769B2`/`#3196CE`** para confirmar/avançar; **Rosa `#FF69B4`** para cancelar/voltar/fechar) validado para contraste WCAG AA/AAA.
+
+- **Identidade Editorial & Sistema Semântico:** Base 85–90% monocromática (`#121212` e `#F3F2F7`) com contrato semântico rígido (**Azul `#1769B2`/`#3196CE`** para confirmar/avançar; **Rosa `#FF69B4`** estritamente para cancelar/voltar/fechar) validado para contraste WCAG AA/AAA.
 - **Acessibilidade 60+ (Senior-Inclusive UX):**
-  - Controle persistente **`A+ Texto Maior`** no cabeçalho (escala `120%`, alvos de toque `>= 56px`, animações desativadas) + opção **`Fundo Claro de Alto Contraste`**.
+  - Controle persistente **`A+ Texto Maior`** no cabeçalho (escala `120%`, alvos de toque `>= 56px`, animações e transições zeradas) + opção **`Fundo Claro de Alto Contraste`**.
   - Botão flutuante amplo do **WhatsApp Oficial (`#0E7A40`)** no canto inferior direito com painel anti-golpe de 3 intenções rápidas (sem precisar digitar).
-- **Checkout de Fantasias 2027 (Asaas + InfinitePay):**
-  - Fluxo convidado em 3 etapas (`CostumeCheckoutModal.tsx`) com seleção visual de tamanhos, guia simples, verificação oficial do recebedor/CNPJ, Pix Copia e Cola, Cartão e Boleto.
-  - Camada serverless em `api/` com tabela autoritativa de preços no servidor (`api/_lib/catalog.ts`), adaptador primário **Asaas v3** (compatível com CNPJ `399-9` de associações culturais) e adaptador intercambiável **InfinitePay**.
+- **Checkout Modular em 4 Etapas & Voucher de Retirada:**
+  - Fluxo orquestrado pelo hook `useCostumeCheckout` e dividido em 4 etapas desacopladas:
+    1. `CheckoutStepCart`: Seleção de fantasia, tamanhos (P a EXG), guia de medidas e limite de até 10 itens por pedido.
+    2. `CheckoutStepBuyer`: Coleta de Nome, CPF validado com algoritmo oficial, WhatsApp e E-mail.
+    3. `CheckoutStepPayment`: Escolha de Pix, Cartão de Crédito (até 3x) ou Boleto com avisos anti-golpe.
+    4. `CheckoutStepCharge`: Apresentação de QR Code Pix, código copia e cola, código de barras e polling automático de status.
+  - Conclusão com emissão do comprovante `WithdrawalVoucher` contendo protocolo criptográfico `NI2027-...` e instruções para retirada no barracão/quadra.
+- **Camada Serverless & Fonte Única da Verdade:**
+  - Fonte única e autoritativa de preços e cotas em `shared/costumeCatalog.ts`, compartilhada puramente entre o frontend e a API.
+  - 6 rotas serverless em `api/` (Vercel Functions): `/api/checkout/create`, `/api/checkout/status`, `/api/webhooks/payment`, `/api/analytics/event`, `/api/analytics/summary` e `/api/analytics/cron-snapshot`.
+  - Adaptador primário **Asaas v3** (compatível com CNPJ `399-9` de associações privadas culturais) e adaptador alternativo **InfinitePay**.
+  - Persistência durável de pedidos (180 dias), controle de concorrência com locks e idempotência (24h), rate limiting e métricas diárias de conversão suportadas por **Upstash Redis** (com fallback local `/tmp` em desenvolvimento).
+
+---
 
 ## Como Rodar Localmente
 
 ```bash
+# 1. Instalação das dependências
 npm install
-npm run dev       # Servidor de desenvolvimento Vite
-npm run build     # Verificação TypeScript + build de produção em dist/
-npm run preview   # Visualização local do build de produção
+
+# 2. Servidor de desenvolvimento local (Vite)
+npm run dev
+
+# 3. Verificação estática de tipos (Frontend + Serverless API)
+npm run typecheck
+
+# 4. Execução da suíte de 17 testes automatizados (Vitest)
+npm test
+
+# 5. Validação rigorosa de placeholders e dados provisórios
+npm run check:prod
+
+# 6. Pipeline completo de build de produção
+npm run build
+
+# 7. Visualização local do build gerado em dist/
+npm run preview
 ```
 
-## Configuração de Pagamentos (Produção)
-1. Copie `.env.example` para as variáveis de ambiente do seu provedor de hospedagem (Vercel / Cloudflare) sem prefixo `VITE_`:
-   - `PAYMENT_PROVIDER=asaas` (padrão recomendado para associações culturais; ou `infinitepay` após validação do CNPJ)
-   - `ASAAS_ENV=sandbox` ou `production`
-   - `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN`
-2. Atualize os dados provisórios de WhatsApp, horários de quadra e CNPJ oficial em `src/data/placeholders.ts`, e confirme os valores finais em `src/data/alas.ts` e `api/_lib/catalog.ts`.
+---
+
+## Variáveis de Ambiente e Configuração
+
+As funções serverless em `api/` requerem as configurações especificadas em `.env.example`. Configure-as no seu ambiente local (arquivo `.env`) ou no painel de hospedagem (Vercel / Cloudflare) sem prefixo `VITE_`:
+
+### Provedor de Pagamentos & Gateways
+- `PAYMENT_PROVIDER`: Provedor ativo de pagamento. Valor recomendado: `asaas` (ou `infinitepay` mediante aprovação de cadastro CNPJ 399-9).
+- `ASAAS_ENV`: Ambiente da API Asaas v3 (`sandbox` para testes ou `production` para operação real).
+- `ASAAS_API_KEY`: Chave de API gerada no painel administrativo do Asaas.
+- `ASAAS_WEBHOOK_TOKEN`: Token secreto configurado para autenticação mútua dos callbacks no webhook Asaas.
+- `INFINITEPAY_HANDLE`: Handle da conta da escola na InfinitePay (ex.: `novoimperio`).
+- `INFINITEPAY_WEBHOOK_TOKEN`: Segredo para validação de notificações da InfinitePay.
+- `PUBLIC_SITE_URL`: URL canônica pública da aplicação (ex.: `https://novoimperio.org.br`).
+
+### Persistência Durável (Upstash Redis) & Segurança
+- `UPSTASH_REDIS_REST_URL`: Endpoint REST do banco Upstash Redis (obrigatório em produção para persistir pedidos e métricas).
+- `UPSTASH_REDIS_REST_TOKEN`: Token de autenticação REST do Upstash Redis.
+- `CRON_SECRET`: Segredo de autorização Bearer exigido para disparar a rotina diária de consolidação de KPIs em `/api/analytics/cron-snapshot` (agendada via `vercel.json`).
+- `ADMIN_API_KEY`: Chave de segurança para liberar o acesso ao painel de telemetria `/api/analytics/summary` (via cabeçalho `x-admin-key` ou Bearer).
+- `ALLOW_PLACEHOLDERS`: Quando definido como `true`, permite testes de build em staging ignorando avisos de dados provisórios.
+- `ALLOW_EPHEMERAL_ORDER_STORE`: Quando definido como `true`, permite execução em produção sem Upstash Redis (não recomendado).
+
+---
+
+## Bloqueio de Placeholders em Produção (`check:prod`)
+
+O script `scripts/check-placeholders.mjs` atua como guardião de qualidade antes da abertura pública de vendas:
+- Bloqueia deploys se encontrar o número de WhatsApp provisório `(27) 99999-0000` em `src/data/placeholders.ts`.
+- Bloqueia deploys se houver e-mails com terminação `.example` em `src/data/placeholders.ts`.
+- Bloqueia deploys se houver alas marcadas com `isPlaceholderPrice: true` em `shared/costumeCatalog.ts`.
