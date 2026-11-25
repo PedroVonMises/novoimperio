@@ -1,0 +1,613 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MAX_COSTUMES_PER_ORDER } from '../../shared/costumeCatalog';
+import { ALAS_2027, formatBrl, type CostumeSize } from '../data/alas';
+import { PLACEHOLDER_WHATSAPP } from '../data/placeholders';
+import { fireImperialConfetti } from '../utils/celebrate';
+import {
+  getAnalyticsSessionId,
+  getQuadraLeadHash,
+  parsePromoParams,
+  trackCheckoutEvent,
+} from '../utils/referral';
+import type { VoucherCostumeItem } from '../components/flows/WithdrawalVoucher';
+
+export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'BOLETO';
+
+export interface CartItemEntry {
+  uid: string;
+  alaId: string;
+  size: CostumeSize;
+  participantName: string;
+}
+
+export interface CheckoutChargeResult {
+  orderId: string;
+  protocol: string;
+  statusToken?: string;
+  provider: 'asaas' | 'infinitepay' | 'demo';
+  method: PaymentMethod;
+  amountBrl: number;
+  status: 'PENDING' | 'PAID';
+  pixPayload?: string;
+  pixQrCodeBase64?: string;
+  boletoLine?: string;
+  checkoutUrl?: string;
+  expiresInMinutes: number;
+}
+
+function createUid(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function resolveAla(alaId?: string) {
+  return ALAS_2027.find((item) => item.id === alaId) ?? ALAS_2027[0];
+}
+
+export function formatCpfInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+export function formatPhoneInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+function isValidCpfDigits(digits: string): boolean {
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
+  const check = (len: number) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) {
+      sum += Number(digits[i]) * (len + 1 - i);
+    }
+    const rem = (sum * 10) % 11;
+    return rem === 10 ? 0 : rem;
+  };
+  return check(9) === Number(digits[9]) && check(10) === Number(digits[10]);
+}
+
+function allowDemoFallback(): boolean {
+  const env = (
+    import.meta as unknown as { env?: { PROD?: boolean; VITE_ALLOW_DEMO_CHECKOUT?: string } }
+  ).env;
+  return !env?.PROD || env?.VITE_ALLOW_DEMO_CHECKOUT === 'true';
+}
+
+export function useCostumeCheckout(
+  isOpen: boolean,
+  initialAlaId: string | undefined,
+  onClose: () => void,
+) {
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [cartItems, setCartItems] = useState<CartItemEntry[]>(() => [
+    {
+      uid: createUid('item'),
+      alaId: resolveAla(initialAlaId).id,
+      size: 'M',
+      participantName: '',
+    },
+  ]);
+  const [openSizeGuides, setOpenSizeGuides] = useState<Record<string, boolean>>({});
+  const [referralCode, setReferralCode] = useState<string | undefined>(undefined);
+
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerCpf, setBuyerCpf] = useState('');
+  const [buyerWhatsapp, setBuyerWhatsapp] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
+
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('PIX');
+  const [installments, setInstallments] = useState(1);
+
+  const [stepError, setStepError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDiscardGuard, setShowDiscardGuard] = useState(false);
+  const [charge, setCharge] = useState<CheckoutChargeResult | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [sharedForPayer, setSharedForPayer] = useState(false);
+
+  const paidTrackedOrderRef = useRef<string | null>(null);
+  const idempotencyKeyRef = useRef<string>(createUid('idem'));
+
+  // Rotate idempotency key whenever the shopper changes cart, buyer, or payment selection
+  const resetIdempotencyKey = useCallback(() => {
+    idempotencyKeyRef.current = createUid('idem');
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      const promo = parsePromoParams();
+      const promoAlaValid = promo.alaId && ALAS_2027.some((a) => a.id === promo.alaId);
+      const resolvedAlaId = initialAlaId
+        ? resolveAla(initialAlaId).id
+        : promoAlaValid
+          ? promo.alaId!
+          : ALAS_2027[0].id;
+      const firstUid = createUid('item');
+
+      setStep(1);
+      setCartItems([
+        {
+          uid: firstUid,
+          alaId: resolvedAlaId,
+          size: 'M',
+          participantName: '',
+        },
+      ]);
+      setOpenSizeGuides({ [firstUid]: true });
+      setReferralCode(promo.refCode);
+      setStepError(null);
+      setShowDiscardGuard(false);
+      setCharge(null);
+      setCopiedCode(false);
+      setSharedForPayer(false);
+      paidTrackedOrderRef.current = null;
+      idempotencyKeyRef.current = createUid('idem');
+
+      trackCheckoutEvent('checkout_opened', {
+        alaId: resolvedAlaId,
+        referralCode: promo.refCode,
+      });
+    }
+  }, [isOpen, initialAlaId]);
+
+  // Poll live gateway status every 5s while waiting on a non-demo PENDING charge (authenticated via x-order-token)
+  useEffect(() => {
+    if (
+      !isOpen ||
+      step !== 4 ||
+      !charge ||
+      charge.provider === 'demo' ||
+      charge.status !== 'PENDING' ||
+      !charge.statusToken
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(
+          `/api/checkout/status?orderId=${encodeURIComponent(charge.orderId)}`,
+          {
+            headers: {
+              'x-order-token': charge.statusToken!,
+            },
+          },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { status?: string };
+        if (!cancelled && data.status === 'PAID') {
+          setCharge((prev) => (prev ? { ...prev, status: 'PAID' } : prev));
+          fireImperialConfetti();
+        }
+      } catch {
+        // Ignore transient network failures during background polling
+      }
+    };
+
+    const intervalId = window.setInterval(pollStatus, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [isOpen, step, charge?.orderId, charge?.provider, charge?.status, charge?.statusToken]);
+
+  // Record paid locally in window.__niAnalytics (authoritative KPI event is emitted server-side)
+  useEffect(() => {
+    if (charge?.status === 'PAID' && paidTrackedOrderRef.current !== charge.orderId) {
+      paidTrackedOrderRef.current = charge.orderId;
+      trackCheckoutEvent('paid', {
+        orderId: charge.orderId,
+        protocol: charge.protocol,
+        provider: charge.provider,
+        method: charge.method,
+        amountBrl: charge.amountBrl,
+        itemCount: cartItems.length,
+        referralCode,
+      });
+    }
+  }, [charge, cartItems.length, referralCode]);
+
+  const resolvedItems: VoucherCostumeItem[] = useMemo(
+    () =>
+      cartItems.map((entry) => {
+        const ala = resolveAla(entry.alaId);
+        return {
+          alaId: ala.id,
+          alaCode: ala.code,
+          alaTitle: ala.title,
+          size: entry.size,
+          unitPriceBrl: ala.priceBrl,
+          participantName: entry.participantName.trim() || undefined,
+        };
+      }),
+    [cartItems],
+  );
+
+  const primaryItem = resolvedItems[0];
+  const totalQuantity = resolvedItems.length;
+  const totalAmount = resolvedItems.reduce((sum, item) => sum + item.unitPriceBrl, 0);
+  const canAddMoreItems = cartItems.length < MAX_COSTUMES_PER_ORDER;
+
+  const isDirty =
+    (buyerName.trim().length > 0 ||
+      buyerCpf.trim().length > 0 ||
+      buyerWhatsapp.trim().length > 0 ||
+      cartItems.length > 1) &&
+    step < 4;
+
+  const clearAndClose = useCallback(() => {
+    setBuyerName('');
+    setBuyerCpf('');
+    setBuyerWhatsapp('');
+    setBuyerEmail('');
+    setShowDiscardGuard(false);
+    setCharge(null);
+    onClose();
+  }, [onClose]);
+
+  const requestClose = useCallback(() => {
+    if (isDirty && !showDiscardGuard) {
+      setShowDiscardGuard(true);
+      return;
+    }
+    clearAndClose();
+  }, [isDirty, showDiscardGuard, clearAndClose]);
+
+  const updateCartItem = useCallback(
+    (uid: string, patch: Partial<Omit<CartItemEntry, 'uid'>>) => {
+      resetIdempotencyKey();
+      setCartItems((prev) =>
+        prev.map((item) => (item.uid === uid ? { ...item, ...patch } : item)),
+      );
+    },
+    [resetIdempotencyKey],
+  );
+
+  const handleAddCartItem = useCallback(() => {
+    setCartItems((prev) => {
+      if (prev.length >= MAX_COSTUMES_PER_ORDER) return prev;
+      const lastItem = prev[prev.length - 1];
+      const newUid = createUid('item');
+      setOpenSizeGuides((guides) => ({ ...guides, [newUid]: false }));
+      resetIdempotencyKey();
+      return [
+        ...prev,
+        {
+          uid: newUid,
+          alaId: lastItem ? lastItem.alaId : ALAS_2027[0].id,
+          size: 'M',
+          participantName: '',
+        },
+      ];
+    });
+  }, [resetIdempotencyKey]);
+
+  const handleRemoveCartItem = useCallback(
+    (uid: string) => {
+      resetIdempotencyKey();
+      setCartItems((prev) => (prev.length > 1 ? prev.filter((item) => item.uid !== uid) : prev));
+    },
+    [resetIdempotencyKey],
+  );
+
+  const toggleSizeGuide = useCallback((uid: string) => {
+    setOpenSizeGuides((prev) => ({ ...prev, [uid]: !prev[uid] }));
+  }, []);
+
+  const helpSummary = resolvedItems
+    .map((item, idx) => `${idx + 1}. ${item.alaCode} (${item.size})`)
+    .join(', ');
+
+  const helpMessage = `Olá, diretoria da Novo Império! Preciso de ajuda para finalizar a compra (${totalQuantity} fantasia(s): ${helpSummary}, Total ${formatBrl(totalAmount)}).`;
+
+  const handleAdvanceFromStep1 = () => {
+    setStepError(null);
+    trackCheckoutEvent('step_2', {
+      itemCount: totalQuantity,
+      totalQuantity,
+      totalAmountBrl: totalAmount,
+      items: resolvedItems,
+      referralCode,
+    });
+    setStep(2);
+  };
+
+  const handleAdvanceFromStep2 = () => {
+    const cpfDigits = buyerCpf.replace(/\D/g, '');
+    const phoneDigits = buyerWhatsapp.replace(/\D/g, '');
+
+    if (buyerName.trim().length < 3) {
+      setStepError('Digite seu nome completo para identificar a retirada da fantasia.');
+      return;
+    }
+    if (!isValidCpfDigits(cpfDigits)) {
+      setStepError('CPF inválido. Confira os 11 números digitados (obrigatório para Pix, Cartão ou Boleto).');
+      return;
+    }
+    if (phoneDigits.length < 10) {
+      setStepError('Digite seu número de WhatsApp com DDD (ex.: 27 99999-0000).');
+      return;
+    }
+
+    setStepError(null);
+    trackCheckoutEvent('step_3', {
+      itemCount: totalQuantity,
+      totalQuantity,
+      totalAmountBrl: totalAmount,
+      referralCode,
+    });
+    setStep(3);
+  };
+
+  const handleSelectPaymentMethod = (method: PaymentMethod) => {
+    resetIdempotencyKey();
+    setStepError(null);
+    setPaymentMethod(method);
+  };
+
+  const handleSelectInstallments = (count: number) => {
+    resetIdempotencyKey();
+    setStepError(null);
+    setInstallments(count);
+  };
+
+  const handleCreateCharge = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setStepError(null);
+
+    const idempotencyKey = idempotencyKeyRef.current;
+    const requestBody = {
+      alaId: primaryItem.alaId,
+      size: primaryItem.size,
+      quantity: totalQuantity,
+      items: resolvedItems,
+      referralCode: referralCode || undefined,
+      sessionId: getAnalyticsSessionId(),
+      leadHash: getQuadraLeadHash(),
+      idempotencyKey,
+      paymentMethod,
+      installments: paymentMethod === 'CREDIT_CARD' ? installments : 1,
+      buyer: {
+        name: buyerName.trim(),
+        cpf: buyerCpf.replace(/\D/g, ''),
+        whatsapp: buyerWhatsapp.replace(/\D/g, ''),
+        email: buyerEmail.trim() || undefined,
+      },
+    };
+
+    try {
+      const response = await fetch('/api/checkout/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as CheckoutChargeResult;
+        setCharge(data);
+        setStep(4);
+        trackCheckoutEvent('charge_created', {
+          orderId: data.orderId,
+          protocol: data.protocol,
+          provider: data.provider,
+          method: data.method,
+          amountBrl: data.amountBrl,
+          itemCount: totalQuantity,
+          referralCode,
+        });
+        fireImperialConfetti();
+        return;
+      }
+
+      // If the serverless API answered with a real error (4xx/5xx), NEVER fabricate a fake Pix code!
+      if (response.status !== 404 || !allowDemoFallback()) {
+        let serverMessage =
+          'Não foi possível gerar o pagamento agora. Tente novamente ou fale no WhatsApp oficial.';
+        try {
+          const errBody = (await response.json()) as { error?: string };
+          if (typeof errBody?.error === 'string' && errBody.error.trim().length > 0) {
+            serverMessage = errBody.error;
+          }
+        } catch {
+          // Non-JSON error body
+        }
+        setStepError(serverMessage);
+        return;
+      }
+    } catch {
+      if (!allowDemoFallback()) {
+        setStepError(
+          'Sem conexão com o servidor de pagamento. Verifique sua internet ou peça ajuda no WhatsApp oficial.',
+        );
+        return;
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+
+    // Interactive local preview fallback (only when running local static Vite dev/preview without /api)
+    const protocol = `NI2027-DEMO${Math.floor(1000 + Math.random() * 9000)}`;
+    const demoPixPayload = `00020126580014BR.GOV.BCB.PIX0136asaas-novo-imperio-${protocol.toLowerCase()}5204000053039865406${totalAmount.toFixed(2)}5802BR5925ACSEGRES NOVO IMPERIO6007VITORIA62070503***6304DEMO`;
+    const demoBoletoLine = `46191.11000 00000.202704 00000.${Math.floor(100000 + Math.random() * 899999)} 1 999900000${Math.round(totalAmount * 100)}`;
+
+    const demoCharge: CheckoutChargeResult = {
+      orderId: `demo_${protocol}`,
+      protocol,
+      provider: 'demo',
+      method: paymentMethod,
+      amountBrl: totalAmount,
+      status: 'PENDING',
+      pixPayload: paymentMethod === 'PIX' ? demoPixPayload : undefined,
+      boletoLine: paymentMethod === 'BOLETO' ? demoBoletoLine : undefined,
+      expiresInMinutes: 30,
+    };
+
+    setCharge(demoCharge);
+    setStep(4);
+    trackCheckoutEvent('charge_created', {
+      orderId: demoCharge.orderId,
+      protocol: demoCharge.protocol,
+      provider: demoCharge.provider,
+      method: demoCharge.method,
+      amountBrl: demoCharge.amountBrl,
+      itemCount: totalQuantity,
+      referralCode,
+    });
+    fireImperialConfetti();
+  };
+
+  const handleCopyCode = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Fallback still gives clear visual confirmation
+    }
+    setCopiedCode(true);
+    window.setTimeout(() => setCopiedCode(false), 6000);
+  };
+
+  const buildOtherPayerSummary = (currentCharge: CheckoutChargeResult): string => {
+    const baseUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}?ala=${encodeURIComponent(primaryItem.alaId)}`
+        : '';
+    const itemsText = resolvedItems
+      .map((item, idx) => {
+        const who = item.participantName || buyerName.trim() || 'Desfilante';
+        return `- ${idx + 1}. ${item.alaCode} ${item.alaTitle} (Tam. ${item.size}) - ${who}: ${formatBrl(item.unitPriceBrl)}`;
+      })
+      .join('\n');
+
+    const lines = [
+      `Pagamento de Fantasia - ${PLACEHOLDER_WHATSAPP.officialReceiverName}`,
+      `Protocolo: ${currentCharge.protocol}`,
+      `Pedido feito por: ${buyerName.trim() || 'Desfilante Imperiano'}`,
+      `Valor total: ${formatBrl(currentCharge.amountBrl)}`,
+      'Fantasias:',
+      itemsText,
+    ];
+
+    if (currentCharge.pixPayload) {
+      lines.push('', 'Pix Copia e Cola:', currentCharge.pixPayload);
+    }
+    if (currentCharge.boletoLine) {
+      lines.push('', 'Linha digitável do Boleto:', currentCharge.boletoLine);
+    }
+    if (currentCharge.checkoutUrl) {
+      lines.push('', `Link seguro de pagamento: ${currentCharge.checkoutUrl}`);
+    } else if (baseUrl) {
+      lines.push('', `Página oficial da escola: ${baseUrl}`);
+    }
+
+    return lines.join('\n');
+  };
+
+  const handleShareForOtherPayer = async (currentCharge: CheckoutChargeResult) => {
+    const summary = buildOtherPayerSummary(currentCharge);
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(summary);
+      }
+    } catch {
+      // Fallback still reveals copyable box below
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `Pagamento Fantasia Novo Império - ${currentCharge.protocol}`,
+          text: summary,
+        });
+      } catch {
+        // User cancelled native share sheet or unsupported desktop context
+      }
+    }
+
+    setSharedForPayer(true);
+  };
+
+  const handleSimulatePaid = () => {
+    setCharge((prev) => (prev ? { ...prev, status: 'PAID' } : prev));
+    fireImperialConfetti();
+  };
+
+  const otherPayerSummary = charge ? buildOtherPayerSummary(charge) : '';
+
+  return {
+    step,
+    setStep,
+    cartItems,
+    openSizeGuides,
+    referralCode,
+    buyerName,
+    setBuyerName: (val: string) => {
+      resetIdempotencyKey();
+      setBuyerName(val);
+      setStepError(null);
+    },
+    buyerCpf,
+    setBuyerCpf: (val: string) => {
+      resetIdempotencyKey();
+      setBuyerCpf(formatCpfInput(val));
+      setStepError(null);
+    },
+    buyerWhatsapp,
+    setBuyerWhatsapp: (val: string) => {
+      resetIdempotencyKey();
+      setBuyerWhatsapp(formatPhoneInput(val));
+      setStepError(null);
+    },
+    buyerEmail,
+    setBuyerEmail: (val: string) => {
+      resetIdempotencyKey();
+      setBuyerEmail(val);
+    },
+    paymentMethod,
+    setPaymentMethod: handleSelectPaymentMethod,
+    installments,
+    setInstallments: handleSelectInstallments,
+    stepError,
+    setStepError,
+    isSubmitting,
+    showDiscardGuard,
+    setShowDiscardGuard,
+    charge,
+    copiedCode,
+    sharedForPayer,
+    resolvedItems,
+    totalQuantity,
+    totalAmount,
+    canAddMoreItems,
+    helpSummary,
+    helpMessage,
+    otherPayerSummary,
+    requestClose,
+    clearAndClose,
+    updateCartItem,
+    handleAddCartItem,
+    handleRemoveCartItem,
+    toggleSizeGuide,
+    handleAdvanceFromStep1,
+    handleAdvanceFromStep2,
+    handleCreateCharge,
+    handleCopyCode,
+    handleShareForOtherPayer,
+    handleSimulatePaid,
+  };
+}

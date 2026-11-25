@@ -1,50 +1,41 @@
 import { getEnv } from '../_lib/env.js';
+import {
+  failInternal,
+  noStore,
+  readBearer,
+  readHeader,
+  readQuery,
+  safeEqual,
+  type ServerlessReq,
+  type ServerlessRes,
+} from '../_lib/http.js';
 import { getAnalyticsSummary } from '../_lib/kpiStore.js';
 
-interface ServerlessReq {
-  method?: string;
-  headers?: Record<string, string | string[] | undefined>;
-  query?: Record<string, string | string[] | undefined>;
-}
-
-interface ServerlessRes {
-  status(code: number): ServerlessRes;
-  json(payload: unknown): void;
-}
-
-function readHeader(
-  headers: Record<string, string | string[] | undefined> | undefined,
-  name: string,
-): string | undefined {
-  if (!headers) return undefined;
-  const lower = name.toLowerCase();
-  for (const [k, v] of Object.entries(headers)) {
-    if (k.toLowerCase() === lower) {
-      return Array.isArray(v) ? v[0] : v;
-    }
-  }
-  return undefined;
-}
-
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
+  noStore(res);
+
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
     return;
   }
 
+  // Fail closed: admin endpoint must never be publicly accessible if ADMIN_API_KEY is unset
   const adminKey = getEnv('ADMIN_API_KEY');
-  if (adminKey) {
-    const xAdminKey = readHeader(req.headers, 'x-admin-key')?.trim();
-    const authHeader = readHeader(req.headers, 'authorization') ?? '';
-    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    if (xAdminKey !== adminKey && bearerToken !== adminKey) {
-      res.status(401).json({ error: 'Chave administrativa invalida.' });
-      return;
-    }
+  if (!adminKey) {
+    res.status(503).json({
+      error: 'Endpoint administrativo desativado: configure ADMIN_API_KEY no servidor.',
+    });
+    return;
   }
 
-  const rawWindow = req.query?.windowDays;
-  const windowParam = Array.isArray(rawWindow) ? rawWindow[0] : rawWindow;
+  const xAdminKey = readHeader(req.headers, 'x-admin-key')?.trim();
+  const bearerToken = readBearer(req.headers);
+  if (!safeEqual(xAdminKey, adminKey) && !safeEqual(bearerToken, adminKey)) {
+    res.status(401).json({ error: 'Chave administrativa invalida.' });
+    return;
+  }
+
+  const windowParam = readQuery(req.query, 'windowDays');
   const parsedWindow = Number(windowParam ?? 7);
   const windowDays =
     Number.isFinite(parsedWindow) && parsedWindow >= 1
@@ -55,7 +46,6 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     const summary = await getAnalyticsSummary(windowDays);
     res.status(200).json(summary);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Erro ao consultar resumo KPI.';
-    res.status(500).json({ error: message });
+    failInternal(res, 'analytics/summary', error, 'Erro ao consultar resumo KPI.');
   }
 }

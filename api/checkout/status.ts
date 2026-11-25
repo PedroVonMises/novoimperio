@@ -1,37 +1,31 @@
-import { getOrderRecord, updateOrderStatus } from '../_lib/catalog.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
-
-interface ServerlessReq {
-  method?: string;
-  query?: Record<string, string | string[] | undefined>;
-}
-
-interface ServerlessRes {
-  status(code: number): ServerlessRes;
-  json(payload: unknown): void;
-}
-
-function readQueryString(
-  query: Record<string, string | string[] | undefined> | undefined,
-  key: string,
-): string | undefined {
-  const raw = query?.[key];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = typeof value === 'string' ? value.trim() : '';
-  return trimmed.length > 0 ? trimmed : undefined;
-}
+import {
+  failInternal,
+  noStore,
+  readHeader,
+  readQuery,
+  safeEqual,
+  type ServerlessReq,
+  type ServerlessRes,
+} from '../_lib/http.js';
+import { appendKpiEvent } from '../_lib/kpiStore.js';
+import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
+  noStore(res);
+
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
     return;
   }
 
-  const orderIdParam = readQueryString(req.query, 'orderId');
+  const orderIdParam = readQuery(req.query, 'orderId');
   const paymentIdParam =
-    readQueryString(req.query, 'paymentId') ??
-    readQueryString(req.query, 'chargeId') ??
-    readQueryString(req.query, 'providerChargeId');
+    readQuery(req.query, 'paymentId') ??
+    readQuery(req.query, 'chargeId') ??
+    readQuery(req.query, 'providerChargeId');
+  const tokenParam =
+    readQuery(req.query, 'token') ?? readHeader(req.headers, 'x-order-token')?.trim();
 
   const primaryLookup = orderIdParam ?? paymentIdParam;
   if (!primaryLookup) {
@@ -39,60 +33,78 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
-  try {
-    const cached =
-      (orderIdParam ? getOrderRecord(orderIdParam) : undefined) ??
-      (paymentIdParam ? getOrderRecord(paymentIdParam) : undefined);
+  if (!tokenParam) {
+    res.status(401).json({ error: 'Token de consulta obrigatorio.' });
+    return;
+  }
 
-    if (cached && cached.status === 'PAID') {
+  try {
+    // Always resolve against our durable store first: never probe the gateway with arbitrary IDs
+    const stored =
+      (orderIdParam ? await getOrderRecord(orderIdParam) : undefined) ??
+      (paymentIdParam ? await getOrderRecord(paymentIdParam) : undefined);
+
+    if (!stored) {
+      res.status(404).json({ error: 'Pedido nao encontrado.' });
+      return;
+    }
+
+    if (!safeEqual(tokenParam, stored.statusToken)) {
+      res.status(401).json({ error: 'Token de consulta invalido.' });
+      return;
+    }
+
+    if (stored.status === 'PAID') {
       res.status(200).json({
-        orderId: cached.orderId,
-        protocol: cached.protocol !== cached.orderId ? cached.protocol : undefined,
-        paymentId: cached.providerChargeId,
-        providerChargeId: cached.providerChargeId,
-        provider: cached.provider,
-        status: cached.status,
-        paidAt: cached.paidAt,
-        amountBrl: cached.amountBrl || undefined,
-        referralCode: cached.referralCode,
-        items: cached.items.length > 0 ? cached.items : undefined,
-        updatedAt: cached.updatedAt,
+        orderId: stored.orderId,
+        protocol: stored.protocol,
+        provider: stored.provider,
+        status: stored.status,
+        paidAt: stored.paidAt,
+        amountBrl: stored.amountBrl,
+        updatedAt: stored.updatedAt,
       });
       return;
     }
 
     const provider = getPaymentProvider();
-    const gatewayLookupId =
-      paymentIdParam ??
-      (cached?.providerChargeId || undefined) ??
-      orderIdParam!;
+    const gatewayStatus = await provider.getChargeStatus(stored.providerChargeId, {
+      orderId: stored.orderId,
+      providerChargeId: stored.providerChargeId,
+    });
 
-    const gatewayStatus = await provider.getChargeStatus(gatewayLookupId);
-    const resolvedOrderId = cached?.orderId ?? orderIdParam ?? gatewayStatus.providerChargeId;
+    const updated =
+      (await updateOrderStatus(
+        { orderId: stored.orderId, providerChargeId: stored.providerChargeId },
+        gatewayStatus.status,
+        gatewayStatus.paidAt,
+      )) ?? stored;
 
-    const updated = cached
-      ? updateOrderStatus(
-          { orderId: resolvedOrderId, providerChargeId: gatewayStatus.providerChargeId },
-          gatewayStatus.status,
-          gatewayStatus.paidAt,
-        )
-      : undefined;
+    if (gatewayStatus.status === 'PAID') {
+      const totalQuantity = updated.items.reduce((sum, item) => sum + item.quantity, 0);
+      await appendKpiEvent({
+        type: 'paid',
+        timestamp: updated.paidAt ?? new Date().toISOString(),
+        sessionId: updated.sessionId,
+        leadHash: updated.leadHash,
+        orderId: updated.orderId,
+        paymentMethod: updated.method,
+        quantity: totalQuantity > 0 ? totalQuantity : undefined,
+        amountBrl: updated.amountBrl > 0 ? updated.amountBrl : undefined,
+        referralCode: updated.referralCode,
+      });
+    }
 
     res.status(200).json({
-      orderId: resolvedOrderId,
-      protocol: cached && cached.protocol !== cached.orderId ? cached.protocol : undefined,
-      paymentId: gatewayStatus.providerChargeId,
-      providerChargeId: gatewayStatus.providerChargeId,
-      provider: provider.name,
-      status: gatewayStatus.status,
-      paidAt: gatewayStatus.paidAt ?? updated?.paidAt,
-      amountBrl: cached?.amountBrl || undefined,
-      referralCode: cached?.referralCode,
-      items: cached && cached.items.length > 0 ? cached.items : undefined,
-      updatedAt: updated?.updatedAt ?? new Date().toISOString(),
+      orderId: updated.orderId,
+      protocol: updated.protocol,
+      provider: updated.provider,
+      status: updated.status,
+      paidAt: updated.paidAt,
+      amountBrl: updated.amountBrl,
+      updatedAt: updated.updatedAt,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Erro ao consultar pagamento.';
-    res.status(500).json({ error: message });
+    failInternal(res, 'checkout/status', error, 'Erro ao consultar status do pagamento.');
   }
 }

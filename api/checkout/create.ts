@@ -1,13 +1,33 @@
 import {
   buildOrderId,
+  DurableStorageUnavailableError,
   formatOrderDescription,
+  generateProtocol,
+  generateStatusToken,
   resolveCheckoutCart,
   sanitizeReferralCode,
-  saveOrderRecord,
+  validateBrazilianCpf,
 } from '../_lib/catalog.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import type { PaymentMethod } from '../_lib/gateways/types.js';
+import {
+  clientIp,
+  failInternal,
+  noStore,
+  parseJsonBody,
+  readHeader,
+  type ServerlessReq,
+  type ServerlessRes,
+} from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
+import {
+  acquireIdempotencyLock,
+  getIdempotentCheckout,
+  releaseIdempotencyLock,
+  saveIdempotentCheckout,
+  saveOrderRecord,
+} from '../_lib/orderStore.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
 
 function sanitizeTrackingToken(raw: unknown, maxLen = 64): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -16,16 +36,6 @@ function sanitizeTrackingToken(raw: unknown, maxLen = 64): string | undefined {
     .replace(/[^A-Za-z0-9_.:-]/g, '')
     .slice(0, maxLen);
   return cleaned.length > 0 ? cleaned : undefined;
-}
-
-interface ServerlessReq {
-  method?: string;
-  body?: unknown;
-}
-
-interface ServerlessRes {
-  status(code: number): ServerlessRes;
-  json(payload: unknown): void;
 }
 
 interface CheckoutCreateBody {
@@ -38,6 +48,7 @@ interface CheckoutCreateBody {
   referralCode?: unknown;
   sessionId?: unknown;
   leadHash?: unknown;
+  idempotencyKey?: unknown;
   buyer?: {
     name?: unknown;
     cpf?: unknown;
@@ -47,23 +58,35 @@ interface CheckoutCreateBody {
 }
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
+  noStore(res);
+
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
     return;
   }
 
-  let body: CheckoutCreateBody;
-  try {
-    const parsed = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      res.status(400).json({ error: 'Corpo da requisicao invalido.' });
-      return;
-    }
-    body = parsed as CheckoutCreateBody;
-  } catch {
-    res.status(400).json({ error: 'JSON invalido na requisicao.' });
+  // Rate limit checkout creation: max 15 requests per IP every 5 minutes
+  const rl = await checkRateLimit('checkout_create', clientIp(req), 15, 300);
+  if (!rl.allowed) {
+    res.status(429).json({
+      error: 'Muitas tentativas de pagamento em pouco tempo. Aguarde alguns minutos e tente novamente.',
+    });
     return;
   }
+
+  const parsed = parseJsonBody(req.body);
+  if (!parsed) {
+    res.status(400).json({ error: 'Corpo da requisicao invalido.' });
+    return;
+  }
+  const body = parsed as CheckoutCreateBody;
+
+  const idempotencyKey = sanitizeTrackingToken(
+    readHeader(req.headers, 'idempotency-key') ?? body.idempotencyKey,
+    64,
+  );
+
+  let lockAcquired = false;
 
   try {
     // Authoritative server-side cart resolution & total calculation (never trusts client price)
@@ -97,12 +120,37 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         ? body.buyer.email.trim()
         : undefined;
 
-    if (buyerName.length < 3 || buyerCpf.length !== 11 || buyerWhatsapp.length < 10) {
+    if (buyerName.length < 3 || buyerWhatsapp.length < 10) {
       res.status(400).json({ error: 'Dados do desfilante incompletos (nome, CPF e WhatsApp).' });
       return;
     }
 
-    const protocol = `NI2027-${Math.floor(1000 + Math.random() * 9000)}`;
+    if (!validateBrazilianCpf(buyerCpf)) {
+      res.status(400).json({
+        error: 'CPF invalido. Confira os 11 digitos informados e tente novamente.',
+      });
+      return;
+    }
+
+    // Idempotency replay: avoid duplicate charges on double-clicks or network retries
+    if (idempotencyKey) {
+      const cachedResponse = await getIdempotentCheckout(idempotencyKey);
+      if (cachedResponse) {
+        res.status(200).json(cachedResponse);
+        return;
+      }
+
+      lockAcquired = await acquireIdempotencyLock(idempotencyKey);
+      if (!lockAcquired) {
+        res.status(409).json({
+          error: 'Sua cobranca ja esta sendo gerada. Aguarde alguns segundos.',
+        });
+        return;
+      }
+    }
+
+    const protocol = generateProtocol();
+    const statusToken = generateStatusToken();
     const orderId = buildOrderId(protocol, referralCode);
     const description = formatOrderDescription(items, referralCode);
 
@@ -122,22 +170,28 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       },
     });
 
-    saveOrderRecord({
+    const now = new Date().toISOString();
+    await saveOrderRecord({
       orderId: charge.orderId,
       protocol: charge.protocol,
+      statusToken,
       provider: charge.provider,
       providerChargeId: charge.providerChargeId,
+      method,
       status: charge.status,
       amountBrl: charge.amountBrl,
       items,
       referralCode,
+      sessionId,
+      leadHash,
       description,
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     });
 
     await appendKpiEvent({
       type: 'charge_created',
-      timestamp: new Date().toISOString(),
+      timestamp: now,
       sessionId,
       leadHash,
       orderId: charge.orderId,
@@ -147,8 +201,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       referralCode,
     });
 
-    res.status(200).json({
+    const responsePayload: Record<string, unknown> = {
       ...charge,
+      statusToken,
       paymentId: charge.providerChargeId,
       externalReference: orderId,
       description,
@@ -162,9 +217,30 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         itemizedSummary: description,
         items,
       },
-    });
+    };
+
+    if (idempotencyKey) {
+      await saveIdempotentCheckout(idempotencyKey, responsePayload);
+    }
+
+    res.status(200).json(responsePayload);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Erro interno ao gerar cobranca.';
-    res.status(500).json({ error: message });
+    if (error instanceof DurableStorageUnavailableError) {
+      console.error('[checkout/create]', error.message);
+      res.status(503).json({
+        error: 'Sistema de pedidos temporariamente indisponivel. Tente novamente ou fale no WhatsApp oficial.',
+      });
+      return;
+    }
+    failInternal(
+      res,
+      'checkout/create',
+      error,
+      'Nao foi possivel gerar a cobranca agora. Tente novamente em instantes ou fale no WhatsApp oficial.',
+    );
+  } finally {
+    if (idempotencyKey && lockAcquired) {
+      await releaseIdempotencyLock(idempotencyKey);
+    }
   }
 }

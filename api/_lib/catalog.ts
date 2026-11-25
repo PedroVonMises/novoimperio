@@ -1,9 +1,22 @@
 /**
  * Authoritative server-side costume catalog (<= R$ 200 per unit).
- * Client payloads NEVER control prices - the server resolves exact unit prices here.
+ * Pricing is imported from the shared catalog module so frontend and server never drift;
+ * client payloads NEVER control prices.
  */
 
-import type { PaymentStatus } from './gateways/types.js';
+import { randomBytes } from 'node:crypto';
+import {
+  COSTUME_CATALOG_PRICING,
+  COSTUME_SIZES,
+  MAX_COSTUMES_PER_ORDER,
+} from '../../shared/costumeCatalog.js';
+export {
+  DurableStorageUnavailableError,
+  getOrderRecord,
+  saveOrderRecord,
+  updateOrderStatus,
+  type OrderRecord,
+} from './orderStore.js';
 
 export interface ServerAlaCatalogItem {
   readonly id: string;
@@ -13,28 +26,11 @@ export interface ServerAlaCatalogItem {
 }
 
 export const SERVER_ALA_CATALOG: Record<string, ServerAlaCatalogItem> = {
-  'grafite-do-morro': {
-    id: 'grafite-do-morro',
-    code: 'ALA 01',
-    title: 'Grafite do Morro',
-    priceBrl: 150,
-  },
-  'corte-imperiana-70': {
-    id: 'corte-imperiana-70',
-    code: 'ALA 02',
-    title: 'Corte Imperiana 70 Anos',
-    priceBrl: 200,
-  },
-  'baianas-guardias': {
-    id: 'baianas-guardias',
-    code: 'ALA 03',
-    title: 'Baianas - Guardiãs da Arte',
-    priceBrl: 120,
-  },
+  ...COSTUME_CATALOG_PRICING,
 };
 
-export const VALID_SIZES = new Set(['P', 'M', 'G', 'GG', 'EXG']);
-export const MAX_COSTUMES_PER_ORDER = 10;
+export const VALID_SIZES = new Set<string>(COSTUME_SIZES);
+export { MAX_COSTUMES_PER_ORDER };
 
 export interface CartItemInput {
   alaId?: unknown;
@@ -63,6 +59,44 @@ export interface ResolvedOrderCart {
 export type CartResolutionResult =
   | { ok: true; cart: ResolvedOrderCart }
   | { ok: false; error: string };
+
+const PROTOCOL_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/**
+ * Generates an unambiguous, high-entropy withdrawal protocol (32^8 = ~1.1T possibilities),
+ * eliminating collisions from the previous 4-digit Math.random() scheme.
+ */
+export function generateProtocol(): string {
+  const bytes = randomBytes(8);
+  let suffix = '';
+  for (let i = 0; i < 8; i++) {
+    suffix += PROTOCOL_ALPHABET[bytes[i] & 31];
+  }
+  return `NI2027-${suffix}`;
+}
+
+/** Generates a per-order opaque bearer token required to poll GET /api/checkout/status. */
+export function generateStatusToken(): string {
+  return randomBytes(24).toString('base64url');
+}
+
+/** Validates a Brazilian CPF (11 digits, non-repeated, valid check digits). */
+export function validateBrazilianCpf(rawCpf: string): boolean {
+  const digits = rawCpf.replace(/\D/g, '');
+  if (digits.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(digits)) return false;
+
+  const calcDigit = (length: number): number => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) {
+      sum += Number(digits[i]) * (length + 1 - i);
+    }
+    const remainder = (sum * 10) % 11;
+    return remainder === 10 ? 0 : remainder;
+  };
+
+  return calcDigit(9) === Number(digits[9]) && calcDigit(10) === Number(digits[10]);
+}
 
 function sanitizeParticipantName(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -101,6 +135,13 @@ export function resolveCheckoutCart(body: {
 
   if (rawEntries.length === 0) {
     return { ok: false, error: 'Selecione pelo menos uma fantasia para continuar.' };
+  }
+
+  if (rawEntries.length > MAX_COSTUMES_PER_ORDER) {
+    return {
+      ok: false,
+      error: `Limite maximo de ${MAX_COSTUMES_PER_ORDER} fantasias por pedido.`,
+    };
   }
 
   const resolved: ResolvedCartItem[] = [];
@@ -185,107 +226,4 @@ export function buildOrderId(protocol: string, referralCode?: string): string {
   const base = `order_${Date.now()}_${protocol}`;
   if (!referralCode) return base;
   return `${base}_ref_${referralCode.slice(0, 20)}`;
-}
-
-export interface OrderRecord {
-  orderId: string;
-  protocol: string;
-  provider: 'asaas' | 'infinitepay';
-  providerChargeId: string;
-  status: PaymentStatus;
-  amountBrl: number;
-  items: ResolvedCartItem[];
-  referralCode?: string;
-  description: string;
-  paidAt?: string;
-  updatedAt: string;
-}
-
-interface OrderStoreState {
-  byOrderId: Map<string, OrderRecord>;
-  byChargeId: Map<string, string>;
-}
-
-const STORE_KEY = '__niOrderStore2027';
-const MAX_CACHED_ORDERS = 1000;
-
-function getOrderStore(): OrderStoreState {
-  const g = globalThis as Record<string, unknown>;
-  if (!g[STORE_KEY]) {
-    g[STORE_KEY] = {
-      byOrderId: new Map<string, OrderRecord>(),
-      byChargeId: new Map<string, string>(),
-    } satisfies OrderStoreState;
-  }
-  return g[STORE_KEY] as OrderStoreState;
-}
-
-export function saveOrderRecord(record: OrderRecord): void {
-  const store = getOrderStore();
-  if (store.byOrderId.size >= MAX_CACHED_ORDERS) {
-    const oldestKey = store.byOrderId.keys().next().value;
-    if (oldestKey) {
-      const oldest = store.byOrderId.get(oldestKey);
-      store.byOrderId.delete(oldestKey);
-      if (oldest?.providerChargeId) {
-        store.byChargeId.delete(oldest.providerChargeId);
-      }
-    }
-  }
-  store.byOrderId.set(record.orderId, record);
-  if (record.providerChargeId) {
-    store.byChargeId.set(record.providerChargeId, record.orderId);
-  }
-}
-
-export function getOrderRecord(id: string): OrderRecord | undefined {
-  const store = getOrderStore();
-  const direct = store.byOrderId.get(id);
-  if (direct) return direct;
-  const mappedOrderId = store.byChargeId.get(id);
-  return mappedOrderId ? store.byOrderId.get(mappedOrderId) : undefined;
-}
-
-export function updateOrderStatus(
-  ids: { orderId?: string; providerChargeId?: string },
-  status: PaymentStatus,
-  paidAt?: string,
-): OrderRecord | undefined {
-  const existing =
-    (ids.orderId ? getOrderRecord(ids.orderId) : undefined) ??
-    (ids.providerChargeId ? getOrderRecord(ids.providerChargeId) : undefined);
-
-  const now = new Date().toISOString();
-  if (existing) {
-    const updated: OrderRecord = {
-      ...existing,
-      providerChargeId: ids.providerChargeId || existing.providerChargeId,
-      status,
-      paidAt: paidAt ?? existing.paidAt ?? (status === 'PAID' ? now : undefined),
-      updatedAt: now,
-    };
-    saveOrderRecord(updated);
-    return updated;
-  }
-
-  if (!ids.orderId && !ids.providerChargeId) {
-    return undefined;
-  }
-
-  const orderId = ids.orderId || ids.providerChargeId!;
-  const providerChargeId = ids.providerChargeId || orderId;
-  const synthetic: OrderRecord = {
-    orderId,
-    protocol: orderId,
-    provider: 'asaas',
-    providerChargeId,
-    status,
-    amountBrl: 0,
-    items: [],
-    description: '',
-    paidAt: paidAt ?? (status === 'PAID' ? now : undefined),
-    updatedAt: now,
-  };
-  saveOrderRecord(synthetic);
-  return synthetic;
 }
