@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { ENREDO_2027 } from '../../data/heritage';
 import '../../styles/samba-player.css';
+
+interface SambaAudioPlayerProps {
+  interpreter?: string;
+  composers?: string;
+}
 
 const CYCLE_SECONDS = 24;
 const TEMPO_BPM = 140;
@@ -13,7 +19,6 @@ const CAIXA_ACCENTS = new Set([0, 3, 6, 8, 11, 14]);
 const CAIXA_GHOSTS = new Set([2, 5, 7, 10, 13, 15]);
 const TAMBORIM_STEPS = new Set([0, 2, 4, 7, 9, 11, 13, 14]);
 
-const REFRAIN_PHRASES = ['Ser Imperiano', 'e minha', 'religiao!'] as const;
 const REFRAIN_DISPLAY = ['Ser Imperiano', 'é minha', 'religião!'] as const;
 
 const CADENCE_CUES = [
@@ -44,7 +49,7 @@ function triggerSurdo(
   ctx: AudioContext,
   masterGain: GainNode,
   time: number,
-  openBoom: boolean
+  openBoom: boolean,
 ): void {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -75,7 +80,7 @@ function triggerCaixa(
   masterGain: GainNode,
   noiseBuffer: AudioBuffer,
   time: number,
-  accent: boolean
+  accent: boolean,
 ): void {
   const source = ctx.createBufferSource();
   source.buffer = noiseBuffer;
@@ -103,7 +108,7 @@ function triggerTamborim(
   ctx: AudioContext,
   masterGain: GainNode,
   time: number,
-  accent: boolean
+  accent: boolean,
 ): void {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -121,7 +126,10 @@ function triggerTamborim(
   osc.stop(time + 0.065);
 }
 
-export function SambaAudioPlayer() {
+export function SambaAudioPlayer({
+  interpreter = ENREDO_2027.interpreter,
+  composers = ENREDO_2027.composers,
+}: SambaAudioPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -224,7 +232,7 @@ export function SambaAudioPlayer() {
         masterGainRef.current.gain.setTargetAtTime(
           mutedRef.current ? 0 : 0.55,
           ctx.currentTime,
-          0.02
+          0.02,
         );
       }
       nextNoteTimeRef.current = ctx.currentTime + 0.03;
@@ -306,96 +314,124 @@ export function SambaAudioPlayer() {
   }, [stopTimers]);
 
   const progressPct = (elapsed / CYCLE_SECONDS) * 100;
-  const activePhraseIndex = isPlaying ? Math.floor((elapsed % 6) / 2) % REFRAIN_PHRASES.length : -1;
+  const activePhraseIndex = isPlaying ? Math.floor((elapsed % 6) / 2) % REFRAIN_DISPLAY.length : -1;
   const activeCueIndex = isPlaying ? Math.floor(elapsed / 6) % CADENCE_CUES.length : 0;
-  const isBeatAccent = isPlaying && (stepIndex % 4 === 0);
+  const isBeatAccent = isPlaying && stepIndex % 4 === 0;
 
   return (
-    <div
+    <section
       className={[
-        'samba-player',
-        isPlaying ? 'samba-player--playing' : '',
-        isBeatAccent ? 'samba-player--beat' : '',
+        'samba-deck',
+        isPlaying ? 'samba-deck--playing' : '',
+        isBeatAccent ? 'samba-deck--beat' : '',
       ]
         .filter(Boolean)
         .join(' ')}
-      role="region"
-      aria-label="Cadência O.C.P. - Prévia Interativa do Samba-Enredo 2027"
+      aria-label="Samba-Enredo Oficial 2027 e prévia da Orquestra Capixaba de Percussão"
     >
-      <div className="samba-player__head">
-        <div className="samba-player__title-group">
-          <span className="samba-player__title">Cadência O.C.P. - Prévia Interativa</span>
-        </div>
+      <div className="samba-deck__topbar">
+        <span className="samba-deck__kicker">SAMBA-ENREDO OFICIAL 2027</span>
 
         <span
-          className={`samba-player__cadence-badge ${
-            isPlaying ? 'samba-player__cadence-badge--live' : ''
+          className={`samba-deck__tempo ${
+            isPlaying ? 'samba-deck__tempo--live' : ''
           }`}
         >
-          <span className="samba-player__meter" aria-hidden="true">
-            <span className="samba-player__meter-bar" />
-            <span className="samba-player__meter-bar" />
-            <span className="samba-player__meter-bar" />
-            <span className="samba-player__meter-bar" />
+          <span className="samba-deck__meter" aria-hidden="true">
+            <span className="samba-deck__meter-bar" />
+            <span className="samba-deck__meter-bar" />
+            <span className="samba-deck__meter-bar" />
+            <span className="samba-deck__meter-bar" />
           </span>
-          {TEMPO_BPM} BPM - {isPlaying ? 'Tocando' : 'Pronto'}
+          {TEMPO_BPM} BPM · {isPlaying ? 'Ao vivo' : 'Pronto'}
         </span>
       </div>
 
-      <div className="samba-player__refrain" aria-live="off">
-        <p className="samba-player__refrain-text">
-          {REFRAIN_DISPLAY.map((phrase, index) => (
-            <span
-              key={REFRAIN_PHRASES[index]}
-              className={`samba-player__phrase ${
-                activePhraseIndex === index ? 'samba-player__phrase--active' : ''
-              }`}
-            >
-              {phrase}
-            </span>
-          ))}
-        </p>
-        <span className="samba-player__cue">
-          {isPlaying ? CADENCE_CUES[activeCueIndex] : 'Surdo, caixa e tamborim sob demanda'}
-        </span>
-      </div>
+      <div className="samba-deck__stage">
+        <div className="samba-deck__editorial">
+          <blockquote className="samba-deck__refrain" aria-live="off">
+            <span aria-hidden="true">“</span>
+            {REFRAIN_DISPLAY.map((phrase, index) => (
+              <span
+                key={phrase}
+                className={`samba-deck__phrase ${
+                  activePhraseIndex === index ? 'samba-deck__phrase--active' : ''
+                }`}
+              >
+                {phrase}
+              </span>
+            ))}
+            <span aria-hidden="true">”</span>
+          </blockquote>
 
-      <div className="samba-player__controls">
+          <div className="samba-deck__credits">
+            <p>
+              <strong>Intérprete Oficial:</strong> {interpreter}
+            </p>
+            <p>
+              <strong>Compositores:</strong> {composers}
+            </p>
+          </div>
+        </div>
+
         <button
           type="button"
-          className="samba-player__play-btn"
+          className="samba-deck__disc-btn"
+          onClick={handleTogglePlay}
+          aria-pressed={isPlaying}
+          aria-label={
+            isPlaying
+              ? 'Pausar cadência do Samba-Enredo 2027'
+              : 'Ouvir cadência do Samba-Enredo 2027'
+          }
+        >
+          <span className="samba-deck__disc" aria-hidden="true">
+            <span className="samba-deck__disc-grooves" />
+            <span className="samba-deck__disc-label">
+              <img src="/assets/brand/logo-real.png" alt="" />
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <div className="samba-deck__console">
+        <button
+          type="button"
+          className="samba-deck__play-btn"
           aria-pressed={isPlaying}
           aria-label={
             isPlaying
               ? 'Pausar prévia da bateria O.C.P.'
-              : 'Tocar prévia da bateria O.C.P.'
+              : 'Ouvir prévia da bateria O.C.P.'
           }
           onClick={handleTogglePlay}
         >
           {isPlaying ? (
             <>
-              <Pause size={16} aria-hidden="true" />
-              Pausar
+              <Pause size={17} strokeWidth={2} aria-hidden="true" />
+              <span>Pausar</span>
             </>
           ) : (
             <>
-              <Play size={16} aria-hidden="true" />
-              Ouvir
+              <Play size={17} strokeWidth={2} aria-hidden="true" />
+              <span>Ouvir Samba</span>
             </>
           )}
         </button>
 
-        <div className="samba-player__progress-wrap">
-          <div className="samba-player__progress-meta">
-            <span>{isPlaying ? 'Ciclo da Bateria O.C.P.' : 'Prévia de 24 segundos'}</span>
+        <div className="samba-deck__scrubber">
+          <div className="samba-deck__scrubber-meta">
             <span>
+              {isPlaying ? CADENCE_CUES[activeCueIndex] : 'Cadência O.C.P. · Prévia Interativa'}
+            </span>
+            <span className="samba-deck__clock">
               {formatClock(elapsed)} / {formatClock(CYCLE_SECONDS)}
             </span>
           </div>
-          <div className="samba-player__track-box">
+          <div className="samba-deck__track-box">
             <input
               type="range"
-              className="samba-player__range"
+              className="samba-deck__range"
               min={0}
               max={CYCLE_SECONDS}
               step={0.1}
@@ -404,9 +440,9 @@ export function SambaAudioPlayer() {
               aria-valuetext={`${formatClock(elapsed)} de ${formatClock(CYCLE_SECONDS)}`}
               onChange={(event) => handleSeek(Number(event.target.value))}
             />
-            <div className="samba-player__track-rail" aria-hidden="true">
+            <div className="samba-deck__track-rail" aria-hidden="true">
               <div
-                className="samba-player__track-fill"
+                className="samba-deck__track-fill"
                 style={{ '--samba-progress': `${progressPct}%` } as CSSProperties}
               />
             </div>
@@ -415,24 +451,24 @@ export function SambaAudioPlayer() {
 
         <button
           type="button"
-          className="samba-player__mute-btn"
+          className="samba-deck__mute-btn"
           aria-pressed={isMuted}
           aria-label={isMuted ? 'Ativar som da bateria' : 'Silenciar som da bateria'}
           onClick={handleToggleMute}
         >
           {isMuted ? (
             <>
-              <VolumeX size={16} aria-hidden="true" />
-              Mudo
+              <VolumeX size={16} strokeWidth={1.85} aria-hidden="true" />
+              <span>Mudo</span>
             </>
           ) : (
             <>
-              <Volume2 size={16} aria-hidden="true" />
-              Som
+              <Volume2 size={16} strokeWidth={1.85} aria-hidden="true" />
+              <span>Som</span>
             </>
           )}
         </button>
       </div>
-    </div>
+    </section>
   );
 }

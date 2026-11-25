@@ -1,9 +1,14 @@
-export type CheckoutEventName =
+export type FunnelEventName =
+  | 'page_view'
+  | 'ala_detail_view'
   | 'checkout_opened'
   | 'step_2'
   | 'step_3'
   | 'charge_created'
-  | 'paid';
+  | 'paid'
+  | 'quadra_lead_submitted';
+
+export type CheckoutEventName = FunnelEventName;
 
 export interface PromoParams {
   alaId?: string;
@@ -11,8 +16,11 @@ export interface PromoParams {
 }
 
 export interface CheckoutAnalyticsEvent {
-  event: CheckoutEventName;
+  event: FunnelEventName;
   timestamp: string;
+  sessionId: string;
+  referralCode?: string;
+  leadHash?: string;
   payload: Record<string, unknown>;
 }
 
@@ -23,12 +31,109 @@ declare global {
 }
 
 const REF_STORAGE_KEY = 'ni_referral_code';
+const SESSION_STORAGE_KEY = 'ni_session_id';
+const LEAD_HASH_STORAGE_KEY = 'ni_quadra_lead_hash';
+
+let memorySessionId: string | null = null;
+let memoryLeadHash: string | undefined;
 
 function sanitizeParam(raw: string | null, maxLength = 64): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw.trim().replace(/\s+/g, '');
   if (!cleaned) return undefined;
   return cleaned.slice(0, maxLength);
+}
+
+function createAnonymousId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `ni-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function fnv1aHex(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Generates and caches an anonymous session ID in sessionStorage under 'ni_session_id'.
+ */
+export function getAnalyticsSessionId(): string {
+  if (typeof window === 'undefined') {
+    return 'server';
+  }
+
+  try {
+    const existing = sanitizeParam(window.sessionStorage.getItem(SESSION_STORAGE_KEY), 64);
+    if (existing) {
+      memorySessionId = existing;
+      return existing;
+    }
+  } catch {
+    // sessionStorage unavailable
+  }
+
+  if (!memorySessionId) {
+    memorySessionId = createAnonymousId();
+  }
+
+  try {
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, memorySessionId);
+  } catch {
+    // Ignore storage restrictions
+  }
+
+  return memorySessionId;
+}
+
+/**
+ * Hashes phone digits with a non-reversible FNV-1a hex string stored in sessionStorage
+ * under 'ni_quadra_lead_hash' so Quadra leads can match paid orders without storing raw PII.
+ */
+export function setQuadraLeadHash(phoneDigits: string): string {
+  const digits = phoneDigits.replace(/\D/g, '');
+  const hash = `ql_${fnv1aHex(`novoimperio-2027:${digits}`)}`;
+  memoryLeadHash = hash;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(LEAD_HASH_STORAGE_KEY, hash);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  return hash;
+}
+
+/**
+ * Retrieves the cached non-reversible Quadra lead hash if present.
+ */
+export function getQuadraLeadHash(): string | undefined {
+  if (typeof window === 'undefined') {
+    return memoryLeadHash;
+  }
+
+  try {
+    const stored = sanitizeParam(window.sessionStorage.getItem(LEAD_HASH_STORAGE_KEY), 64);
+    if (stored) {
+      memoryLeadHash = stored;
+      return stored;
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+
+  return memoryLeadHash;
 }
 
 /**
@@ -59,17 +164,29 @@ export function parsePromoParams(): PromoParams {
 }
 
 /**
- * Logs structured checkout funnel events to console and window.__niAnalytics.
+ * Logs structured funnel events to console and window.__niAnalytics,
+ * and dispatches non-blockingly to /api/analytics/event in production or when enabled.
  */
 export function trackCheckoutEvent(
-  eventName: CheckoutEventName,
+  eventName: FunnelEventName,
   payload: Record<string, unknown> = {},
 ): void {
   if (typeof window === 'undefined') return;
 
+  const sessionId = getAnalyticsSessionId();
+  const referralCode =
+    typeof payload.referralCode === 'string' && payload.referralCode.trim()
+      ? payload.referralCode.trim()
+      : parsePromoParams().refCode;
+  const leadHash = getQuadraLeadHash();
+  const timestamp = new Date().toISOString();
+
   const entry: CheckoutAnalyticsEvent = {
     event: eventName,
-    timestamp: new Date().toISOString(),
+    timestamp,
+    sessionId,
+    referralCode,
+    leadHash,
     payload,
   };
 
@@ -79,4 +196,47 @@ export function trackCheckoutEvent(
   window.__niAnalytics.push(entry);
 
   console.info('[NI Checkout Funnel]', eventName, entry);
+
+  const viteEnv = (
+    import.meta as unknown as {
+      env?: { PROD?: boolean; VITE_ENABLE_ANALYTICS_API?: string };
+    }
+  ).env;
+  const shouldDispatch =
+    Boolean(viteEnv?.PROD) || viteEnv?.VITE_ENABLE_ANALYTICS_API === 'true';
+
+  if (!shouldDispatch) return;
+
+  const body = JSON.stringify({
+    ...payload,
+    event: eventName,
+    type: eventName,
+    sessionId,
+    referralCode,
+    leadHash,
+    timestamp,
+  });
+
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([body], { type: 'application/json' });
+      const queued = navigator.sendBeacon('/api/analytics/event', blob);
+      if (queued) return;
+    }
+  } catch {
+    // Fall through to keepalive fetch
+  }
+
+  try {
+    void fetch('/api/analytics/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => {
+      // Non-blocking analytics should never disrupt UX
+    });
+  } catch {
+    // Ignore dispatch errors
+  }
 }

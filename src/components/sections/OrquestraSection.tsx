@@ -1,3 +1,4 @@
+import { Music, Trophy, Users } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
@@ -6,6 +7,12 @@ import { OCP_HIGHLIGHTS, SCHOOL_IDENTITY } from '../../data/heritage';
 interface OrquestraSectionProps {
   onOpenRsvp: () => void;
 }
+
+const OCP_ICON_MAP = {
+  '01': Music,
+  '02': Trophy,
+  '03': Users,
+} as const;
 
 export function OrquestraSection({ onOpenRsvp }: OrquestraSectionProps) {
   return (
@@ -56,20 +63,25 @@ export function OrquestraSection({ onOpenRsvp }: OrquestraSectionProps) {
           </div>
 
           <div className="ocp-ledger">
-            {OCP_HIGHLIGHTS.map((item) => (
-              <div key={item.index} className="ocp-ledger__row">
-                <span className="t-eyebrow t-eyebrow--accent">{item.index}</span>
-                <div>
-                  <p className="t-eyebrow muted">{item.label}</p>
-                  <p className="t-h3" style={{ fontSize: '1.25rem', marginTop: '4px' }}>
-                    {item.value}
-                  </p>
-                  <p className="muted" style={{ fontSize: '0.9375rem', marginTop: '4px' }}>
-                    {item.detail}
-                  </p>
+            {OCP_HIGHLIGHTS.map((item) => {
+              const IconComponent = OCP_ICON_MAP[item.index as keyof typeof OCP_ICON_MAP] ?? Music;
+              return (
+                <div key={item.index} className="ocp-ledger__row">
+                  <span className="ocp-ledger__icon" aria-hidden="true">
+                    <IconComponent size={22} strokeWidth={1.85} />
+                  </span>
+                  <div>
+                    <p className="t-eyebrow muted">{item.label}</p>
+                    <p className="t-h3" style={{ fontSize: '1.25rem', marginTop: '4px' }}>
+                      {item.value}
+                    </p>
+                    <p className="muted" style={{ fontSize: '0.9375rem', marginTop: '4px' }}>
+                      {item.detail}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </ScrollReveal>

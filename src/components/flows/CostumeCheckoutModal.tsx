@@ -23,7 +23,12 @@ import { ALAS_2027, COSTUME_SIZES, formatBrl, type CostumeSize } from '../../dat
 import { ENREDO_2027 } from '../../data/heritage';
 import { buildWhatsAppUrl, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
 import { fireImperialConfetti } from '../../utils/celebrate';
-import { parsePromoParams, trackCheckoutEvent } from '../../utils/referral';
+import {
+  getAnalyticsSessionId,
+  getQuadraLeadHash,
+  parsePromoParams,
+  trackCheckoutEvent,
+} from '../../utils/referral';
 
 export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'BOLETO';
 
@@ -401,6 +406,8 @@ export function CostumeCheckoutModal({
       quantity: totalQuantity,
       items: resolvedItems,
       referralCode: referralCode || undefined,
+      sessionId: getAnalyticsSessionId(),
+      leadHash: getQuadraLeadHash(),
       paymentMethod,
       installments: paymentMethod === 'CREDIT_CARD' ? installments : 1,
       buyer: {
