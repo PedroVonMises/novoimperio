@@ -1,0 +1,80 @@
+/* ==========================================================================
+   SAMBA-DECK TRILHO DE FAIXAS (MULTI-TRACK, ONDA 2B)
+   Botões-editorial por faixa com seleção clara, sem cards repetitivos.
+   ========================================================================== */
+
+.samba-deck__tracks {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6) 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.samba-deck__track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--ni-alabaster-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-editorial),
+    background-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.samba-deck__track:hover {
+  border-color: var(--ni-royal);
+}
+
+.samba-deck__track:focus-visible {
+  outline: 2px solid var(--ni-royal);
+  outline-offset: 3px;
+}
+
+.samba-deck__track--active {
+  border-color: var(--ni-royal);
+  background-color: var(--ni-royal);
+  color: var(--ni-alabaster);
+}
+
+.samba-deck__track-year {
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refrão pendente — destaque editorial, nunca preenchido com dados inventados */
+.samba-deck__refrain--pending {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(0.875rem, 5.0cqi, 1.4rem);
+  line-height: 1.25;
+  color: var(--ni-alabaster-muted);
+  margin: 0 0 var(--space-2) 0;
+}
+
+.samba-deck__bpm {
+  margin: 0 0 var(--space-3) 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ni-obsidian);
+}
+
+@media (max-width: 640px) {
+  .samba-deck__tracks {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}
