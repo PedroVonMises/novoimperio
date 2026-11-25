@@ -5,6 +5,7 @@ import { HeroSection } from './components/sections/HeroSection';
 import { Enredo2027Section, type GalleryInspectItem } from './components/sections/Enredo2027Section';
 import { AlasShowcaseSection } from './components/sections/AlasShowcaseSection';
 import { OrquestraSection } from './components/sections/OrquestraSection';
+import { FichaTecnicaSection } from './components/sections/FichaTecnicaSection';
 import { HistoryTimelineSection } from './components/sections/HistoryTimelineSection';
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
@@ -152,6 +153,8 @@ export function App() {
         />
 
         <OrquestraSection onOpenRsvp={() => setRsvpOpen(true)} />
+
+        <FichaTecnicaSection />
 
         <HistoryTimelineSection />
 
