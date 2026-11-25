@@ -1,6 +1,9 @@
 import {
-  buildOrderId,
+  assertDurableStorageReady,
   DurableStorageUnavailableError,
+} from '../_lib/orderStore.js';
+import {
+  buildOrderId,
   formatOrderDescription,
   generateProtocol,
   generateStatusToken,
@@ -148,6 +151,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         return;
       }
     }
+
+    // Fail fast in production if durable storage is unavailable — prevents orphan charges
+    assertDurableStorageReady();
 
     const protocol = generateProtocol();
     const statusToken = generateStatusToken();

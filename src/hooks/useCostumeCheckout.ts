@@ -9,6 +9,7 @@ import {
   parsePromoParams,
   trackCheckoutEvent,
 } from '../utils/referral';
+import { formatPhoneInput } from '../utils/phones';
 import type { VoucherCostumeItem } from '../components/flows/WithdrawalVoucher';
 
 export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'BOLETO';
@@ -52,13 +53,6 @@ export function formatCpfInput(raw: string): string {
   if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
   if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
-}
-
-export function formatPhoneInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
 function isValidCpfDigits(digits: string): boolean {
@@ -275,12 +269,10 @@ export function useCostumeCheckout(
   );
 
   const handleAddCartItem = useCallback(() => {
+    const newUid = createUid('item');
     setCartItems((prev) => {
       if (prev.length >= MAX_COSTUMES_PER_ORDER) return prev;
       const lastItem = prev[prev.length - 1];
-      const newUid = createUid('item');
-      setOpenSizeGuides((guides) => ({ ...guides, [newUid]: false }));
-      resetIdempotencyKey();
       return [
         ...prev,
         {
@@ -291,6 +283,8 @@ export function useCostumeCheckout(
         },
       ];
     });
+    setOpenSizeGuides((guides) => ({ ...guides, [newUid]: false }));
+    resetIdempotencyKey();
   }, [resetIdempotencyKey]);
 
   const handleRemoveCartItem = useCallback(

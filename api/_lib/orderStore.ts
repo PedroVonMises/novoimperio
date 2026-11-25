@@ -84,7 +84,7 @@ function idemLockKey(key: string): string {
   return `ni:idem:lock:${key}`;
 }
 
-function assertDurableStorageReady(): void {
+export function assertDurableStorageReady(): void {
   if (hasRedisConfig()) return;
   if (isProduction() && getEnv('ALLOW_EPHEMERAL_ORDER_STORE') !== 'true') {
     throw new DurableStorageUnavailableError();

@@ -140,14 +140,15 @@ export const infinitePayProvider: PaymentProvider = {
       return false;
     }
 
-    // Require shared webhook token when configured (recommended in production)
+    // Require shared webhook token — in production, fail if not configured
     const expectedToken = getEnv('INFINITEPAY_WEBHOOK_TOKEN');
-    if (expectedToken) {
-      const provided =
-        readQuery(query, 'token') ?? readHeader(headers, 'x-webhook-token');
-      if (!safeEqual(provided, expectedToken)) {
-        return false;
-      }
+    if (!expectedToken) {
+      // Webhook token is required for security; without it anyone could forge callbacks
+      return false;
+    }
+    const provided = readQuery(query, 'token') ?? readHeader(headers, 'x-webhook-token');
+    if (!safeEqual(provided, expectedToken)) {
+      return false;
     }
 
     return true;
