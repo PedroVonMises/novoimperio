@@ -1,27 +1,45 @@
 import { getEnv } from '../env.js';
+import { readHeader, readQuery, safeEqual } from '../http.js';
 import type {
+  ChargeStatusContext,
   ChargeStatusOutput,
   CreateChargeInput,
   CreateChargeOutput,
   PaymentProvider,
 } from './types.js';
 
+function createTimeoutSignal(ms: number): AbortSignal | undefined {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(ms);
+  }
+  return undefined;
+}
+
 /**
  * Optional Swappable Adapter — InfinitePay Integrated Checkout API
  * Activate by setting PAYMENT_PROVIDER=infinitepay + INFINITEPAY_HANDLE
  * ONLY after verifying that InfinitePay approves Novo Império's CNPJ (399-9).
- * Offers 0.00% Pix and 2.69%–3.15% Credit Card (hosted redirect checkout).
+ *
+ * Security note: InfinitePay webhooks do not carry an HMAC signature, so:
+ * 1) We embed INFINITEPAY_WEBHOOK_TOKEN in webhook_url when configured and verify it.
+ * 2) The webhook handler ALWAYS re-verifies payment status server-to-server via `payment_check`
+ *    before marking any order PAID.
  */
 export const infinitePayProvider: PaymentProvider = {
   name: 'infinitepay',
 
   async createCharge(input: CreateChargeInput): Promise<CreateChargeOutput> {
     const handle = getEnv('INFINITEPAY_HANDLE');
-    const siteUrl = getEnv('PUBLIC_SITE_URL') || 'https://novoimperio.org.example';
+    const siteUrl = (getEnv('PUBLIC_SITE_URL') || 'https://novoimperio.org.br').replace(/\/+$/, '');
+    const webhookToken = getEnv('INFINITEPAY_WEBHOOK_TOKEN');
 
     if (!handle) {
       throw new Error('INFINITEPAY_HANDLE não configurado no servidor.');
     }
+
+    const webhookUrl = webhookToken
+      ? `${siteUrl}/api/webhooks/payment?token=${encodeURIComponent(webhookToken)}`
+      : `${siteUrl}/api/webhooks/payment`;
 
     const response = await fetch(
       'https://api.infinitepay.io/invoices/public/checkout/links',
@@ -32,7 +50,7 @@ export const infinitePayProvider: PaymentProvider = {
           handle,
           order_nsu: input.orderId,
           redirect_url: `${siteUrl}/?pedido=${encodeURIComponent(input.protocol)}`,
-          webhook_url: `${siteUrl}/api/webhooks/payment`,
+          webhook_url: webhookUrl,
           items: [
             {
               quantity: 1,
@@ -46,6 +64,7 @@ export const infinitePayProvider: PaymentProvider = {
             phone_number: `+55${input.buyer.whatsapp}`,
           },
         }),
+        signal: createTimeoutSignal(15_000),
       },
     );
 
@@ -69,10 +88,26 @@ export const infinitePayProvider: PaymentProvider = {
     };
   },
 
-  async getChargeStatus(providerChargeId: string): Promise<ChargeStatusOutput> {
+  async getChargeStatus(
+    providerChargeId: string,
+    context?: ChargeStatusContext,
+  ): Promise<ChargeStatusOutput> {
     const handle = getEnv('INFINITEPAY_HANDLE');
     if (!handle) {
       throw new Error('INFINITEPAY_HANDLE não configurado no servidor.');
+    }
+
+    const body: Record<string, string> = {
+      handle,
+      order_nsu: context?.orderId || providerChargeId,
+    };
+    if (context?.transactionNsu) {
+      body.transaction_nsu = context.transactionNsu;
+    }
+    if (context?.slug) {
+      body.slug = context.slug;
+    } else if (context?.providerChargeId && context.providerChargeId !== body.order_nsu) {
+      body.slug = context.providerChargeId;
     }
 
     const response = await fetch(
@@ -80,10 +115,8 @@ export const infinitePayProvider: PaymentProvider = {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          handle,
-          order_nsu: providerChargeId,
-        }),
+        body: JSON.stringify(body),
+        signal: createTimeoutSignal(10_000),
       },
     );
 
@@ -94,11 +127,29 @@ export const infinitePayProvider: PaymentProvider = {
     const data = (await response.json()) as { paid?: boolean };
     return {
       providerChargeId,
-      status: data.paid ? 'PAID' : 'PENDING',
+      status: data.paid === true ? 'PAID' : 'PENDING',
     };
   },
 
-  verifyWebhook(_headers, body): boolean {
-    return Boolean(body && typeof body === 'object' && 'order_nsu' in body);
+  verifyWebhook(headers, body, query): boolean {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return false;
+    }
+    const record = body as Record<string, unknown>;
+    if (typeof record.order_nsu !== 'string' || record.order_nsu.trim().length === 0) {
+      return false;
+    }
+
+    // Require shared webhook token when configured (recommended in production)
+    const expectedToken = getEnv('INFINITEPAY_WEBHOOK_TOKEN');
+    if (expectedToken) {
+      const provided =
+        readQuery(query, 'token') ?? readHeader(headers, 'x-webhook-token');
+      if (!safeEqual(provided, expectedToken)) {
+        return false;
+      }
+    }
+
+    return true;
   },
 };

@@ -1,20 +1,16 @@
-import { updateOrderStatus } from '../_lib/catalog.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import type { PaymentStatus } from '../_lib/gateways/types.js';
+import {
+  failInternal,
+  noStore,
+  parseJsonBody,
+  type ServerlessReq,
+  type ServerlessRes,
+} from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
+import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
 
-interface ServerlessReq {
-  method?: string;
-  headers: Record<string, string | string[] | undefined>;
-  body?: unknown;
-}
-
-interface ServerlessRes {
-  status(code: number): ServerlessRes;
-  json(payload: unknown): void;
-}
-
-function mapWebhookStatus(
+export function mapWebhookStatus(
   providerName: 'asaas' | 'infinitepay',
   payload: Record<string, unknown>,
 ): PaymentStatus {
@@ -49,28 +45,28 @@ function mapWebhookStatus(
     return 'PENDING';
   }
 
-  // InfinitePay webhook indicates confirmed payment when paid_amount > 0 or transaction_nsu/order_nsu is sent
+  // InfinitePay: never infer PAID solely from order_nsu/transaction_nsu presence;
+  // handler also re-verifies server-to-server via payment_check before settling.
   const rawStatus = String(payload.status ?? '').toUpperCase();
-  if (rawStatus === 'CANCELLED' || rawStatus === 'CANCELED') return 'CANCELLED';
+  if (rawStatus === 'CANCELLED' || rawStatus === 'CANCELED' || rawStatus === 'REFUNDED') {
+    return 'CANCELLED';
+  }
   if (rawStatus === 'OVERDUE') return 'OVERDUE';
   if (rawStatus === 'PENDING') return 'PENDING';
-  if (
-    rawStatus === 'PAID' ||
-    Number(payload.paid_amount ?? 0) > 0 ||
-    typeof payload.transaction_nsu === 'string' ||
-    typeof payload.order_nsu === 'string'
-  ) {
+  if (rawStatus === 'PAID' || rawStatus === 'SETTLED' || Number(payload.paid_amount ?? 0) > 0) {
     return 'PAID';
   }
   return 'PENDING';
 }
 
-function extractWebhookDetails(
+export function extractWebhookDetails(
   providerName: 'asaas' | 'infinitepay',
   payload: Record<string, unknown>,
 ): {
   orderId?: string;
   providerChargeId?: string;
+  transactionNsu?: string;
+  slug?: string;
   status: PaymentStatus;
   paidAt?: string;
 } {
@@ -119,14 +115,17 @@ function extractWebhookDetails(
         ? payload.orderId
         : undefined;
 
-  const providerChargeId =
+  const slug =
     typeof payload.invoice_slug === 'string'
       ? payload.invoice_slug
       : typeof payload.slug === 'string'
         ? payload.slug
-        : typeof payload.transaction_nsu === 'string'
-          ? payload.transaction_nsu
-          : orderId;
+        : undefined;
+
+  const transactionNsu =
+    typeof payload.transaction_nsu === 'string' ? payload.transaction_nsu : undefined;
+
+  const providerChargeId = slug ?? transactionNsu ?? orderId;
 
   const paidAt =
     typeof payload.paid_at === 'string'
@@ -135,66 +134,92 @@ function extractWebhookDetails(
         ? new Date().toISOString()
         : undefined;
 
-  return { orderId, providerChargeId, status, paidAt };
+  return { orderId, providerChargeId, transactionNsu, slug, status, paidAt };
 }
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
+  noStore(res);
+
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
     return;
   }
 
-  let payload: unknown;
-  try {
-    payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-  } catch {
+  const recordPayload = parseJsonBody(req.body);
+  if (!recordPayload) {
     res.status(400).json({ error: 'JSON invalido no webhook.' });
     return;
   }
 
-  const provider = getPaymentProvider();
-  if (!provider.verifyWebhook(req.headers, payload)) {
-    res.status(401).json({ error: 'Assinatura de webhook invalida.' });
-    return;
-  }
+  try {
+    const provider = getPaymentProvider();
+    if (!provider.verifyWebhook(req.headers ?? {}, recordPayload, req.query)) {
+      res.status(401).json({ error: 'Assinatura de webhook invalida.' });
+      return;
+    }
 
-  const recordPayload =
-    payload && typeof payload === 'object' && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>)
-      : {};
+    const details = extractWebhookDetails(provider.name, recordPayload);
+    const existing =
+      (details.orderId ? await getOrderRecord(details.orderId) : undefined) ??
+      (details.providerChargeId ? await getOrderRecord(details.providerChargeId) : undefined);
 
-  const details = extractWebhookDetails(provider.name, recordPayload);
-  const updated = updateOrderStatus(
-    { orderId: details.orderId, providerChargeId: details.providerChargeId },
-    details.status,
-    details.paidAt,
-  );
+    if (!existing) {
+      // Unknown order: acknowledge without mutating state or counting unverified revenue
+      res.status(200).json({
+        received: true,
+        matched: false,
+        provider: provider.name,
+        status: 'IGNORED',
+      });
+      return;
+    }
 
-  if (details.status === 'PAID') {
-    const resolvedOrderId = updated?.orderId ?? details.orderId ?? details.providerChargeId;
-    const totalQuantity =
-      updated && updated.items.length > 0
-        ? updated.items.reduce((sum, item) => sum + item.quantity, 0)
-        : undefined;
-    const resolvedAmountBrl =
-      updated && updated.amountBrl > 0 ? updated.amountBrl : undefined;
+    let verifiedStatus: PaymentStatus = details.status;
+    let verifiedPaidAt = details.paidAt;
 
-    await appendKpiEvent({
-      type: 'paid',
-      timestamp: updated?.paidAt ?? details.paidAt ?? new Date().toISOString(),
-      orderId: resolvedOrderId,
-      quantity: totalQuantity,
-      amountBrl: resolvedAmountBrl,
-      referralCode: updated?.referralCode,
+    // InfinitePay webhooks are unsigned: ALWAYS confirm real status via server-to-server payment_check
+    if (provider.name === 'infinitepay') {
+      const checked = await provider.getChargeStatus(existing.providerChargeId, {
+        orderId: existing.orderId,
+        providerChargeId: existing.providerChargeId,
+        transactionNsu: details.transactionNsu,
+        slug: details.slug,
+      });
+      verifiedStatus = checked.status === 'PAID' ? 'PAID' : verifiedStatus === 'PAID' ? 'PENDING' : verifiedStatus;
+      verifiedPaidAt = checked.paidAt ?? (verifiedStatus === 'PAID' ? verifiedPaidAt : undefined);
+    }
+
+    const updated =
+      (await updateOrderStatus(
+        { orderId: existing.orderId, providerChargeId: details.providerChargeId },
+        verifiedStatus,
+        verifiedPaidAt,
+      )) ?? existing;
+
+    if (updated.status === 'PAID' && verifiedStatus === 'PAID') {
+      const totalQuantity = updated.items.reduce((sum, item) => sum + item.quantity, 0);
+      await appendKpiEvent({
+        type: 'paid',
+        timestamp: updated.paidAt ?? new Date().toISOString(),
+        sessionId: updated.sessionId,
+        leadHash: updated.leadHash,
+        orderId: updated.orderId,
+        paymentMethod: updated.method,
+        quantity: totalQuantity > 0 ? totalQuantity : undefined,
+        amountBrl: updated.amountBrl > 0 ? updated.amountBrl : undefined,
+        referralCode: updated.referralCode,
+      });
+    }
+
+    res.status(200).json({
+      received: true,
+      matched: true,
+      provider: provider.name,
+      orderId: updated.orderId,
+      status: updated.status,
+      paidAt: updated.paidAt,
     });
+  } catch (error) {
+    failInternal(res, 'webhooks/payment', error, 'Erro ao processar webhook de pagamento.');
   }
-
-  res.status(200).json({
-    received: true,
-    provider: provider.name,
-    orderId: updated?.orderId ?? details.orderId,
-    paymentId: updated?.providerChargeId ?? details.providerChargeId,
-    status: details.status,
-    paidAt: updated?.paidAt ?? details.paidAt,
-  });
 }

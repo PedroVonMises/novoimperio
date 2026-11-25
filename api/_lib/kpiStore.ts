@@ -1,5 +1,6 @@
 import { getEnv } from './env.js';
 import type { PaymentMethod } from './gateways/types.js';
+import { hasRedisConfig, redisCommand, redisPipeline } from './redis.js';
 
 export type KpiEventType =
   | 'page_view'
@@ -22,6 +23,16 @@ export const VALID_KPI_EVENT_TYPES = new Set<KpiEventType>([
   'paid',
   'quadra_lead_submitted',
   'quadra_lead_converted',
+]);
+
+/** Only navigation/intent events may be submitted from the public browser endpoint. */
+export const CLIENT_ALLOWED_KPI_EVENTS = new Set<KpiEventType>([
+  'page_view',
+  'ala_detail_view',
+  'checkout_opened',
+  'step_2',
+  'step_3',
+  'quadra_lead_submitted',
 ]);
 
 export interface KpiEvent {
@@ -142,6 +153,12 @@ interface PersistedKpiData {
   snapshots: WeeklyKpiSnapshot[];
 }
 
+interface LocalKpiState extends PersistedKpiData {
+  loadedFromDisk: boolean;
+  paidOrderIds: Set<string>;
+  chargeByOrderId: Map<string, KpiEvent>;
+}
+
 interface FsPromisesLike {
   readFile(path: string, encoding: 'utf8'): Promise<string>;
   writeFile(path: string, data: string, encoding: 'utf8'): Promise<void>;
@@ -156,57 +173,61 @@ interface PathLike {
 }
 
 const MEMORY_STORE_KEY = '__niKpiStore2027';
-const MAX_EVENTS = 100000;
+const MAX_LOCAL_EVENTS = 100_000;
+const MAX_EVENTS_PER_DAY = 25_000;
 const MAX_SNAPSHOTS = 52;
-const REDIS_EVENTS_KEY = 'ni:kpi:events';
+const DAY_BUCKET_TTL_SECONDS = 100 * 86_400; // 100 days (covers max 90-day query window)
+const ORDER_META_TTL_SECONDS = 120 * 86_400; // 120 days for paid dedupe + charge enrichment
 const REDIS_SNAPSHOTS_KEY = 'ni:kpi:snapshots';
 
-function getMemoryStore(): PersistedKpiData & { loadedFromDisk: boolean } {
+function utcDayKey(isoTimestamp: string): string {
+  const ms = Date.parse(isoTimestamp);
+  const date = Number.isFinite(ms) ? new Date(ms) : new Date();
+  return date.toISOString().slice(0, 10);
+}
+
+function redisDayEventsKey(day: string): string {
+  return `ni:kpi:events:${day}`;
+}
+
+function redisPaidDedupeKey(orderId: string): string {
+  return `ni:kpi:paid:${orderId}`;
+}
+
+function redisChargeMetaKey(orderId: string): string {
+  return `ni:kpi:charge:${orderId}`;
+}
+
+function getMemoryStore(): LocalKpiState {
   const g = globalThis as Record<string, unknown>;
   if (!g[MEMORY_STORE_KEY]) {
     g[MEMORY_STORE_KEY] = {
       events: [],
       snapshots: [],
       loadedFromDisk: false,
-    };
+      paidOrderIds: new Set<string>(),
+      chargeByOrderId: new Map<string, KpiEvent>(),
+    } satisfies LocalKpiState;
   }
-  return g[MEMORY_STORE_KEY] as PersistedKpiData & { loadedFromDisk: boolean };
+  return g[MEMORY_STORE_KEY] as LocalKpiState;
 }
 
-function getRedisConfig(): { url: string; token: string } | null {
-  const url = getEnv('UPSTASH_REDIS_REST_URL') || getEnv('KV_REST_API_URL');
-  const token = getEnv('UPSTASH_REDIS_REST_TOKEN') || getEnv('KV_REST_API_TOKEN');
-  if (!url || !token) return null;
-  return { url: url.replace(/\/+$/, ''), token };
-}
-
-async function redisPipeline(commands: Array<Array<string | number>>): Promise<unknown[] | null> {
-  const cfg = getRedisConfig();
-  if (!cfg) return null;
-
-  try {
-    const response = await fetch(`${cfg.url}/pipeline`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(commands),
-    });
-
-    if (!response.ok) return null;
-    const payload = (await response.json()) as Array<{ result?: unknown; error?: string }>;
-    if (!Array.isArray(payload)) return null;
-    return payload.map((item) => item?.result);
-  } catch {
-    return null;
-  }
+export function resetKpiStoreForTests(): void {
+  const mem = getMemoryStore();
+  mem.loadedFromDisk = true;
+  mem.events = [];
+  mem.snapshots = [];
+  mem.paidOrderIds.clear();
+  mem.chargeByOrderId.clear();
 }
 
 async function getFallbackFilePath(): Promise<{
   fs: FsPromisesLike;
   filePath: string;
 } | null> {
+  if (getEnv('NODE_ENV') === 'test' || getEnv('VITEST') === 'true') {
+    return null;
+  }
   try {
     const fsSpec = 'node:fs/promises';
     const osSpec = 'node:os';
@@ -223,7 +244,7 @@ async function getFallbackFilePath(): Promise<{
   }
 }
 
-async function ensureLocalLoaded(): Promise<PersistedKpiData & { loadedFromDisk: boolean }> {
+async function ensureLocalLoaded(): Promise<LocalKpiState> {
   const mem = getMemoryStore();
   if (mem.loadedFromDisk) return mem;
   mem.loadedFromDisk = true;
@@ -235,7 +256,14 @@ async function ensureLocalLoaded(): Promise<PersistedKpiData & { loadedFromDisk:
     const raw = await fileCtx.fs.readFile(fileCtx.filePath, 'utf8');
     const parsed = JSON.parse(raw) as Partial<PersistedKpiData>;
     if (Array.isArray(parsed.events)) {
-      mem.events = parsed.events.slice(-MAX_EVENTS);
+      mem.events = parsed.events.slice(-MAX_LOCAL_EVENTS);
+      for (const ev of mem.events) {
+        if (ev.type === 'paid' && ev.orderId) {
+          mem.paidOrderIds.add(ev.orderId);
+        } else if (ev.type === 'charge_created' && ev.orderId) {
+          mem.chargeByOrderId.set(ev.orderId, ev);
+        }
+      }
     }
     if (Array.isArray(parsed.snapshots)) {
       mem.snapshots = parsed.snapshots.slice(-MAX_SNAPSHOTS);
@@ -255,7 +283,7 @@ async function persistLocalStore(data: PersistedKpiData): Promise<void> {
     await fileCtx.fs.writeFile(
       fileCtx.filePath,
       JSON.stringify({
-        events: data.events.slice(-MAX_EVENTS),
+        events: data.events.slice(-MAX_LOCAL_EVENTS),
         snapshots: data.snapshots.slice(-MAX_SNAPSHOTS),
       }),
       'utf8',
@@ -279,17 +307,39 @@ function parseJsonList<T>(rawList: unknown): T[] {
   return items;
 }
 
-export async function readAllKpiData(): Promise<PersistedKpiData> {
-  const redisRes = await redisPipeline([
-    ['LRANGE', REDIS_EVENTS_KEY, 0, -1],
-    ['LRANGE', REDIS_SNAPSHOTS_KEY, 0, -1],
-  ]);
+/**
+ * Reads only the daily buckets overlapping the requested window (plus 1 extra day
+ * for UTC boundary alignment), instead of downloading the entire lifetime history.
+ */
+export async function readWindowKpiData(
+  windowDays = 7,
+  now: Date = new Date(),
+): Promise<PersistedKpiData> {
+  const safeDays = Math.max(1, Math.min(90, Math.trunc(windowDays) || 7));
 
-  if (redisRes) {
-    return {
-      events: parseJsonList<KpiEvent>(redisRes[0]).slice(-MAX_EVENTS),
-      snapshots: parseJsonList<WeeklyKpiSnapshot>(redisRes[1]).slice(-MAX_SNAPSHOTS),
-    };
+  if (hasRedisConfig()) {
+    const commands: Array<Array<string | number>> = [];
+    const seenDays = new Set<string>();
+    for (let offset = 0; offset <= safeDays; offset++) {
+      const day = new Date(now.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
+      if (!seenDays.has(day)) {
+        seenDays.add(day);
+        commands.push(['LRANGE', redisDayEventsKey(day), 0, -1]);
+      }
+    }
+    commands.push(['LRANGE', REDIS_SNAPSHOTS_KEY, 0, -1]);
+
+    const redisRes = await redisPipeline(commands);
+    if (redisRes) {
+      const events: KpiEvent[] = [];
+      for (let i = 0; i < redisRes.length - 1; i++) {
+        events.push(...parseJsonList<KpiEvent>(redisRes[i]));
+      }
+      const snapshots = parseJsonList<WeeklyKpiSnapshot>(redisRes[redisRes.length - 1]).slice(
+        -MAX_SNAPSHOTS,
+      );
+      return { events, snapshots };
+    }
   }
 
   const local = await ensureLocalLoaded();
@@ -299,6 +349,17 @@ export async function readAllKpiData(): Promise<PersistedKpiData> {
   };
 }
 
+/** Backward-compatible alias reading up to the maximum 90-day retention window. */
+export async function readAllKpiData(): Promise<PersistedKpiData> {
+  return readWindowKpiData(90);
+}
+
+/**
+ * O(1) append path:
+ * - Normal navigation events do ZERO Redis reads (single daily-bucket RPUSH + LTRIM + EXPIRE).
+ * - `charge_created` also saves a small lookup key `ni:kpi:charge:<orderId>` (O(1)).
+ * - `paid` atomically deduplicates via `SET ni:kpi:paid:<orderId> 1 NX` and enriches via O(1) `GET`.
+ */
 export async function appendKpiEventsBatch(
   events: readonly KpiEvent[],
 ): Promise<{ appendedCount: number; duplicateCount: number }> {
@@ -306,18 +367,99 @@ export async function appendKpiEventsBatch(
     return { appendedCount: 0, duplicateCount: 0 };
   }
 
-  const current = await readAllKpiData();
-  const existingPaidOrderIds = new Set<string>();
-  const chargeByOrderId = new Map<string, KpiEvent>();
+  if (hasRedisConfig()) {
+    const toPushByDay = new Map<string, KpiEvent[]>();
+    const metaWrites: Array<Array<string | number>> = [];
+    let duplicateCount = 0;
+    let appendedCount = 0;
 
-  for (const existing of current.events) {
-    if (existing.type === 'paid' && existing.orderId) {
-      existingPaidOrderIds.add(existing.orderId);
-    } else if (existing.type === 'charge_created' && existing.orderId) {
-      chargeByOrderId.set(existing.orderId, existing);
+    for (const rawEvent of events) {
+      const normalized: KpiEvent = {
+        ...rawEvent,
+        timestamp: rawEvent.timestamp || new Date().toISOString(),
+      };
+
+      if (normalized.type === 'charge_created' && normalized.orderId) {
+        metaWrites.push([
+          'SET',
+          redisChargeMetaKey(normalized.orderId),
+          JSON.stringify({
+            sessionId: normalized.sessionId,
+            leadHash: normalized.leadHash,
+            paymentMethod: normalized.paymentMethod,
+            quantity: normalized.quantity,
+            amountBrl: normalized.amountBrl,
+            referralCode: normalized.referralCode,
+          }),
+          'EX',
+          ORDER_META_TTL_SECONDS,
+        ]);
+      }
+
+      if (normalized.type === 'paid' && normalized.orderId) {
+        const dedupeRes = await redisCommand([
+          'SET',
+          redisPaidDedupeKey(normalized.orderId),
+          '1',
+          'NX',
+          'EX',
+          ORDER_META_TTL_SECONDS,
+        ]);
+        if (dedupeRes.ok && dedupeRes.result !== 'OK') {
+          duplicateCount += 1;
+          continue;
+        }
+
+        const metaRes = await redisCommand(['GET', redisChargeMetaKey(normalized.orderId)]);
+        if (metaRes.ok && typeof metaRes.result === 'string') {
+          try {
+            const chargeMeta = JSON.parse(metaRes.result) as Partial<KpiEvent>;
+            normalized.sessionId = normalized.sessionId ?? chargeMeta.sessionId;
+            normalized.leadHash = normalized.leadHash ?? chargeMeta.leadHash;
+            normalized.paymentMethod = normalized.paymentMethod ?? chargeMeta.paymentMethod;
+            normalized.quantity = normalized.quantity ?? chargeMeta.quantity;
+            normalized.amountBrl = normalized.amountBrl ?? chargeMeta.amountBrl;
+            normalized.referralCode = normalized.referralCode ?? chargeMeta.referralCode;
+          } catch {
+            // Ignore malformed metadata
+          }
+        }
+      }
+
+      const day = utcDayKey(normalized.timestamp);
+      let bucket = toPushByDay.get(day);
+      if (!bucket) {
+        bucket = [];
+        toPushByDay.set(day, bucket);
+      }
+      bucket.push(normalized);
+      appendedCount += 1;
+    }
+
+    if (appendedCount === 0 && metaWrites.length === 0) {
+      return { appendedCount: 0, duplicateCount };
+    }
+
+    const pipeline: Array<Array<string | number>> = [...metaWrites];
+    for (const [day, dayEvents] of toPushByDay.entries()) {
+      const key = redisDayEventsKey(day);
+      const pushCmd: Array<string | number> = ['RPUSH', key];
+      for (const item of dayEvents) {
+        pushCmd.push(JSON.stringify(item));
+      }
+      pipeline.push(pushCmd);
+      pipeline.push(['LTRIM', key, -MAX_EVENTS_PER_DAY, -1]);
+      pipeline.push(['EXPIRE', key, DAY_BUCKET_TTL_SECONDS]);
+    }
+
+    const pushed = await redisPipeline(pipeline);
+    if (pushed) {
+      return { appendedCount, duplicateCount };
     }
   }
 
+  // Local dev / test fallback with O(1) in-memory indexes
+  const local = await ensureLocalLoaded();
   const toAppend: KpiEvent[] = [];
   let duplicateCount = 0;
 
@@ -328,17 +470,17 @@ export async function appendKpiEventsBatch(
     };
 
     if (normalized.type === 'charge_created' && normalized.orderId) {
-      chargeByOrderId.set(normalized.orderId, normalized);
+      local.chargeByOrderId.set(normalized.orderId, normalized);
     }
 
     if (normalized.type === 'paid' && normalized.orderId) {
-      if (existingPaidOrderIds.has(normalized.orderId)) {
+      if (local.paidOrderIds.has(normalized.orderId)) {
         duplicateCount += 1;
         continue;
       }
-      existingPaidOrderIds.add(normalized.orderId);
+      local.paidOrderIds.add(normalized.orderId);
 
-      const matchingCharge = chargeByOrderId.get(normalized.orderId);
+      const matchingCharge = local.chargeByOrderId.get(normalized.orderId);
       if (matchingCharge) {
         normalized.sessionId = normalized.sessionId ?? matchingCharge.sessionId;
         normalized.leadHash = normalized.leadHash ?? matchingCharge.leadHash;
@@ -356,22 +498,9 @@ export async function appendKpiEventsBatch(
     return { appendedCount: 0, duplicateCount };
   }
 
-  const redisCfg = getRedisConfig();
-  if (redisCfg) {
-    const pushCmd: Array<string | number> = ['RPUSH', REDIS_EVENTS_KEY];
-    for (const item of toAppend) {
-      pushCmd.push(JSON.stringify(item));
-    }
-    const pushed = await redisPipeline([pushCmd, ['LTRIM', REDIS_EVENTS_KEY, -MAX_EVENTS, -1]]);
-    if (pushed) {
-      return { appendedCount: toAppend.length, duplicateCount };
-    }
-  }
-
-  const local = await ensureLocalLoaded();
   local.events.push(...toAppend);
-  if (local.events.length > MAX_EVENTS) {
-    local.events = local.events.slice(-MAX_EVENTS);
+  if (local.events.length > MAX_LOCAL_EVENTS) {
+    local.events = local.events.slice(-MAX_LOCAL_EVENTS);
   }
   await persistLocalStore(local);
   return { appendedCount: toAppend.length, duplicateCount };
@@ -388,8 +517,7 @@ export async function appendKpiEvent(
 }
 
 export async function saveSnapshot(snapshot: WeeklyKpiSnapshot): Promise<void> {
-  const redisCfg = getRedisConfig();
-  if (redisCfg) {
+  if (hasRedisConfig()) {
     const pushed = await redisPipeline([
       ['RPUSH', REDIS_SNAPSHOTS_KEY, JSON.stringify(snapshot)],
       ['LTRIM', REDIS_SNAPSHOTS_KEY, -MAX_SNAPSHOTS, -1],
@@ -593,7 +721,6 @@ export function computeKpiMetrics(
     if (refCode) {
       const refEntry = touchReferral(refCode, sid);
       if (refEntry) {
-        // Avoid double-counting the paid event in events count since touchReferral incremented it above
         refEntry.events = Math.max(0, refEntry.events - 1);
         refEntry.paidOrders.add(paidEv.orderId ?? `unkeyed_${refEntry.paidOrders.size}`);
         refEntry.costumesPaid += qty;
@@ -602,7 +729,6 @@ export function computeKpiMetrics(
     }
   }
 
-  // 1) catalogInterestRate: % of unique page_view sessions that fired ala_detail_view or checkout_opened
   let interestedFromPageView = 0;
   for (const sid of pageViewSessions) {
     if (interestedSessions.has(sid)) interestedFromPageView += 1;
@@ -610,7 +736,6 @@ export function computeKpiMetrics(
   const catalogInterestRate =
     pageViewSessions.size > 0 ? round2((interestedFromPageView / pageViewSessions.size) * 100) : 0;
 
-  // 2) checkoutStep2Rate: % of unique checkout_opened sessions that reached step_2
   let step2FromCheckout = 0;
   for (const sid of checkoutOpenedSessions) {
     if (step2Sessions.has(sid)) step2FromCheckout += 1;
@@ -620,7 +745,6 @@ export function computeKpiMetrics(
       ? round2((step2FromCheckout / checkoutOpenedSessions.size) * 100)
       : 0;
 
-  // 3) chargeGenerationRate: % of unique step_2 sessions that reached charge_created
   let chargeFromStep2 = 0;
   for (const sid of step2Sessions) {
     if (chargeCreatedSessions.has(sid)) chargeFromStep2 += 1;
@@ -628,7 +752,6 @@ export function computeKpiMetrics(
   const chargeGenerationRate =
     step2Sessions.size > 0 ? round2((chargeFromStep2 / step2Sessions.size) * 100) : 0;
 
-  // 4) pixConversionRate: % of PIX charge_created orders that became paid
   let pixPaidCount = 0;
   for (const oid of pixChargeOrderIds) {
     if (paidByOrderId.has(oid)) pixPaidCount += 1;
@@ -636,11 +759,9 @@ export function computeKpiMetrics(
   const pixConversionRate =
     pixChargeOrderIds.size > 0 ? round2((pixPaidCount / pixChargeOrderIds.size) * 100) : 0;
 
-  // 5) avgCostumesPerOrder: sum(quantity) across paid orders / paid order count
   const avgCostumesPerOrder =
     paidOrdersList.length > 0 ? round2(totalCostumesPaid / paidOrdersList.length) : 0;
 
-  // 6) quadraLeadConversionRate: % of quadra_lead_submitted whose sessionId or leadHash appears in a paid order (or explicit quadra_lead_converted)
   const dedupedLeads = new Map<string, KpiEvent>();
   quadraLeads.forEach((lead, idx) => {
     const key = lead.leadHash?.trim() || lead.sessionId?.trim() || `idx_${idx}`;
@@ -770,8 +891,8 @@ export function computeKpiMetrics(
 }
 
 export async function getAnalyticsSummary(windowDays = 7): Promise<AnalyticsSummaryResponse> {
-  const data = await readAllKpiData();
   const now = new Date();
+  const data = await readWindowKpiData(windowDays, now);
   const live = computeKpiMetrics(data.events, now, windowDays);
   const snapshots = data.snapshots.slice(-MAX_SNAPSHOTS);
   const latestSnapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;

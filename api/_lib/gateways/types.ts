@@ -32,6 +32,13 @@ export interface CreateChargeOutput {
   expiresInMinutes: number;
 }
 
+export interface ChargeStatusContext {
+  orderId?: string;
+  providerChargeId?: string;
+  transactionNsu?: string;
+  slug?: string;
+}
+
 export interface ChargeStatusOutput {
   providerChargeId: string;
   status: PaymentStatus;
@@ -41,6 +48,13 @@ export interface ChargeStatusOutput {
 export interface PaymentProvider {
   readonly name: 'asaas' | 'infinitepay';
   createCharge(input: CreateChargeInput): Promise<CreateChargeOutput>;
-  getChargeStatus(providerChargeId: string): Promise<ChargeStatusOutput>;
-  verifyWebhook(headers: Record<string, string | string[] | undefined>, body: unknown): boolean;
+  getChargeStatus(
+    providerChargeId: string,
+    context?: ChargeStatusContext,
+  ): Promise<ChargeStatusOutput>;
+  verifyWebhook(
+    headers: Record<string, string | string[] | undefined>,
+    body: unknown,
+    query?: Record<string, string | string[] | undefined>,
+  ): boolean;
 }

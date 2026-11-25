@@ -10,6 +10,16 @@ export type FunnelEventName =
 
 export type CheckoutEventName = FunnelEventName;
 
+/** Only navigation/intent events are dispatched by the browser; financial events are recorded server-side. */
+const BROWSER_DISPATCHABLE_EVENTS = new Set<FunnelEventName>([
+  'page_view',
+  'ala_detail_view',
+  'checkout_opened',
+  'step_2',
+  'step_3',
+  'quadra_lead_submitted',
+]);
+
 export interface PromoParams {
   alaId?: string;
   refCode?: string;
@@ -164,8 +174,8 @@ export function parsePromoParams(): PromoParams {
 }
 
 /**
- * Logs structured funnel events to console and window.__niAnalytics,
- * and dispatches non-blockingly to /api/analytics/event in production or when enabled.
+ * Logs structured funnel events to window.__niAnalytics (and console in DEV only),
+ * and dispatches browser-allowed events non-blockingly to /api/analytics/event.
  */
 export function trackCheckoutEvent(
   eventName: FunnelEventName,
@@ -195,13 +205,20 @@ export function trackCheckoutEvent(
   }
   window.__niAnalytics.push(entry);
 
-  console.info('[NI Checkout Funnel]', eventName, entry);
-
   const viteEnv = (
     import.meta as unknown as {
-      env?: { PROD?: boolean; VITE_ENABLE_ANALYTICS_API?: string };
+      env?: { DEV?: boolean; PROD?: boolean; VITE_ENABLE_ANALYTICS_API?: string };
     }
   ).env;
+
+  if (viteEnv?.DEV) {
+    console.info('[NI Checkout Funnel]', eventName, entry);
+  }
+
+  if (!BROWSER_DISPATCHABLE_EVENTS.has(eventName)) {
+    return;
+  }
+
   const shouldDispatch =
     Boolean(viteEnv?.PROD) || viteEnv?.VITE_ENABLE_ANALYTICS_API === 'true';
 

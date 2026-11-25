@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { HeroSection } from './components/sections/HeroSection';
@@ -8,16 +8,27 @@ import { OrquestraSection } from './components/sections/OrquestraSection';
 import { HistoryTimelineSection } from './components/sections/HistoryTimelineSection';
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
-import { CostumeLightbox } from './components/flows/CostumeLightbox';
-import { CostumeCheckoutModal } from './components/flows/CostumeCheckoutModal';
-import { QuadraRsvpModal } from './components/flows/QuadraRsvpModal';
-import { NewsReaderDrawer } from './components/flows/NewsReaderDrawer';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
 import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import type { EditorialHighlight } from './data/news';
 import { trackCheckoutEvent } from './utils/referral';
+
+const CostumeLightbox = lazy(() =>
+  import('./components/flows/CostumeLightbox').then((m) => ({ default: m.CostumeLightbox })),
+);
+const CostumeCheckoutModal = lazy(() =>
+  import('./components/flows/CostumeCheckoutModal').then((m) => ({
+    default: m.CostumeCheckoutModal,
+  })),
+);
+const QuadraRsvpModal = lazy(() =>
+  import('./components/flows/QuadraRsvpModal').then((m) => ({ default: m.QuadraRsvpModal })),
+);
+const NewsReaderDrawer = lazy(() =>
+  import('./components/flows/NewsReaderDrawer').then((m) => ({ default: m.NewsReaderDrawer })),
+);
 
 function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
   return {
@@ -160,27 +171,35 @@ export function App() {
       {/* Persistent Large Accessible WhatsApp Button (Option A: #0E7A40 + Anti-Scam Assistance Sheet) */}
       <WhatsAppFloat suppressed={anyModalOpen} contextAlaId={checkoutAlaId} />
 
-      <CostumeLightbox
-        items={lightboxItems}
-        currentIndex={lightboxIndex}
-        onChangeIndex={setLightboxIndex}
-        onClose={() => setLightboxIndex(-1)}
-        onReserveAla={(alaId) => openCheckout(alaId)}
-      />
+      <Suspense fallback={null}>
+        {lightboxIndex >= 0 && (
+          <CostumeLightbox
+            items={lightboxItems}
+            currentIndex={lightboxIndex}
+            onChangeIndex={setLightboxIndex}
+            onClose={() => setLightboxIndex(-1)}
+            onReserveAla={(alaId) => openCheckout(alaId)}
+          />
+        )}
 
-      <CostumeCheckoutModal
-        isOpen={checkoutOpen}
-        initialAlaId={checkoutAlaId}
-        onClose={() => setCheckoutOpen(false)}
-      />
+        {checkoutOpen && (
+          <CostumeCheckoutModal
+            isOpen={checkoutOpen}
+            initialAlaId={checkoutAlaId}
+            onClose={() => setCheckoutOpen(false)}
+          />
+        )}
 
-      <QuadraRsvpModal isOpen={rsvpOpen} onClose={() => setRsvpOpen(false)} />
+        {rsvpOpen && <QuadraRsvpModal isOpen={rsvpOpen} onClose={() => setRsvpOpen(false)} />}
 
-      <NewsReaderDrawer
-        article={activeArticle}
-        onClose={() => setActiveArticle(null)}
-        onTriggerAction={handleArticleAction}
-      />
+        {activeArticle && (
+          <NewsReaderDrawer
+            article={activeArticle}
+            onClose={() => setActiveArticle(null)}
+            onTriggerAction={handleArticleAction}
+          />
+        )}
+      </Suspense>
     </MotionProvider>
   );
 }

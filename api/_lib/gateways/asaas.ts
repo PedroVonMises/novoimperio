@@ -1,4 +1,5 @@
 import { getEnv } from '../env.js';
+import { readHeader, safeEqual } from '../http.js';
 import type {
   ChargeStatusOutput,
   CreateChargeInput,
@@ -21,6 +22,13 @@ function getAsaasApiKey(): string {
   return key;
 }
 
+function createTimeoutSignal(ms: number): AbortSignal | undefined {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(ms);
+  }
+  return undefined;
+}
+
 async function asaasRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${getAsaasBaseUrl()}${path}`, {
     ...init,
@@ -29,6 +37,7 @@ async function asaasRequest<T>(path: string, init: RequestInit = {}): Promise<T>
       access_token: getAsaasApiKey(),
       ...(init.headers ?? {}),
     },
+    signal: init.signal ?? createTimeoutSignal(15_000),
   });
 
   if (!response.ok) {
@@ -61,6 +70,33 @@ function futureDueDateIso(daysAhead: number): string {
 }
 
 /**
+ * Builds the Asaas v3 POST /payments payload.
+ * Per Asaas v3 docs: installment charges must pass `installmentCount` + `totalValue`
+ * (NOT `value` or `installmentValue`), so Asaas splits the total cleanly and handles cent rounding.
+ */
+export function buildAsaasChargePayload(
+  customerId: string,
+  input: CreateChargeInput,
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    customer: customerId,
+    billingType: input.method,
+    dueDate: futureDueDateIso(input.method === 'BOLETO' ? 3 : 1),
+    description: `${input.protocol} — ${input.description}`,
+    externalReference: input.orderId,
+  };
+
+  if (input.method === 'CREDIT_CARD' && input.installments > 1) {
+    base.installmentCount = input.installments;
+    base.totalValue = input.amountBrl;
+  } else {
+    base.value = input.amountBrl;
+  }
+
+  return base;
+}
+
+/**
  * Primary Payment Provider — Asaas v3 API
  * Explicitly supports cultural non-profit associations (CNPJ 399-9), Checkout Transparente,
  * Pix QR Code + Copia e Cola, Credit Card (up to 3x), Boleto Bancário, and WhatsApp billing.
@@ -90,19 +126,7 @@ export const asaasProvider: PaymentProvider = {
     }
 
     // 2. Create payment charge in Asaas
-    const chargePayload: Record<string, unknown> = {
-      customer: customerId,
-      billingType: input.method,
-      value: input.amountBrl,
-      dueDate: futureDueDateIso(input.method === 'BOLETO' ? 3 : 1),
-      description: `${input.protocol} — ${input.description}`,
-      externalReference: input.orderId,
-    };
-
-    if (input.method === 'CREDIT_CARD' && input.installments > 1) {
-      chargePayload.installmentCount = input.installments;
-      chargePayload.installmentValue = Number((input.amountBrl / input.installments).toFixed(2));
-    }
+    const chargePayload = buildAsaasChargePayload(customerId, input);
 
     const payment = await asaasRequest<{
       id: string;
@@ -163,8 +187,7 @@ export const asaasProvider: PaymentProvider = {
   verifyWebhook(headers: Record<string, string | string[] | undefined>): boolean {
     const expectedToken = getEnv('ASAAS_WEBHOOK_TOKEN');
     if (!expectedToken) return false;
-    const raw = headers['asaas-access-token'] ?? headers['Asaas-Access-Token'];
-    const token = Array.isArray(raw) ? raw[0] : raw;
-    return token === expectedToken;
+    const token = readHeader(headers, 'asaas-access-token');
+    return safeEqual(token, expectedToken);
   },
 };

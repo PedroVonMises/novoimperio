@@ -1,6 +1,13 @@
+import {
+  COSTUME_CATALOG_PRICING,
+  COSTUME_SIZES,
+  type CostumeSize,
+} from '../../shared/costumeCatalog';
+
 export type AlaCategory = 'Todas' | 'Comunidade' | 'Comerciais' | 'Tradicionais';
 
-export type CostumeSize = 'P' | 'M' | 'G' | 'GG' | 'EXG';
+export type { CostumeSize };
+export { COSTUME_SIZES };
 
 export const LOW_STOCK_THRESHOLD = 7;
 
@@ -32,17 +39,11 @@ export const ALA_CATEGORIES: readonly AlaCategory[] = [
   'Tradicionais',
 ];
 
-export const COSTUME_SIZES: readonly CostumeSize[] = ['P', 'M', 'G', 'GG', 'EXG'];
-
 export const ALAS_2027: readonly AlaItem[] = [
   {
-    id: 'grafite-do-morro',
-    code: 'ALA 01',
-    title: 'Grafite do Morro',
+    ...COSTUME_CATALOG_PRICING['grafite-do-morro'],
     category: 'Comunidade',
     chapter: 'Setor 02 · A Arte das Escadarias',
-    priceBrl: 150,
-    isPlaceholderPrice: true,
     pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
     availableSizes: COSTUME_SIZES,
     stockBySize: { P: 12, M: 14, G: 6, GG: 9, EXG: 8 },
@@ -58,13 +59,9 @@ export const ALAS_2027: readonly AlaItem[] = [
     isPlaceholderQuota: true,
   },
   {
-    id: 'corte-imperiana-70',
-    code: 'ALA 02',
-    title: 'Corte Imperiana 70 Anos',
+    ...COSTUME_CATALOG_PRICING['corte-imperiana-70'],
     category: 'Comerciais',
     chapter: 'Setor 04 · Jubileu de Azul, Branco e Rosa',
-    priceBrl: 200,
-    isPlaceholderPrice: true,
     pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
     availableSizes: COSTUME_SIZES,
     stockBySize: { P: 10, M: 5, G: 11, GG: 4, EXG: 7 },
@@ -80,13 +77,9 @@ export const ALAS_2027: readonly AlaItem[] = [
     isPlaceholderQuota: true,
   },
   {
-    id: 'baianas-guardias',
-    code: 'ALA 03',
-    title: 'Baianas - Guardiãs da Arte',
+    ...COSTUME_CATALOG_PRICING['baianas-guardias'],
     category: 'Tradicionais',
     chapter: 'Setor 01 · Raízes da Vila Rubim a Caratoíra',
-    priceBrl: 120,
-    isPlaceholderPrice: true,
     pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
     availableSizes: COSTUME_SIZES,
     stockBySize: { P: 5, M: 9, G: 8, GG: 6, EXG: 7 },
