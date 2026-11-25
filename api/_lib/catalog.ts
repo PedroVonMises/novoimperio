@@ -251,7 +251,6 @@ export function updateOrderStatus(
   status: PaymentStatus,
   paidAt?: string,
 ): OrderRecord | undefined {
-  const store = getOrderStore();
   const existing =
     (ids.orderId ? getOrderRecord(ids.orderId) : undefined) ??
     (ids.providerChargeId ? getOrderRecord(ids.providerChargeId) : undefined);
