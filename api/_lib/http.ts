@@ -61,10 +61,63 @@ export function parseJsonBody(body: unknown): Record<string, unknown> | null {
   }
 }
 
+const IPV4_REGEX =
+  /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const IPV6_REGEX = /^[0-9a-fA-F:]{2,39}$/;
+
+/** Validates and normalizes an IPv4/IPv6 string (rejecting spoofed garbage or header injection). */
+export function normalizeClientIp(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let candidate = raw.trim();
+  if (!candidate || candidate.length > 64) return undefined;
+
+  if (candidate.startsWith('[')) {
+    const closeIdx = candidate.indexOf(']');
+    if (closeIdx <= 1) return undefined;
+    candidate = candidate.slice(1, closeIdx);
+  } else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(candidate)) {
+    candidate = candidate.slice(0, candidate.lastIndexOf(':'));
+  }
+
+  if (candidate.toLowerCase().startsWith('::ffff:')) {
+    candidate = candidate.slice(7);
+  }
+
+  if (IPV4_REGEX.test(candidate)) {
+    return candidate;
+  }
+
+  if (
+    candidate.includes(':') &&
+    IPV6_REGEX.test(candidate) &&
+    !candidate.includes(':::') &&
+    (candidate.match(/::/g)?.length ?? 0) <= 1
+  ) {
+    return candidate.toLowerCase();
+  }
+
+  return undefined;
+}
+
+function extractRightmostValidIp(headerValue: string | undefined): string | undefined {
+  if (!headerValue) return undefined;
+  const parts = headerValue.split(',');
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const valid = normalizeClientIp(parts[i]);
+    if (valid) return valid;
+  }
+  return undefined;
+}
+
 export function clientIp(req: ServerlessReq): string {
-  const forwarded = readHeader(req.headers, 'x-forwarded-for');
-  const first = forwarded?.split(',')[0]?.trim();
-  return first || readHeader(req.headers, 'x-real-ip') || req.socket?.remoteAddress || 'unknown';
+  // Prefer platform-set proxy headers (Vercel overwrites x-vercel-forwarded-for & x-real-ip)
+  return (
+    extractRightmostValidIp(readHeader(req.headers, 'x-vercel-forwarded-for')) ??
+    normalizeClientIp(readHeader(req.headers, 'x-real-ip')) ??
+    extractRightmostValidIp(readHeader(req.headers, 'x-forwarded-for')) ??
+    normalizeClientIp(req.socket?.remoteAddress) ??
+    'unknown'
+  );
 }
 
 /**

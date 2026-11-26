@@ -1,7 +1,9 @@
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import {
+  clientIp,
   failInternal,
   noStore,
+  readBearer,
   readHeader,
   readQuery,
   safeEqual,
@@ -10,6 +12,8 @@ import {
 } from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
 import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
+import { confirmReservation, releaseReservation } from '../_lib/inventoryStore.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   noStore(res);
@@ -19,13 +23,31 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
+  // Rate limit status checks: max 60 requests per validated IP per minute
+  const rl = await checkRateLimit('checkout_status', clientIp(req), 60, 60);
+  if (!rl.allowed) {
+    res.status(429).json({
+      error: 'Muitas consultas de status. Aguarde um momento e tente novamente.',
+    });
+    return;
+  }
+
   const orderIdParam = readQuery(req.query, 'orderId');
   const paymentIdParam =
     readQuery(req.query, 'paymentId') ??
     readQuery(req.query, 'chargeId') ??
     readQuery(req.query, 'providerChargeId');
+
+  // Security: NEVER accept status token in URL query string (prevents log/history/Referer leakage)
+  if (readQuery(req.query, 'token')) {
+    res.status(401).json({
+      error: 'Token de consulta nao deve ser enviado na URL. Use o cabecalho x-order-token.',
+    });
+    return;
+  }
+
   const tokenParam =
-    readQuery(req.query, 'token') ?? readHeader(req.headers, 'x-order-token')?.trim();
+    readHeader(req.headers, 'x-order-token')?.trim() || readBearer(req.headers);
 
   const primaryLookup = orderIdParam ?? paymentIdParam;
   if (!primaryLookup) {
@@ -59,6 +81,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         orderId: stored.orderId,
         protocol: stored.protocol,
         provider: stored.provider,
+        method: stored.method,
         status: stored.status,
         paidAt: stored.paidAt,
         amountBrl: stored.amountBrl,
@@ -93,12 +116,23 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         amountBrl: updated.amountBrl > 0 ? updated.amountBrl : undefined,
         referralCode: updated.referralCode,
       });
+
+      if (updated.reservationId) {
+        await confirmReservation(updated.reservationId).catch((e) =>
+          console.error('[checkout/status] Failed to confirm reservation:', e),
+        );
+      }
+    } else if (gatewayStatus.status === 'CANCELLED' && updated.reservationId) {
+      await releaseReservation(updated.reservationId).catch((e) =>
+        console.error('[checkout/status] Failed to release reservation:', e),
+      );
     }
 
     res.status(200).json({
       orderId: updated.orderId,
       protocol: updated.protocol,
       provider: updated.provider,
+      method: updated.method,
       status: updated.status,
       paidAt: updated.paidAt,
       amountBrl: updated.amountBrl,

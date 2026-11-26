@@ -1,5 +1,5 @@
 import { getEnv } from '../env.js';
-import { readHeader, readQuery, safeEqual } from '../http.js';
+import { readBearer, readHeader, readQuery, safeEqual } from '../http.js';
 import type {
   ChargeStatusContext,
   ChargeStatusOutput,
@@ -21,7 +21,8 @@ function createTimeoutSignal(ms: number): AbortSignal | undefined {
  * ONLY after verifying that InfinitePay approves Novo Império's CNPJ (399-9).
  *
  * Security note: InfinitePay webhooks do not carry an HMAC signature, so:
- * 1) We embed INFINITEPAY_WEBHOOK_TOKEN in webhook_url when configured and verify it.
+ * 1) We keep INFINITEPAY_WEBHOOK_TOKEN out of webhook_url and require it via x-webhook-token
+ *    header (or Bearer/query fallback when proxied).
  * 2) The webhook handler ALWAYS re-verifies payment status server-to-server via `payment_check`
  *    before marking any order PAID.
  */
@@ -31,15 +32,14 @@ export const infinitePayProvider: PaymentProvider = {
   async createCharge(input: CreateChargeInput): Promise<CreateChargeOutput> {
     const handle = getEnv('INFINITEPAY_HANDLE');
     const siteUrl = (getEnv('PUBLIC_SITE_URL') || 'https://novoimperio.org.br').replace(/\/+$/, '');
-    const webhookToken = getEnv('INFINITEPAY_WEBHOOK_TOKEN');
+    
 
     if (!handle) {
       throw new Error('INFINITEPAY_HANDLE não configurado no servidor.');
     }
 
-    const webhookUrl = webhookToken
-      ? `${siteUrl}/api/webhooks/payment?token=${encodeURIComponent(webhookToken)}`
-      : `${siteUrl}/api/webhooks/payment`;
+    // Token is validated via x-webhook-token header or query param, NOT in URL
+    const webhookUrl = `${siteUrl}/api/webhooks/payment`;
 
     const response = await fetch(
       'https://api.infinitepay.io/invoices/public/checkout/links',
@@ -140,14 +140,18 @@ export const infinitePayProvider: PaymentProvider = {
       return false;
     }
 
-    // Require shared webhook token when configured (recommended in production)
+    // Require shared webhook token — in production, fail if not configured
     const expectedToken = getEnv('INFINITEPAY_WEBHOOK_TOKEN');
-    if (expectedToken) {
-      const provided =
-        readQuery(query, 'token') ?? readHeader(headers, 'x-webhook-token');
-      if (!safeEqual(provided, expectedToken)) {
-        return false;
-      }
+    if (!expectedToken) {
+      // Webhook token is required for security; without it anyone could forge callbacks
+      return false;
+    }
+    const provided =
+      readHeader(headers, 'x-webhook-token')?.trim() ||
+      readBearer(headers) ||
+      readQuery(query, 'token');
+    if (!safeEqual(provided, expectedToken)) {
+      return false;
     }
 
     return true;

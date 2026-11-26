@@ -4,11 +4,15 @@ import { ALAS_2027, formatBrl, type CostumeSize } from '../data/alas';
 import { PLACEHOLDER_WHATSAPP } from '../data/placeholders';
 import { fireImperialConfetti } from '../utils/celebrate';
 import {
+  clearCheckoutSession,
   getAnalyticsSessionId,
   getQuadraLeadHash,
+  getCheckoutSession,
   parsePromoParams,
   trackCheckoutEvent,
+  storeCheckoutSession,
 } from '../utils/referral';
+import { formatPhoneInput } from '../utils/phones';
 import type { VoucherCostumeItem } from '../components/flows/WithdrawalVoucher';
 
 export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'BOLETO';
@@ -33,6 +37,7 @@ export interface CheckoutChargeResult {
   boletoLine?: string;
   checkoutUrl?: string;
   expiresInMinutes: number;
+  paidAt?: string;
 }
 
 function createUid(prefix: string): string {
@@ -52,13 +57,6 @@ export function formatCpfInput(raw: string): string {
   if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
   if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
-}
-
-export function formatPhoneInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
 function isValidCpfDigits(digits: string): boolean {
@@ -85,6 +83,7 @@ export function useCostumeCheckout(
   isOpen: boolean,
   initialAlaId: string | undefined,
   onClose: () => void,
+  initialProtocol?: string,
 ) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [cartItems, setCartItems] = useState<CartItemEntry[]>(() => [
@@ -121,42 +120,121 @@ export function useCostumeCheckout(
     idempotencyKeyRef.current = createUid('idem');
   }, []);
 
-  useEffect(() => {
-    if (isOpen) {
-      const promo = parsePromoParams();
-      const promoAlaValid = promo.alaId && ALAS_2027.some((a) => a.id === promo.alaId);
-      const resolvedAlaId = initialAlaId
-        ? resolveAla(initialAlaId).id
-        : promoAlaValid
-          ? promo.alaId!
-          : ALAS_2027[0].id;
-      const firstUid = createUid('item');
+  // Restore charge from sessionStorage for InfinitePay ?pedido= redirect recovery (Pix/Boleto/Cartão)
+  const restoreFromRedirect = useCallback(async (protocol: string): Promise<boolean> => {
+    const session = getCheckoutSession(protocol);
+    if (!session) return false;
 
-      setStep(1);
-      setCartItems([
-        {
-          uid: firstUid,
-          alaId: resolvedAlaId,
-          size: 'M',
-          participantName: '',
-        },
-      ]);
-      setOpenSizeGuides({ [firstUid]: true });
-      setReferralCode(promo.refCode);
-      setStepError(null);
-      setShowDiscardGuard(false);
-      setCharge(null);
-      setCopiedCode(false);
-      setSharedForPayer(false);
-      paidTrackedOrderRef.current = null;
-      idempotencyKeyRef.current = createUid('idem');
-
-      trackCheckoutEvent('checkout_opened', {
-        alaId: resolvedAlaId,
-        referralCode: promo.refCode,
-      });
+    if (session.buyerName) setBuyerName(session.buyerName);
+    if (session.buyerWhatsapp) setBuyerWhatsapp(session.buyerWhatsapp);
+    if (session.referralCode) setReferralCode(session.referralCode);
+    setPaymentMethod(session.method);
+    if (session.installments) setInstallments(session.installments);
+    if (session.items && session.items.length > 0) {
+      setCartItems(
+        session.items.map((item) => ({
+          uid: createUid('item'),
+          alaId: resolveAla(item.alaId).id,
+          size: item.size,
+          participantName: item.participantName ?? '',
+        })),
+      );
     }
-  }, [isOpen, initialAlaId]);
+
+    const restoredBase: CheckoutChargeResult = {
+      orderId: session.orderId,
+      protocol: session.protocol,
+      statusToken: session.statusToken,
+      provider: session.provider ?? 'infinitepay',
+      method: session.method,
+      amountBrl: session.amountBrl,
+      status: 'PENDING',
+      pixPayload: session.pixPayload,
+      pixQrCodeBase64: session.pixQrCodeBase64,
+      boletoLine: session.boletoLine,
+      checkoutUrl: session.checkoutUrl,
+      expiresInMinutes: 30,
+    };
+
+    // Show restored step 4 immediately while polling live gateway status
+    setStepError(null);
+    setShowDiscardGuard(false);
+    setCharge(restoredBase);
+    setStep(4);
+
+    try {
+      const response = await fetch(
+        `/api/checkout/status?orderId=${encodeURIComponent(session.orderId)}`,
+        { headers: { 'x-order-token': session.statusToken } },
+      );
+      if (!response.ok) return true;
+      const data = (await response.json()) as {
+        status?: string;
+        paidAt?: string;
+        provider?: 'asaas' | 'infinitepay';
+        method?: PaymentMethod;
+        amountBrl?: number;
+      };
+      const isPaid = data.status === 'PAID';
+      setCharge({
+        ...restoredBase,
+        provider: data.provider ?? restoredBase.provider,
+        method: data.method ?? restoredBase.method,
+        amountBrl: typeof data.amountBrl === 'number' ? data.amountBrl : restoredBase.amountBrl,
+        status: isPaid ? 'PAID' : 'PENDING',
+        paidAt: data.paidAt,
+      });
+      if (isPaid) {
+        fireImperialConfetti();
+      }
+      return true;
+    } catch {
+      // Keep restored session open so the 5s polling effect retries automatically
+      return true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (initialProtocol) {
+      void restoreFromRedirect(initialProtocol);
+      return;
+    }
+
+    const promo = parsePromoParams();
+    const promoAlaValid = promo.alaId && ALAS_2027.some((a) => a.id === promo.alaId);
+    const resolvedAlaId = initialAlaId
+      ? resolveAla(initialAlaId).id
+      : promoAlaValid
+        ? promo.alaId!
+        : ALAS_2027[0].id;
+    const firstUid = createUid('item');
+
+    setStep(1);
+    setCartItems([
+      {
+        uid: firstUid,
+        alaId: resolvedAlaId,
+        size: 'M',
+        participantName: '',
+      },
+    ]);
+    setOpenSizeGuides({ [firstUid]: true });
+    setReferralCode(promo.refCode);
+    setStepError(null);
+    setShowDiscardGuard(false);
+    setCharge(null);
+    setCopiedCode(false);
+    setSharedForPayer(false);
+    paidTrackedOrderRef.current = null;
+    idempotencyKeyRef.current = createUid('idem');
+
+    trackCheckoutEvent('checkout_opened', {
+      alaId: resolvedAlaId,
+      referralCode: promo.refCode,
+    });
+  }, [isOpen, initialAlaId, initialProtocol, restoreFromRedirect]);
 
   // Poll live gateway status every 5s while waiting on a non-demo PENDING charge (authenticated via x-order-token)
   useEffect(() => {
@@ -247,6 +325,9 @@ export function useCostumeCheckout(
     step < 4;
 
   const clearAndClose = useCallback(() => {
+    if (charge?.status === 'PAID' && charge.protocol) {
+      clearCheckoutSession(charge.protocol);
+    }
     setBuyerName('');
     setBuyerCpf('');
     setBuyerWhatsapp('');
@@ -254,7 +335,7 @@ export function useCostumeCheckout(
     setShowDiscardGuard(false);
     setCharge(null);
     onClose();
-  }, [onClose]);
+  }, [charge, onClose]);
 
   const requestClose = useCallback(() => {
     if (isDirty && !showDiscardGuard) {
@@ -275,12 +356,10 @@ export function useCostumeCheckout(
   );
 
   const handleAddCartItem = useCallback(() => {
+    const newUid = createUid('item');
     setCartItems((prev) => {
       if (prev.length >= MAX_COSTUMES_PER_ORDER) return prev;
       const lastItem = prev[prev.length - 1];
-      const newUid = createUid('item');
-      setOpenSizeGuides((guides) => ({ ...guides, [newUid]: false }));
-      resetIdempotencyKey();
       return [
         ...prev,
         {
@@ -291,6 +370,8 @@ export function useCostumeCheckout(
         },
       ];
     });
+    setOpenSizeGuides((guides) => ({ ...guides, [newUid]: false }));
+    resetIdempotencyKey();
   }, [resetIdempotencyKey]);
 
   const handleRemoveCartItem = useCallback(
@@ -411,6 +492,31 @@ export function useCostumeCheckout(
           referralCode,
         });
         fireImperialConfetti();
+        // Store checkout session for ?pedido= redirect recovery (InfinitePay Pix/Boleto/Cartão)
+        if (data.statusToken) {
+          storeCheckoutSession({
+            orderId: data.orderId,
+            protocol: data.protocol,
+            statusToken: data.statusToken,
+            provider: data.provider,
+            method: data.method,
+            amountBrl: data.amountBrl,
+            installments: paymentMethod === 'CREDIT_CARD' ? installments : 1,
+            buyerName: buyerName.trim() || undefined,
+            buyerWhatsapp: buyerWhatsapp.trim() || undefined,
+            referralCode,
+            items: cartItems.map((item) => ({
+              alaId: item.alaId,
+              size: item.size,
+              participantName: item.participantName,
+            })),
+            pixPayload: data.pixPayload,
+            pixQrCodeBase64: data.pixQrCodeBase64,
+            boletoLine: data.boletoLine,
+            checkoutUrl: data.checkoutUrl,
+            timestamp: Date.now(),
+          });
+        }
         return;
       }
 
@@ -609,5 +715,6 @@ export function useCostumeCheckout(
     handleCopyCode,
     handleShareForOtherPayer,
     handleSimulatePaid,
+    restoreFromRedirect,
   };
 }

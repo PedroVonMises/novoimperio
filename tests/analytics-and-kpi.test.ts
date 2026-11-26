@@ -193,6 +193,64 @@ describe('analytics security, fail-closed admin routes, and O(1) Redis KPI write
     expect(snap.quadraLeadConversionRate).toBe(100);
     expect(snap.counts.totalRevenueBrl).toBe(350);
     expect(snap.byReferral.r1.revenueBrl).toBe(350);
+    expect(snap.byReferral.r1.events).toBe(5);
     expect(snap.allTargetsMet).toBe(true);
+  });
+
+  it('sets Redis paid dedupe key ONLY AFTER RPUSH succeeds and avoids 91 blind LRANGE reads', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.test';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test_token';
+
+    const pipelines: Array<Array<Array<string | number>>> = [];
+    let failPush = true;
+
+    globalThis.fetch = vi.fn(async (_url: string | URL, init?: RequestInit) => {
+      const cmds = JSON.parse(String(init?.body)) as Array<Array<string | number>>;
+      pipelines.push(cmds);
+      if (cmds.some((c) => c[0] === 'RPUSH') && failPush) {
+        return { ok: false, status: 500, json: async () => [] };
+      }
+      return {
+        ok: true,
+        json: async () =>
+          cmds.map((cmd) => {
+            if (cmd[0] === 'SMEMBERS') return { result: ['2026-11-25'] };
+            if (cmd[0] === 'LRANGE') return { result: [] };
+            if (cmd[0] === 'GET') return { result: null };
+            return { result: 'OK' };
+          }),
+      };
+    }) as unknown as typeof fetch;
+
+    // 1) When RPUSH fails, paid dedupe SET must NOT be sent
+    await appendKpiEvent({
+      type: 'paid',
+      timestamp: '2026-11-25T12:00:00.000Z',
+      orderId: 'ord_retry_1',
+    });
+    expect(pipelines.flat().some((c) => c[0] === 'SET' && String(c[1]).startsWith('ni:kpi:paid:'))).toBe(
+      false,
+    );
+
+    // 2) When RPUSH succeeds, paid dedupe SET runs strictly AFTER RPUSH
+    pipelines.length = 0;
+    failPush = false;
+    await appendKpiEvent({
+      type: 'paid',
+      timestamp: '2026-11-25T12:00:00.000Z',
+      orderId: 'ord_retry_1',
+    });
+    const rpushIdx = pipelines.findIndex((p) => p.some((c) => c[0] === 'RPUSH'));
+    const dedupeIdx = pipelines.findIndex((p) =>
+      p.some((c) => c[0] === 'SET' && c[1] === 'ni:kpi:paid:ord_retry_1'),
+    );
+    expect(rpushIdx).toBeGreaterThanOrEqual(0);
+    expect(dedupeIdx).toBeGreaterThan(rpushIdx);
+
+    // 3) 90-day read queries active days via SMEMBERS instead of 91 blind LRANGE commands
+    pipelines.length = 0;
+    await readWindowKpiData(90, new Date('2026-11-25T15:00:00.000Z'));
+    const lrangeCalls = pipelines.flat().filter((c) => c[0] === 'LRANGE');
+    expect(lrangeCalls.length).toBeLessThanOrEqual(2); // 1 snapshots + 1 active day
   });
 });

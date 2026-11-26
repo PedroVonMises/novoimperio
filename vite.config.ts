@@ -6,5 +6,15 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsInlineLimit: 4096,
+    rollupOptions: {
+      output: {
+        // Chunks estáveis por biblioteca para cache de longa duração do navegador.
+        // O próprio app (src/) fica no chunk principal da entry.
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'lucide-react', 'motion'],
+          libs: ['canvas-confetti', 'qrcode', '@formkit/auto-animate'],
+        },
+      },
+    },
   },
 });

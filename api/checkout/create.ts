@@ -1,6 +1,21 @@
 import {
-  buildOrderId,
+  acquireIdempotencyLock,
+  assertDurableStorageReady,
   DurableStorageUnavailableError,
+  generateIdempotencyFingerprint,
+  getIdempotentCheckout,
+  releaseIdempotencyLock,
+  saveIdempotentCheckout,
+  saveOrderRecord,
+  updateOrderStatus,
+} from '../_lib/orderStore.js';
+import {
+  confirmReservation,
+  releaseReservation,
+  reserveStock,
+} from '../_lib/inventoryStore.js';
+import {
+  buildOrderId,
   formatOrderDescription,
   generateProtocol,
   generateStatusToken,
@@ -20,13 +35,6 @@ import {
   type ServerlessRes,
 } from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
-import {
-  acquireIdempotencyLock,
-  getIdempotentCheckout,
-  releaseIdempotencyLock,
-  saveIdempotentCheckout,
-  saveOrderRecord,
-} from '../_lib/orderStore.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 function sanitizeTrackingToken(raw: unknown, maxLen = 64): string | undefined {
@@ -65,7 +73,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
-  // Rate limit checkout creation: max 15 requests per IP every 5 minutes
+  // Rate limit checkout creation: max 15 requests per validated IP every 5 minutes
   const rl = await checkRateLimit('checkout_create', clientIp(req), 15, 300);
   if (!rl.allowed) {
     res.status(429).json({
@@ -81,12 +89,24 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   }
   const body = parsed as CheckoutCreateBody;
 
-  const idempotencyKey = sanitizeTrackingToken(
-    readHeader(req.headers, 'idempotency-key') ?? body.idempotencyKey,
-    64,
-  );
+  const buyerName = String(body.buyer?.name ?? '').trim();
+  const buyerCpf = String(body.buyer?.cpf ?? '').replace(/\D/g, '');
+  const buyerWhatsapp = String(body.buyer?.whatsapp ?? '').replace(/\D/g, '');
+  const buyerEmail =
+    typeof body.buyer?.email === 'string' && body.buyer.email.trim().length > 0
+      ? body.buyer.email.trim()
+      : undefined;
 
+  const method: PaymentMethod =
+    body.paymentMethod === 'CREDIT_CARD' || body.paymentMethod === 'BOLETO'
+      ? body.paymentMethod
+      : 'PIX';
+
+  let idempotencyKey: string | undefined;
   let lockAcquired = false;
+  let reservationId: string | undefined;
+  let persistedOrderId: string | undefined;
+  let chargeSucceeded = false;
 
   try {
     // Authoritative server-side cart resolution & total calculation (never trusts client price)
@@ -101,24 +121,11 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     const sessionId = sanitizeTrackingToken(body.sessionId, 64);
     const leadHash = sanitizeTrackingToken(body.leadHash, 64);
 
-    const method: PaymentMethod =
-      body.paymentMethod === 'CREDIT_CARD' || body.paymentMethod === 'BOLETO'
-        ? body.paymentMethod
-        : 'PIX';
-
     const rawInstallments = Number(body.installments ?? 1);
     const installments =
       method === 'CREDIT_CARD' && Number.isFinite(rawInstallments)
         ? Math.min(3, Math.max(1, Math.trunc(rawInstallments)))
         : 1;
-
-    const buyerName = String(body.buyer?.name ?? '').trim();
-    const buyerCpf = String(body.buyer?.cpf ?? '').replace(/\D/g, '');
-    const buyerWhatsapp = String(body.buyer?.whatsapp ?? '').replace(/\D/g, '');
-    const buyerEmail =
-      typeof body.buyer?.email === 'string' && body.buyer.email.trim().length > 0
-        ? body.buyer.email.trim()
-        : undefined;
 
     if (buyerName.length < 3 || buyerWhatsapp.length < 10) {
       res.status(400).json({ error: 'Dados do desfilante incompletos (nome, CPF e WhatsApp).' });
@@ -132,29 +139,105 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       return;
     }
 
-    // Idempotency replay: avoid duplicate charges on double-clicks or network retries
-    if (idempotencyKey) {
-      const cachedResponse = await getIdempotentCheckout(idempotencyKey);
-      if (cachedResponse) {
-        res.status(200).json(cachedResponse);
-        return;
-      }
+    // Fail fast in production if durable storage is unavailable — prevents orphan charges or locks
+    assertDurableStorageReady();
 
-      lockAcquired = await acquireIdempotencyLock(idempotencyKey);
-      if (!lockAcquired) {
-        res.status(409).json({
-          error: 'Sua cobranca ja esta sendo gerada. Aguarde alguns segundos.',
-        });
-        return;
-      }
+    // Always compute buyer + cart + payment payload fingerprint
+    const payloadFingerprint = generateIdempotencyFingerprint(
+      { name: buyerName, cpf: buyerCpf, whatsapp: buyerWhatsapp, email: buyerEmail },
+      items.map((i) => ({
+        alaId: i.alaId,
+        size: i.size,
+        quantity: i.quantity,
+        participantName: i.participantName,
+      })),
+      method,
+      installments,
+    );
+
+    const explicitKey = sanitizeTrackingToken(
+      readHeader(req.headers, 'idempotency-key') ??
+        (typeof body.idempotencyKey === 'string' ? body.idempotencyKey : undefined),
+      64,
+    );
+    idempotencyKey = explicitKey ?? payloadFingerprint;
+
+    // Fast-path idempotency replay (verifies fingerprint when explicit key is reused)
+    const initialLookup = await getIdempotentCheckout(idempotencyKey, payloadFingerprint);
+    if (initialLookup.status === 'conflict') {
+      res.status(409).json({
+        error: 'Chave de idempotencia ja utilizada com dados de pedido diferentes.',
+      });
+      return;
+    }
+    if (initialLookup.status === 'hit') {
+      res.status(200).json(initialLookup.payload);
+      return;
     }
 
+    // Fail-closed lock acquisition (Redis SET NX or local lock)
+    lockAcquired = await acquireIdempotencyLock(idempotencyKey);
+    if (!lockAcquired) {
+      res.status(409).json({
+        error: 'Sua cobranca ja esta sendo gerada. Aguarde alguns segundos.',
+      });
+      return;
+    }
+
+    // Double-check cache after lock acquisition in case a concurrent request just finished
+    const postLockLookup = await getIdempotentCheckout(idempotencyKey, payloadFingerprint);
+    if (postLockLookup.status === 'conflict') {
+      res.status(409).json({
+        error: 'Chave de idempotencia ja utilizada com dados de pedido diferentes.',
+      });
+      return;
+    }
+    if (postLockLookup.status === 'hit') {
+      res.status(200).json(postLockLookup.payload);
+      return;
+    }
+
+    // Atomic server-side stock reservation validated against shared/costumeCatalog.ts
+    const stockItems = items.map((i) => ({ alaId: i.alaId, size: i.size, quantity: i.quantity }));
+    const reservation = await reserveStock(stockItems);
+    if (!reservation.ok || !reservation.reservationId) {
+      res.status(409).json({
+        error: reservation.error || 'Estoque indisponível para um ou mais itens.',
+      });
+      return;
+    }
+    reservationId = reservation.reservationId;
+
+    const provider = getPaymentProvider();
     const protocol = generateProtocol();
     const statusToken = generateStatusToken();
     const orderId = buildOrderId(protocol, referralCode);
     const description = formatOrderDescription(items, referralCode);
+    const now = new Date().toISOString();
 
-    const provider = getPaymentProvider();
+    // TRANSACTIONAL CHECKOUT: persist PENDING order record BEFORE charging the gateway
+    const initialOrderRecord = {
+      orderId,
+      protocol,
+      statusToken,
+      provider: provider.name,
+      providerChargeId: '',
+      method,
+      status: 'PENDING' as const,
+      amountBrl,
+      items,
+      referralCode,
+      sessionId,
+      leadHash,
+      description,
+      createdAt: now,
+      reservationId,
+      updatedAt: now,
+    };
+
+    await saveOrderRecord(initialOrderRecord);
+    persistedOrderId = orderId;
+
     const charge = await provider.createCharge({
       orderId,
       protocol,
@@ -169,25 +252,21 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         email: buyerEmail,
       },
     });
+    chargeSucceeded = true;
 
-    const now = new Date().toISOString();
-    await saveOrderRecord({
-      orderId: charge.orderId,
-      protocol: charge.protocol,
-      statusToken,
+    const updatedAt = new Date().toISOString();
+    const paidAt = charge.status === 'PAID' ? updatedAt : undefined;
+    const updatedOrder = {
+      ...initialOrderRecord,
       provider: charge.provider,
       providerChargeId: charge.providerChargeId,
-      method,
       status: charge.status,
       amountBrl: charge.amountBrl,
-      items,
-      referralCode,
-      sessionId,
-      leadHash,
-      description,
-      createdAt: now,
-      updatedAt: now,
-    });
+      paidAt,
+      updatedAt,
+    };
+
+    await saveOrderRecord(updatedOrder);
 
     await appendKpiEvent({
       type: 'charge_created',
@@ -200,6 +279,24 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       amountBrl: charge.amountBrl,
       referralCode,
     });
+
+    // If gateway settled synchronously (e.g. instant capture), record paid KPI and confirm stock
+    if (charge.status === 'PAID') {
+      await appendKpiEvent({
+        type: 'paid',
+        timestamp: paidAt ?? updatedAt,
+        sessionId,
+        leadHash,
+        orderId: charge.orderId,
+        paymentMethod: method,
+        quantity: totalQuantity,
+        amountBrl: charge.amountBrl,
+        referralCode,
+      });
+      await confirmReservation(reservationId).catch((e) =>
+        console.error('[checkout/create] Failed to confirm reservation:', e),
+      );
+    }
 
     const responsePayload: Record<string, unknown> = {
       ...charge,
@@ -219,12 +316,21 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       },
     };
 
-    if (idempotencyKey) {
-      await saveIdempotentCheckout(idempotencyKey, responsePayload);
-    }
+    await saveIdempotentCheckout(idempotencyKey, responsePayload, payloadFingerprint);
 
     res.status(200).json(responsePayload);
   } catch (error) {
+    // Release inventory reservation and cancel uncommitted order if gateway creation failed
+    if (!chargeSucceeded && reservationId) {
+      await releaseReservation(reservationId).catch((e) =>
+        console.error('[checkout/create] Failed to release reservation:', e),
+      );
+    }
+    if (!chargeSucceeded && persistedOrderId) {
+      await updateOrderStatus({ orderId: persistedOrderId }, 'CANCELLED').catch((e) =>
+        console.error('[checkout/create] Failed to mark uncommitted order cancelled:', e),
+      );
+    }
     if (error instanceof DurableStorageUnavailableError) {
       console.error('[checkout/create]', error.message);
       res.status(503).json({

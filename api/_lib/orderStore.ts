@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { getEnv, isProduction } from './env.js';
 import type { PaymentMethod, PaymentStatus } from './gateways/types.js';
 import { hasRedisConfig, redisCommand, redisPipeline } from './redis.js';
@@ -30,6 +31,7 @@ export interface OrderRecord {
   paidAt?: string;
   createdAt: string;
   updatedAt: string;
+  reservationId?: string;
 }
 
 export class DurableStorageUnavailableError extends Error {
@@ -41,11 +43,25 @@ export class DurableStorageUnavailableError extends Error {
   }
 }
 
+interface IdempotentStoredEntry {
+  __niIdemEnvelope: true;
+  fingerprint?: string;
+  payload: Record<string, unknown>;
+}
+
+export type IdempotentCheckoutLookup =
+  | { status: 'miss' }
+  | { status: 'hit'; payload: Record<string, unknown> }
+  | { status: 'conflict' };
+
 interface LocalOrderStoreState {
   loadedFromDisk: boolean;
   byOrderId: Map<string, OrderRecord>;
   byChargeId: Map<string, string>;
-  idempotencyResponses: Map<string, { expiresAt: number; payload: Record<string, unknown> }>;
+  idempotencyResponses: Map<
+    string,
+    { expiresAt: number; fingerprint?: string; payload: Record<string, unknown> }
+  >;
   idempotencyLocks: Map<string, number>;
 }
 
@@ -65,7 +81,7 @@ interface PathLike {
 const STORE_KEY = '__niDurableOrderStore2027';
 const ORDER_TTL_SECONDS = 180 * 86_400; // 180 days (covers pre-sale through Carnival pickup)
 const IDEMPOTENCY_TTL_SECONDS = 86_400; // 24 hours
-const IDEMPOTENCY_LOCK_SECONDS = 30;
+const IDEMPOTENCY_LOCK_SECONDS = 60;
 const MAX_LOCAL_ORDERS = 2000;
 
 function orderKey(orderId: string): string {
@@ -84,7 +100,38 @@ function idemLockKey(key: string): string {
   return `ni:idem:lock:${key}`;
 }
 
-function assertDurableStorageReady(): void {
+/**
+ * Generates a deterministic SHA-256 idempotency fingerprint from buyer identity,
+ * normalized cart contents, payment method, and installments.
+ * Ensures duplicate submissions with identical buyer+cart+method are deduplicated
+ * and prevents reusing an explicit Idempotency-Key with a mismatched payload.
+ */
+export function generateIdempotencyFingerprint(
+  buyer: { name: string; cpf: string; whatsapp: string; email?: string },
+  items: ReadonlyArray<{ alaId: string; size: string; quantity: number; participantName?: string }>,
+  method: string,
+  installments = 1,
+): string {
+  const normalizedItems = items
+    .map(
+      (i) =>
+        `${i.alaId}:${i.size}:${i.quantity}:${(i.participantName ?? '').trim().toLowerCase()}`,
+    )
+    .sort();
+  const canonical = JSON.stringify({
+    name: buyer.name.trim().toLowerCase(),
+    cpf: buyer.cpf.replace(/\D/g, ''),
+    whatsapp: buyer.whatsapp.replace(/\D/g, ''),
+    email: (buyer.email ?? '').trim().toLowerCase(),
+    method,
+    installments,
+    items: normalizedItems,
+  });
+  const digest = createHash('sha256').update(canonical).digest('hex');
+  return `idem_${digest.slice(0, 32)}`;
+}
+
+export function assertDurableStorageReady(): void {
   if (hasRedisConfig()) return;
   if (isProduction() && getEnv('ALLOW_EPHEMERAL_ORDER_STORE') !== 'true') {
     throw new DurableStorageUnavailableError();
@@ -294,33 +341,50 @@ export async function updateOrderStatus(
 
 export async function getIdempotentCheckout(
   key: string,
-): Promise<Record<string, unknown> | undefined> {
-  if (!key) return undefined;
+  expectedFingerprint?: string,
+): Promise<IdempotentCheckoutLookup> {
+  if (!key) return { status: 'miss' };
 
   if (hasRedisConfig()) {
     const res = await redisCommand(['GET', idemKey(key)]);
     if (res.ok && typeof res.result === 'string') {
       try {
-        return JSON.parse(res.result) as Record<string, unknown>;
+        const parsed = JSON.parse(res.result) as Record<string, unknown>;
+        if (parsed && parsed.__niIdemEnvelope === true && parsed.payload && typeof parsed.payload === 'object') {
+          const envelope = parsed as unknown as IdempotentStoredEntry;
+          if (
+            expectedFingerprint &&
+            envelope.fingerprint &&
+            envelope.fingerprint !== expectedFingerprint
+          ) {
+            return { status: 'conflict' };
+          }
+          return { status: 'hit', payload: envelope.payload };
+        }
+        return { status: 'hit', payload: parsed };
       } catch {
-        return undefined;
+        return { status: 'miss' };
       }
     }
-    return undefined;
+    return { status: 'miss' };
   }
 
   const store = await ensureLocalLoaded();
   const entry = store.idempotencyResponses.get(key);
-  if (!entry) return undefined;
+  if (!entry) return { status: 'miss' };
   if (entry.expiresAt <= Date.now()) {
     store.idempotencyResponses.delete(key);
-    return undefined;
+    return { status: 'miss' };
   }
-  return entry.payload;
+  if (expectedFingerprint && entry.fingerprint && entry.fingerprint !== expectedFingerprint) {
+    return { status: 'conflict' };
+  }
+  return { status: 'hit', payload: entry.payload };
 }
 
 export async function acquireIdempotencyLock(key: string): Promise<boolean> {
-  if (!key) return true;
+  // Fail-closed: never allow proceeding without a valid lock key
+  if (!key) return false;
 
   if (hasRedisConfig()) {
     const res = await redisCommand([
@@ -331,8 +395,14 @@ export async function acquireIdempotencyLock(key: string): Promise<boolean> {
       'EX',
       IDEMPOTENCY_LOCK_SECONDS,
     ]);
-    if (!res.ok) return true;
+    // Fail-closed: if Redis command fails or returns error, deny lock acquisition
+    if (!res.ok) return false;
     return res.result === 'OK';
+  }
+
+  // Fail-closed in production when Redis is not configured
+  if (isProduction() && getEnv('ALLOW_EPHEMERAL_ORDER_STORE') !== 'true') {
+    return false;
   }
 
   const store = await ensureLocalLoaded();
@@ -360,14 +430,20 @@ export async function releaseIdempotencyLock(key: string): Promise<void> {
 export async function saveIdempotentCheckout(
   key: string,
   payload: Record<string, unknown>,
+  fingerprint?: string,
 ): Promise<void> {
   if (!key) return;
 
   if (hasRedisConfig()) {
+    const envelope: IdempotentStoredEntry = {
+      __niIdemEnvelope: true,
+      fingerprint,
+      payload,
+    };
     await redisCommand([
       'SET',
       idemKey(key),
-      JSON.stringify(payload),
+      JSON.stringify(envelope),
       'EX',
       IDEMPOTENCY_TTL_SECONDS,
     ]);
@@ -377,6 +453,7 @@ export async function saveIdempotentCheckout(
   const store = await ensureLocalLoaded();
   store.idempotencyResponses.set(key, {
     expiresAt: Date.now() + IDEMPOTENCY_TTL_SECONDS * 1000,
+    fingerprint,
     payload,
   });
 }

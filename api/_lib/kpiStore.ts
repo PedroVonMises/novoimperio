@@ -1,6 +1,6 @@
 import { getEnv } from './env.js';
 import type { PaymentMethod } from './gateways/types.js';
-import { hasRedisConfig, redisCommand, redisPipeline } from './redis.js';
+import { hasRedisConfig, redisPipeline } from './redis.js';
 
 export type KpiEventType =
   | 'page_view'
@@ -179,6 +179,8 @@ const MAX_SNAPSHOTS = 52;
 const DAY_BUCKET_TTL_SECONDS = 100 * 86_400; // 100 days (covers max 90-day query window)
 const ORDER_META_TTL_SECONDS = 120 * 86_400; // 120 days for paid dedupe + charge enrichment
 const REDIS_SNAPSHOTS_KEY = 'ni:kpi:snapshots';
+const REDIS_ACTIVE_DAYS_KEY = 'ni:kpi:active_days';
+const MAX_LRANGE_PIPELINE_CHUNK = 15;
 
 function utcDayKey(isoTimestamp: string): string {
   const ms = Date.parse(isoTimestamp);
@@ -308,8 +310,8 @@ function parseJsonList<T>(rawList: unknown): T[] {
 }
 
 /**
- * Reads only the daily buckets overlapping the requested window (plus 1 extra day
- * for UTC boundary alignment), instead of downloading the entire lifetime history.
+ * Reads only active daily buckets overlapping the requested window using the
+ * `ni:kpi:active_days` index and chunked pipelines, avoiding 91 blind LRANGE calls.
  */
 export async function readWindowKpiData(
   windowDays = 7,
@@ -318,26 +320,48 @@ export async function readWindowKpiData(
   const safeDays = Math.max(1, Math.min(90, Math.trunc(windowDays) || 7));
 
   if (hasRedisConfig()) {
-    const commands: Array<Array<string | number>> = [];
-    const seenDays = new Set<string>();
-    for (let offset = 0; offset <= safeDays; offset++) {
-      const day = new Date(now.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
-      if (!seenDays.has(day)) {
-        seenDays.add(day);
-        commands.push(['LRANGE', redisDayEventsKey(day), 0, -1]);
-      }
+    const windowDaysSet = new Set<string>();
+    const startMs = now.getTime() - safeDays * 86_400_000;
+    const startDay = new Date(Date.UTC(
+      new Date(startMs).getUTCFullYear(),
+      new Date(startMs).getUTCMonth(),
+      new Date(startMs).getUTCDate(),
+    ));
+    const endDay = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+    ));
+    for (let t = startDay.getTime(); t <= endDay.getTime(); t += 86_400_000) {
+      windowDaysSet.add(new Date(t).toISOString().slice(0, 10));
     }
-    commands.push(['LRANGE', REDIS_SNAPSHOTS_KEY, 0, -1]);
 
-    const redisRes = await redisPipeline(commands);
-    if (redisRes) {
+    const indexRes = await redisPipeline([
+      ['SMEMBERS', REDIS_ACTIVE_DAYS_KEY],
+      ['LRANGE', REDIS_SNAPSHOTS_KEY, -MAX_SNAPSHOTS, -1],
+    ]);
+
+    if (indexRes) {
+      const activeDaysRaw = Array.isArray(indexRes[0]) ? indexRes[0] : [];
+      const activeDays = activeDaysRaw
+        .filter((d): d is string => typeof d === 'string' && windowDaysSet.has(d))
+        .sort();
+      const snapshots = parseJsonList<WeeklyKpiSnapshot>(indexRes[1]).slice(-MAX_SNAPSHOTS);
+
       const events: KpiEvent[] = [];
-      for (let i = 0; i < redisRes.length - 1; i++) {
-        events.push(...parseJsonList<KpiEvent>(redisRes[i]));
+      for (let i = 0; i < activeDays.length; i += MAX_LRANGE_PIPELINE_CHUNK) {
+        const chunk = activeDays.slice(i, i + MAX_LRANGE_PIPELINE_CHUNK);
+        const chunkRes = await redisPipeline(
+          chunk.map((day) => ['LRANGE', redisDayEventsKey(day), -MAX_EVENTS_PER_DAY, -1]),
+        );
+        if (!chunkRes) {
+          return { events, snapshots };
+        }
+        for (const rawList of chunkRes) {
+          events.push(...parseJsonList<KpiEvent>(rawList));
+        }
       }
-      const snapshots = parseJsonList<WeeklyKpiSnapshot>(redisRes[redisRes.length - 1]).slice(
-        -MAX_SNAPSHOTS,
-      );
+
       return { events, snapshots };
     }
   }
@@ -356,9 +380,10 @@ export async function readAllKpiData(): Promise<PersistedKpiData> {
 
 /**
  * O(1) append path:
- * - Normal navigation events do ZERO Redis reads (single daily-bucket RPUSH + LTRIM + EXPIRE).
+ * - Normal navigation events do ZERO Redis reads (single daily-bucket RPUSH + LTRIM + EXPIRE + SADD).
  * - `charge_created` also saves a small lookup key `ni:kpi:charge:<orderId>` (O(1)).
- * - `paid` atomically deduplicates via `SET ni:kpi:paid:<orderId> 1 NX` and enriches via O(1) `GET`.
+ * - `paid` checks dedupe (`GET`), enriches via O(1) `GET`, persists via `RPUSH`,
+ *   and sets `ni:kpi:paid:<orderId>` ONLY AFTER `RPUSH` succeeds so retries never lose revenue.
  */
 export async function appendKpiEventsBatch(
   events: readonly KpiEvent[],
@@ -370,6 +395,8 @@ export async function appendKpiEventsBatch(
   if (hasRedisConfig()) {
     const toPushByDay = new Map<string, KpiEvent[]>();
     const metaWrites: Array<Array<string | number>> = [];
+    const seenPaidInBatch = new Set<string>();
+    const paidOrderIdsToDedupe: string[] = [];
     let duplicateCount = 0;
     let appendedCount = 0;
 
@@ -397,33 +424,38 @@ export async function appendKpiEventsBatch(
       }
 
       if (normalized.type === 'paid' && normalized.orderId) {
-        const dedupeRes = await redisCommand([
-          'SET',
-          redisPaidDedupeKey(normalized.orderId),
-          '1',
-          'NX',
-          'EX',
-          ORDER_META_TTL_SECONDS,
-        ]);
-        if (dedupeRes.ok && dedupeRes.result !== 'OK') {
+        if (seenPaidInBatch.has(normalized.orderId)) {
           duplicateCount += 1;
           continue;
         }
 
-        const metaRes = await redisCommand(['GET', redisChargeMetaKey(normalized.orderId)]);
-        if (metaRes.ok && typeof metaRes.result === 'string') {
-          try {
-            const chargeMeta = JSON.parse(metaRes.result) as Partial<KpiEvent>;
-            normalized.sessionId = normalized.sessionId ?? chargeMeta.sessionId;
-            normalized.leadHash = normalized.leadHash ?? chargeMeta.leadHash;
-            normalized.paymentMethod = normalized.paymentMethod ?? chargeMeta.paymentMethod;
-            normalized.quantity = normalized.quantity ?? chargeMeta.quantity;
-            normalized.amountBrl = normalized.amountBrl ?? chargeMeta.amountBrl;
-            normalized.referralCode = normalized.referralCode ?? chargeMeta.referralCode;
-          } catch {
-            // Ignore malformed metadata
+        // Check existing dedupe marker + fetch charge metadata in one pipeline (read-only)
+        const preCheck = await redisPipeline([
+          ['GET', redisPaidDedupeKey(normalized.orderId)],
+          ['GET', redisChargeMetaKey(normalized.orderId)],
+        ]);
+        if (preCheck) {
+          if (preCheck[0] !== null && preCheck[0] !== undefined) {
+            duplicateCount += 1;
+            continue;
+          }
+          if (typeof preCheck[1] === 'string') {
+            try {
+              const chargeMeta = JSON.parse(preCheck[1]) as Partial<KpiEvent>;
+              normalized.sessionId = normalized.sessionId ?? chargeMeta.sessionId;
+              normalized.leadHash = normalized.leadHash ?? chargeMeta.leadHash;
+              normalized.paymentMethod = normalized.paymentMethod ?? chargeMeta.paymentMethod;
+              normalized.quantity = normalized.quantity ?? chargeMeta.quantity;
+              normalized.amountBrl = normalized.amountBrl ?? chargeMeta.amountBrl;
+              normalized.referralCode = normalized.referralCode ?? chargeMeta.referralCode;
+            } catch {
+              // Ignore malformed metadata
+            }
           }
         }
+
+        seenPaidInBatch.add(normalized.orderId);
+        paidOrderIdsToDedupe.push(normalized.orderId);
       }
 
       const day = utcDayKey(normalized.timestamp);
@@ -450,10 +482,26 @@ export async function appendKpiEventsBatch(
       pipeline.push(pushCmd);
       pipeline.push(['LTRIM', key, -MAX_EVENTS_PER_DAY, -1]);
       pipeline.push(['EXPIRE', key, DAY_BUCKET_TTL_SECONDS]);
+      pipeline.push(['SADD', REDIS_ACTIVE_DAYS_KEY, day]);
+    }
+    if (toPushByDay.size > 0) {
+      pipeline.push(['EXPIRE', REDIS_ACTIVE_DAYS_KEY, DAY_BUCKET_TTL_SECONDS]);
     }
 
     const pushed = await redisPipeline(pipeline);
     if (pushed) {
+      // Mark paid dedupe keys ONLY AFTER RPUSH succeeded
+      if (paidOrderIdsToDedupe.length > 0) {
+        await redisPipeline(
+          paidOrderIdsToDedupe.map((orderId) => [
+            'SET',
+            redisPaidDedupeKey(orderId),
+            '1',
+            'EX',
+            ORDER_META_TTL_SECONDS,
+          ]),
+        );
+      }
       return { appendedCount, duplicateCount };
     }
   }
@@ -621,7 +669,8 @@ export function computeKpiMetrics(
     const sid = ev.sessionId?.trim() || undefined;
     if (sid) allUniqueSessions.add(sid);
 
-    const refEntry = touchReferral(ev.referralCode, sid);
+    // Paid events are counted once after deduplication in the paidOrdersList loop below
+    const refEntry = ev.type === 'paid' ? null : touchReferral(ev.referralCode, sid);
 
     switch (ev.type) {
       case 'page_view': {
@@ -721,7 +770,6 @@ export function computeKpiMetrics(
     if (refCode) {
       const refEntry = touchReferral(refCode, sid);
       if (refEntry) {
-        refEntry.events = Math.max(0, refEntry.events - 1);
         refEntry.paidOrders.add(paidEv.orderId ?? `unkeyed_${refEntry.paidOrders.size}`);
         refEntry.costumesPaid += qty;
         refEntry.revenueBrl += amount;

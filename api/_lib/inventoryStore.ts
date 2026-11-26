@@ -1,0 +1,681 @@
+import { randomBytes } from 'node:crypto';
+import { getEnv } from './env.js';
+import { assertDurableStorageReady } from './orderStore.js';
+import { hasRedisConfig, redisCommand, redisPipeline } from './redis.js';
+import {
+  COSTUME_CATALOG_PRICING,
+  COSTUME_SIZES,
+  MAX_COSTUMES_PER_ORDER,
+  type CostumeAlaId,
+  type CostumeSize,
+} from '../../shared/costumeCatalog.js';
+
+export interface InventoryItem {
+  alaId: CostumeAlaId;
+  size: CostumeSize;
+  quantity: number;
+  reserved: number; // quantities reserved in pending orders
+}
+
+export interface StockCheckResult {
+  ok: boolean;
+  available: number;
+  requested: number;
+  alaId: string;
+  size: string;
+  error?: string;
+}
+
+export interface ReservationResult {
+  ok: boolean;
+  reservationId?: string;
+  error?: string;
+}
+
+export interface ReleaseResult {
+  ok: boolean;
+  error?: string;
+}
+
+interface AggregatedStockRequest {
+  alaId: CostumeAlaId;
+  size: CostumeSize;
+  quantity: number;
+  defaultQuantity: number;
+}
+
+interface StoredReservation {
+  items: Array<{ alaId: CostumeAlaId; size: CostumeSize; quantity: number }>;
+  confirmed: boolean;
+  expiresAt: number;
+}
+
+interface LocalInventoryState {
+  loadedFromDisk: boolean;
+  items: Map<string, InventoryItem>;
+  reservations: Map<string, StoredReservation>;
+}
+
+interface FsPromisesLike {
+  readFile(path: string, encoding: 'utf8'): Promise<string>;
+  writeFile(path: string, data: string, encoding: 'utf8'): Promise<void>;
+}
+
+const STORE_KEY = '__niInventoryStore2027';
+const INVENTORY_TTL_SECONDS = 365 * 86_400; // 1 year
+const RESERVATION_TTL_SECONDS = 30 * 60; // 30 minutes for pending checkout reservations
+
+function isValidAlaId(alaId: string): alaId is CostumeAlaId {
+  return Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, alaId);
+}
+
+function isValidSize(size: string): size is CostumeSize {
+  return (COSTUME_SIZES as readonly string[]).includes(size);
+}
+
+function defaultCatalogQuantity(alaId: CostumeAlaId, size: CostumeSize): number {
+  return COSTUME_CATALOG_PRICING[alaId].stockBySize[size];
+}
+
+function inventoryKey(alaId: string, size: string): string {
+  return `ni:inventory:${alaId}:${size}`;
+}
+
+function reservationKey(reservationId: string): string {
+  return `ni:inventory:res:${reservationId}`;
+}
+
+function createReservationId(): string {
+  return `res_${Date.now()}_${randomBytes(6).toString('hex')}`;
+}
+
+function getLocalStore(): LocalInventoryState {
+  const g = globalThis as Record<string, unknown>;
+  if (!g[STORE_KEY]) {
+    g[STORE_KEY] = {
+      loadedFromDisk: false,
+      items: new Map<string, InventoryItem>(),
+      reservations: new Map<string, StoredReservation>(),
+    } satisfies LocalInventoryState;
+  }
+  return g[STORE_KEY] as LocalInventoryState;
+}
+
+async function getLocalFileCtx(): Promise<{ fs: FsPromisesLike; filePath: string } | null> {
+  if (getEnv('NODE_ENV') === 'test' || getEnv('VITEST') === 'true') {
+    return null;
+  }
+  try {
+    const fs = (await import('node:fs/promises')) as FsPromisesLike;
+    const os = await import('node:os');
+    const path = await import('node:path');
+    return { fs, filePath: path.join(os.tmpdir(), 'novo-imperio-inventory-2027.json') };
+  } catch {
+    return null;
+  }
+}
+
+async function ensureLocalLoaded(): Promise<LocalInventoryState> {
+  const store = getLocalStore();
+  if (store.loadedFromDisk) return store;
+  store.loadedFromDisk = true;
+
+  const ctx = await getLocalFileCtx();
+  if (!ctx) return store;
+
+  try {
+    const raw = await ctx.fs.readFile(ctx.filePath, 'utf8');
+    const parsed = JSON.parse(raw) as { items?: InventoryItem[] };
+    if (Array.isArray(parsed.items)) {
+      for (const item of parsed.items) {
+        if (item && isValidAlaId(item.alaId) && isValidSize(item.size)) {
+          store.items.set(`${item.alaId}:${item.size}`, item);
+        }
+      }
+    }
+  } catch {
+    // First run or unreadable temp file
+  }
+  return store;
+}
+
+async function persistLocalStore(store: LocalInventoryState): Promise<void> {
+  const ctx = await getLocalFileCtx();
+  if (!ctx) return;
+
+  try {
+    const items = [...store.items.values()];
+    await ctx.fs.writeFile(ctx.filePath, JSON.stringify({ items }), 'utf8');
+  } catch {
+    // Ignore read-only filesystem errors in local fallback
+  }
+}
+
+function purgeExpiredLocalReservations(store: LocalInventoryState): void {
+  const now = Date.now();
+  for (const [id, reservation] of store.reservations.entries()) {
+    if (!reservation.confirmed && reservation.expiresAt <= now) {
+      for (const item of reservation.items) {
+        const key = `${item.alaId}:${item.size}`;
+        const stock = store.items.get(key);
+        if (stock) {
+          stock.reserved = Math.max(0, stock.reserved - item.quantity);
+          store.items.set(key, stock);
+        }
+      }
+      store.reservations.delete(id);
+    }
+  }
+}
+
+export function resetInventoryStoreForTests(): void {
+  const store = getLocalStore();
+  store.loadedFromDisk = true;
+  store.items.clear();
+  store.reservations.clear();
+}
+
+/**
+ * Validates and aggregates cart lines against shared/costumeCatalog.ts so duplicate
+ * (alaId, size) rows in the same order are checked and deducted atomically as a single sum.
+ */
+function aggregateAndValidateItems(
+  items: ReadonlyArray<{ alaId: string; size: string; quantity: number }>,
+): { ok: true; aggregated: AggregatedStockRequest[] } | { ok: false; error: string } {
+  if (items.length === 0) {
+    return { ok: false, error: 'Nenhum item para reservar.' };
+  }
+
+  const byKey = new Map<string, AggregatedStockRequest>();
+  let totalQuantity = 0;
+
+  for (const item of items) {
+    if (!isValidAlaId(item.alaId) || !isValidSize(item.size)) {
+      return { ok: false, error: `Item inválido no catálogo: ${item.alaId}/${item.size}` };
+    }
+    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_COSTUMES_PER_ORDER) {
+      return { ok: false, error: `Quantidade inválida para ${item.alaId}/${item.size}` };
+    }
+
+    totalQuantity += item.quantity;
+    if (totalQuantity > MAX_COSTUMES_PER_ORDER) {
+      return {
+        ok: false,
+        error: `Limite máximo de ${MAX_COSTUMES_PER_ORDER} fantasias por pedido.`,
+      };
+    }
+
+    const key = `${item.alaId}:${item.size}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      byKey.set(key, {
+        alaId: item.alaId,
+        size: item.size,
+        quantity: item.quantity,
+        defaultQuantity: defaultCatalogQuantity(item.alaId, item.size),
+      });
+    }
+  }
+
+  return { ok: true, aggregated: [...byKey.values()] };
+}
+
+/**
+ * Initializes inventory from the authoritative catalog (shared/costumeCatalog.ts).
+ */
+export async function initializeInventoryFromCatalog(): Promise<void> {
+  assertDurableStorageReady();
+
+  const initialStock: InventoryItem[] = [];
+  for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
+    for (const size of COSTUME_SIZES) {
+      initialStock.push({
+        alaId,
+        size,
+        quantity: defaultCatalogQuantity(alaId, size),
+        reserved: 0,
+      });
+    }
+  }
+
+  if (hasRedisConfig()) {
+    const pipeline: Array<Array<string | number>> = [];
+    for (const item of initialStock) {
+      pipeline.push([
+        'SET',
+        inventoryKey(item.alaId, item.size),
+        JSON.stringify(item),
+        'EX',
+        INVENTORY_TTL_SECONDS,
+      ]);
+    }
+    const res = await redisPipeline(pipeline);
+    if (!res) {
+      throw new Error('Falha ao inicializar estoque no Redis.');
+    }
+    return;
+  }
+
+  const store = await ensureLocalLoaded();
+  for (const item of initialStock) {
+    store.items.set(`${item.alaId}:${item.size}`, item);
+  }
+  await persistLocalStore(store);
+}
+
+/**
+ * Checks available stock for a given alaId and size.
+ * Available = total quantity - reserved.
+ */
+export async function checkStock(
+  alaId: string,
+  size: string,
+  requestedQty: number,
+): Promise<StockCheckResult> {
+  if (!isValidSize(size)) {
+    return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Tamanho inválido.' };
+  }
+  if (!isValidAlaId(alaId)) {
+    return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Ala inválida.' };
+  }
+  if (!Number.isInteger(requestedQty) || requestedQty < 1 || requestedQty > MAX_COSTUMES_PER_ORDER) {
+    return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Quantidade inválida.' };
+  }
+
+  const catalogDefault = defaultCatalogQuantity(alaId, size);
+
+  if (hasRedisConfig()) {
+    const res = await redisCommand(['GET', inventoryKey(alaId, size)]);
+    if (!res.ok) {
+      return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Falha ao consultar estoque no Redis.' };
+    }
+    if (typeof res.result === 'string') {
+      try {
+        const item = JSON.parse(res.result) as InventoryItem;
+        const available = Math.max(0, item.quantity - item.reserved);
+        return { ok: available >= requestedQty, available, requested: requestedQty, alaId, size };
+      } catch {
+        return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Dados de estoque corrompidos.' };
+      }
+    }
+    // Unseeded key falls back to catalog quota until first reservation seeds it
+    return { ok: catalogDefault >= requestedQty, available: catalogDefault, requested: requestedQty, alaId, size };
+  }
+
+  const store = await ensureLocalLoaded();
+  purgeExpiredLocalReservations(store);
+  const item = store.items.get(`${alaId}:${size}`);
+  if (!item) {
+    return { ok: catalogDefault >= requestedQty, available: catalogDefault, requested: requestedQty, alaId, size };
+  }
+  const available = Math.max(0, item.quantity - item.reserved);
+  return { ok: available >= requestedQty, available, requested: requestedQty, alaId, size };
+}
+
+/**
+ * Reserves stock for a checkout session atomically.
+ * Validates items against shared/costumeCatalog.ts, aggregates duplicate lines,
+ * auto-seeds missing keys from catalog quotas, and deducts availability in a single Lua script.
+ */
+export async function reserveStock(
+  items: ReadonlyArray<{ alaId: string; size: string; quantity: number }>,
+): Promise<ReservationResult> {
+  assertDurableStorageReady();
+
+  const validated = aggregateAndValidateItems(items);
+  if (!validated.ok) {
+    return { ok: false, error: validated.error };
+  }
+
+  const { aggregated } = validated;
+  const reservationId = createReservationId();
+
+  if (hasRedisConfig()) {
+    const luaScript = `
+      local resKey = KEYS[1]
+      local ttl = tonumber(ARGV[1])
+      local items = cjson.decode(ARGV[2])
+      local resId = ARGV[3]
+      local invTtl = tonumber(ARGV[4])
+      local loaded = {}
+
+      for i, item in ipairs(items) do
+        local key = KEYS[i + 1]
+        local data = redis.call('GET', key)
+        local stock
+        if not data then
+          stock = { alaId = item.alaId, size = item.size, quantity = item.defaultQuantity, reserved = 0 }
+        else
+          stock = cjson.decode(data)
+        end
+        local available = stock.quantity - stock.reserved
+        if available < item.quantity then
+          return cjson.encode({
+            ok = false,
+            error = 'Estoque indisponível para ' .. item.alaId .. '/' .. item.size .. ': ' .. available .. ' disponível, ' .. item.quantity .. ' solicitado'
+          })
+        end
+        loaded[i] = { key = key, stock = stock, qty = item.quantity }
+      end
+
+      local savedItems = {}
+      for i, entry in ipairs(loaded) do
+        entry.stock.reserved = entry.stock.reserved + entry.qty
+        redis.call('SET', entry.key, cjson.encode(entry.stock), 'EX', invTtl)
+        savedItems[i] = { alaId = entry.stock.alaId, size = entry.stock.size, quantity = entry.qty }
+      end
+
+      redis.call('SET', resKey, cjson.encode({ items = savedItems, confirmed = false }), 'EX', ttl)
+      return cjson.encode({ ok = true, reservationId = resId })
+    `;
+
+    const keys = [
+      reservationKey(reservationId),
+      ...aggregated.map((item) => inventoryKey(item.alaId, item.size)),
+    ];
+
+    const res = await redisCommand([
+      'EVAL',
+      luaScript,
+      keys.length,
+      ...keys,
+      RESERVATION_TTL_SECONDS,
+      JSON.stringify(aggregated),
+      reservationId,
+      INVENTORY_TTL_SECONDS,
+    ]);
+
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        return JSON.parse(res.result) as ReservationResult;
+      } catch {
+        return { ok: false, error: 'Erro ao processar resposta de reserva.' };
+      }
+    }
+    return { ok: false, error: 'Falha ao reservar estoque no Redis.' };
+  }
+
+  // Local dev/test fallback
+  const store = await ensureLocalLoaded();
+  purgeExpiredLocalReservations(store);
+
+  for (const item of aggregated) {
+    const key = `${item.alaId}:${item.size}`;
+    let stock = store.items.get(key);
+    if (!stock) {
+      stock = {
+        alaId: item.alaId,
+        size: item.size,
+        quantity: item.defaultQuantity,
+        reserved: 0,
+      };
+      store.items.set(key, stock);
+    }
+    const available = stock.quantity - stock.reserved;
+    if (available < item.quantity) {
+      return {
+        ok: false,
+        error: `Estoque indisponível para ${item.alaId}/${item.size}: ${available} disponível, ${item.quantity} solicitado`,
+      };
+    }
+  }
+
+  for (const item of aggregated) {
+    const key = `${item.alaId}:${item.size}`;
+    const stock = store.items.get(key)!;
+    stock.reserved += item.quantity;
+    store.items.set(key, stock);
+  }
+
+  store.reservations.set(reservationId, {
+    items: aggregated.map(({ alaId, size, quantity }) => ({ alaId, size, quantity })),
+    confirmed: false,
+    expiresAt: Date.now() + RESERVATION_TTL_SECONDS * 1000,
+  });
+
+  await persistLocalStore(store);
+  return { ok: true, reservationId };
+}
+
+/**
+ * Confirms a reservation (converts reserved -> sold, decreases total quantity atomically).
+ * Called when payment is confirmed (PAID webhook, status check, or synchronous capture).
+ */
+export async function confirmReservation(reservationId: string): Promise<ReleaseResult> {
+  if (!reservationId) {
+    return { ok: false, error: 'Reservation ID obrigatório.' };
+  }
+
+  if (hasRedisConfig()) {
+    const luaScript = `
+      local resKey = KEYS[1]
+      local invTtl = tonumber(ARGV[1])
+      local resData = redis.call('GET', resKey)
+      if not resData then
+        return cjson.encode({ ok = false, error = 'Reserva não encontrada ou expirada.' })
+      end
+      local reservation = cjson.decode(resData)
+      if reservation.confirmed then
+        return cjson.encode({ ok = true })
+      end
+
+      for _, item in ipairs(reservation.items) do
+        local key = 'ni:inventory:' .. item.alaId .. ':' .. item.size
+        local data = redis.call('GET', key)
+        if not data then
+          return cjson.encode({ ok = false, error = 'Estoque corrompido para ' .. item.alaId .. '/' .. item.size })
+        end
+        local stock = cjson.decode(data)
+        stock.reserved = math.max(0, stock.reserved - item.quantity)
+        stock.quantity = math.max(0, stock.quantity - item.quantity)
+        redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
+      end
+
+      reservation.confirmed = true
+      redis.call('SET', resKey, cjson.encode(reservation), 'EX', 300)
+      return cjson.encode({ ok = true })
+    `;
+
+    const res = await redisCommand([
+      'EVAL',
+      luaScript,
+      1,
+      reservationKey(reservationId),
+      INVENTORY_TTL_SECONDS,
+    ]);
+
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        return JSON.parse(res.result) as ReleaseResult;
+      } catch {
+        return { ok: false, error: 'Erro ao processar confirmação.' };
+      }
+    }
+    return { ok: false, error: 'Falha ao confirmar reserva no Redis.' };
+  }
+
+  const store = await ensureLocalLoaded();
+  const reservation = store.reservations.get(reservationId);
+  if (!reservation) {
+    return { ok: false, error: 'Reserva não encontrada ou expirada.' };
+  }
+  if (reservation.confirmed) {
+    return { ok: true }; // idempotent on duplicate PAID events
+  }
+
+  for (const item of reservation.items) {
+    const key = `${item.alaId}:${item.size}`;
+    const stock = store.items.get(key);
+    if (!stock) {
+      return { ok: false, error: `Estoque corrompido para ${item.alaId}/${item.size}` };
+    }
+    stock.reserved = Math.max(0, stock.reserved - item.quantity);
+    stock.quantity = Math.max(0, stock.quantity - item.quantity);
+    store.items.set(key, stock);
+  }
+
+  reservation.confirmed = true;
+  await persistLocalStore(store);
+  return { ok: true };
+}
+
+/**
+ * Releases a reservation (decreases reserved count, returns stock to available).
+ * Called when checkout fails, is cancelled, or is abandoned.
+ */
+export async function releaseReservation(reservationId: string): Promise<ReleaseResult> {
+  if (!reservationId) {
+    return { ok: false, error: 'Reservation ID obrigatório.' };
+  }
+
+  if (hasRedisConfig()) {
+    const luaScript = `
+      local resKey = KEYS[1]
+      local invTtl = tonumber(ARGV[1])
+      local resData = redis.call('GET', resKey)
+      if not resData then
+        return cjson.encode({ ok = true })
+      end
+      local reservation = cjson.decode(resData)
+      if reservation.confirmed then
+        return cjson.encode({ ok = false, error = 'Não pode liberar reserva já confirmada.' })
+      end
+
+      for _, item in ipairs(reservation.items) do
+        local key = 'ni:inventory:' .. item.alaId .. ':' .. item.size
+        local data = redis.call('GET', key)
+        if data then
+          local stock = cjson.decode(data)
+          stock.reserved = math.max(0, stock.reserved - item.quantity)
+          redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
+        end
+      end
+
+      redis.call('DEL', resKey)
+      return cjson.encode({ ok = true })
+    `;
+
+    const res = await redisCommand([
+      'EVAL',
+      luaScript,
+      1,
+      reservationKey(reservationId),
+      INVENTORY_TTL_SECONDS,
+    ]);
+
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        return JSON.parse(res.result) as ReleaseResult;
+      } catch {
+        return { ok: false, error: 'Erro ao processar liberação.' };
+      }
+    }
+    return { ok: false, error: 'Falha ao liberar reserva no Redis.' };
+  }
+
+  const store = await ensureLocalLoaded();
+  const reservation = store.reservations.get(reservationId);
+  if (!reservation) {
+    return { ok: true }; // idempotent
+  }
+  if (reservation.confirmed) {
+    return { ok: false, error: 'Não pode liberar reserva já confirmada.' };
+  }
+
+  for (const item of reservation.items) {
+    const key = `${item.alaId}:${item.size}`;
+    const stock = store.items.get(key);
+    if (stock) {
+      stock.reserved = Math.max(0, stock.reserved - item.quantity);
+      store.items.set(key, stock);
+    }
+  }
+
+  store.reservations.delete(reservationId);
+  await persistLocalStore(store);
+  return { ok: true };
+}
+
+/**
+ * Gets current stock levels for all catalog items.
+ */
+export async function getAllStock(): Promise<InventoryItem[]> {
+  if (hasRedisConfig()) {
+    const keys: Array<{ alaId: CostumeAlaId; size: CostumeSize; key: string }> = [];
+    for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
+      for (const size of COSTUME_SIZES) {
+        keys.push({ alaId, size, key: inventoryKey(alaId, size) });
+      }
+    }
+    const res = await redisPipeline(keys.map((entry) => ['GET', entry.key]));
+    if (!res) return [];
+    const items: InventoryItem[] = [];
+    for (let i = 0; i < keys.length; i++) {
+      const raw = res[i];
+      if (typeof raw === 'string') {
+        try {
+          items.push(JSON.parse(raw) as InventoryItem);
+          continue;
+        } catch {
+          // Fall back to catalog default
+        }
+      }
+      items.push({
+        alaId: keys[i].alaId,
+        size: keys[i].size,
+        quantity: defaultCatalogQuantity(keys[i].alaId, keys[i].size),
+        reserved: 0,
+      });
+    }
+    return items;
+  }
+
+  const store = await ensureLocalLoaded();
+  purgeExpiredLocalReservations(store);
+  return [...store.items.values()];
+}
+
+/**
+ * Updates stock quantity for a specific catalog item (admin).
+ */
+export async function setStockQuantity(
+  alaId: string,
+  size: string,
+  quantity: number,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isValidAlaId(alaId) || !isValidSize(size)) {
+    return { ok: false, error: 'Ala ou tamanho inválido.' };
+  }
+  if (!Number.isInteger(quantity) || quantity < 0) {
+    return { ok: false, error: 'Quantidade não pode ser negativa.' };
+  }
+
+  if (hasRedisConfig()) {
+    const res = await redisCommand(['GET', inventoryKey(alaId, size)]);
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        const item = JSON.parse(res.result) as InventoryItem;
+        item.quantity = quantity;
+        if (item.reserved > quantity) item.reserved = quantity;
+        await redisCommand(['SET', inventoryKey(alaId, size), JSON.stringify(item), 'EX', INVENTORY_TTL_SECONDS]);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Dados de estoque corrompidos.' };
+      }
+    }
+    const newItem: InventoryItem = { alaId, size, quantity, reserved: 0 };
+    await redisCommand(['SET', inventoryKey(alaId, size), JSON.stringify(newItem), 'EX', INVENTORY_TTL_SECONDS]);
+    return { ok: true };
+  }
+
+  const store = await ensureLocalLoaded();
+  const key = `${alaId}:${size}`;
+  const item = store.items.get(key) ?? { alaId, size, quantity: 0, reserved: 0 };
+  item.quantity = quantity;
+  if (item.reserved > quantity) item.reserved = quantity;
+  store.items.set(key, item);
+  await persistLocalStore(store);
+  return { ok: true };
+}

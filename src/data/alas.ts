@@ -21,7 +21,7 @@ export interface AlaItem {
   readonly isPlaceholderPrice: boolean;
   readonly pixAdvantage: string;
   readonly availableSizes: readonly CostumeSize[];
-  readonly stockBySize: Record<CostumeSize, number>;
+  readonly stockBySize: Readonly<Record<CostumeSize, number>>;
   readonly sizeGuide: string;
   readonly image: string;
   readonly objectPosition: string;
@@ -46,7 +46,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     chapter: 'Setor 02 · A Arte das Escadarias',
     pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
     availableSizes: COSTUME_SIZES,
-    stockBySize: { P: 12, M: 14, G: 6, GG: 9, EXG: 8 },
     sizeGuide: 'P (36-38) · M (40-42) · G (44-46) · GG (48-50) · EXG (52+)',
     image: '/assets/cinema/ala-morro-grafite.webp',
     objectPosition: '50% 18%',
@@ -64,7 +63,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     chapter: 'Setor 04 · Jubileu de Azul, Branco e Rosa',
     pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
     availableSizes: COSTUME_SIZES,
-    stockBySize: { P: 10, M: 5, G: 11, GG: 4, EXG: 7 },
     sizeGuide: 'P (36-38) · M (40-42) · G (44-46) · GG (48-50) · EXG (52+)',
     image: '/assets/cinema/ala-coroa-imperial.webp',
     objectPosition: '50% 15%',
@@ -82,7 +80,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     chapter: 'Setor 01 · Raízes da Vila Rubim a Caratoíra',
     pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
     availableSizes: COSTUME_SIZES,
-    stockBySize: { P: 5, M: 9, G: 8, GG: 6, EXG: 7 },
     sizeGuide: 'Ajuste sob medida na quadra · Tamanhos P ao EXG',
     image: '/assets/cinema/ala-baianas-atelier.webp',
     objectPosition: '50% 20%',

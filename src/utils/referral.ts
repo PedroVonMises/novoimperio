@@ -257,3 +257,96 @@ export function trackCheckoutEvent(
     // Ignore dispatch errors
   }
 }
+
+// ============================================================================
+// Checkout recovery (InfinitePay redirect via ?pedido= + sessionStorage)
+// ============================================================================
+
+const CHECKOUT_SESSION_PREFIX = 'ni_checkout_';
+const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes (covers Pix/Boleto redirect)
+
+export interface StoredCheckoutItem {
+  alaId: string;
+  size: 'P' | 'M' | 'G' | 'GG' | 'EXG';
+  participantName: string;
+}
+
+export interface StoredCheckoutData {
+  orderId: string;
+  protocol: string;
+  statusToken: string;
+  provider?: 'asaas' | 'infinitepay' | 'demo';
+  method: 'PIX' | 'CREDIT_CARD' | 'BOLETO';
+  amountBrl: number;
+  installments?: number;
+  buyerName?: string;
+  buyerWhatsapp?: string;
+  referralCode?: string;
+  items?: StoredCheckoutItem[];
+  pixPayload?: string;
+  pixQrCodeBase64?: string;
+  boletoLine?: string;
+  checkoutUrl?: string;
+  timestamp: number;
+}
+
+/**
+ * Stores checkout data in sessionStorage keyed by protocol.
+ * Called when checkout/create succeeds so ?pedido= redirects can recover Pix/Boleto/Cartão state.
+ */
+export function storeCheckoutSession(data: StoredCheckoutData): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const key = `${CHECKOUT_SESSION_PREFIX}${data.protocol}`;
+    window.sessionStorage.setItem(key, JSON.stringify(data));
+    const indexKey = `${CHECKOUT_SESSION_PREFIX}index`;
+    const existingIndex = JSON.parse(
+      window.sessionStorage.getItem(indexKey) || '{}',
+    ) as Record<string, string>;
+    existingIndex[data.protocol] = data.orderId;
+    window.sessionStorage.setItem(indexKey, JSON.stringify(existingIndex));
+  } catch {
+    // Ignore storage errors (private browsing, quota, etc.)
+  }
+}
+
+/**
+ * Retrieves checkout data by protocol from sessionStorage.
+ * Used for ?pedido= redirect recovery.
+ */
+export function getCheckoutSession(protocol: string): StoredCheckoutData | null {
+  if (typeof window === 'undefined' || !protocol) return null;
+  try {
+    const key = `${CHECKOUT_SESSION_PREFIX}${protocol}`;
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as StoredCheckoutData;
+    if (Date.now() - data.timestamp > CHECKOUT_SESSION_TTL_MS) {
+      window.sessionStorage.removeItem(key);
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Clears checkout session data for a protocol.
+ * Called after the user finishes/closes a confirmed PAID order.
+ */
+export function clearCheckoutSession(protocol: string): void {
+  if (typeof window === 'undefined' || !protocol) return;
+  try {
+    const key = `${CHECKOUT_SESSION_PREFIX}${protocol}`;
+    window.sessionStorage.removeItem(key);
+    const indexKey = `${CHECKOUT_SESSION_PREFIX}index`;
+    const existingIndex = JSON.parse(
+      window.sessionStorage.getItem(indexKey) || '{}',
+    ) as Record<string, string>;
+    delete existingIndex[protocol];
+    window.sessionStorage.setItem(indexKey, JSON.stringify(existingIndex));
+  } catch {
+    // Ignore storage errors
+  }
+}
