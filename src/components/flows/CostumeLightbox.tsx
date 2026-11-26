@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
+import { useTheme } from '../../hooks/useThemeMode';
 import {
   ALAS_2027,
   COSTUME_SIZES,
@@ -25,6 +26,7 @@ export function CostumeLightbox({
   onClose,
   onReserveAla,
 }: CostumeLightboxProps) {
+  const { theme } = useTheme();
   const isOpen = currentIndex >= 0 && currentIndex < items.length;
   const dialogRef = useDialogFocusTrap(isOpen, onClose);
   const [photoTab, setPhotoTab] = useState<'studio' | 'quadra'>('studio');
@@ -65,7 +67,7 @@ export function CostumeLightbox({
   return (
     <div
       className="ni-backdrop"
-      data-polarity="dark"
+      data-polarity={theme}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -168,7 +170,7 @@ export function CostumeLightbox({
             )}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '28px', paddingTop: '20px', borderTop: '1px solid var(--ni-obsidian-border)' }}>
+          <div className="lightbox-cta-stack">
             <ActionButton
               intent="confirm"
               onClick={() => {

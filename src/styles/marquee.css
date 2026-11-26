@@ -4,23 +4,24 @@
 
 @keyframes niMarqueeClockwise {
   from {
-    transform: translate3d(-25%, 0, 0);
+    transform: translate3d(-50%, 0, 0);
   }
   to {
     transform: translate3d(0, 0, 0);
   }
 }
 
+/* Tema claro padrão (branco) */
 .festive-marquee {
-  --marquee-duration: 56s;
+  --marquee-duration: 112s;
   display: flex;
   align-items: center;
   position: relative;
   overflow: hidden;
-  background-color: var(--ni-obsidian-elevated);
-  color: var(--ni-alabaster);
-  border-top: 1px solid var(--ni-obsidian-border);
-  border-bottom: 1px solid var(--ni-obsidian-border);
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  border-top: 1px solid var(--ni-alabaster-border);
+  border-bottom: 1px solid var(--ni-alabaster-border);
   padding-block: 12px;
 }
 
@@ -73,41 +74,29 @@
 .festive-marquee__star {
   font-size: 0.875rem;
   line-height: 1;
-  color: var(--ni-cerulean);
 }
 
-/* Pause only on viewport hover or explicit pause toggle (WCAG 2.2.2) */
-.festive-marquee:hover .festive-marquee__track {
-  animation-play-state: running;
+.festive-marquee__star--cerulean {
+  color: var(--ni-royal);
 }
 
-.festive-marquee__viewport:hover .festive-marquee__track,
-.festive-marquee[data-paused='true'] .festive-marquee__track {
-  animation-play-state: paused !important;
+.festive-marquee__star--rose {
+  color: var(--ni-rose-contrast, #D11474);
 }
 
-.festive-marquee__pause {
-  min-width: 36px;
-  min-height: 36px;
-  margin-inline: 8px 14px;
-  border-radius: var(--radius-pill);
-  border: 1.5px solid var(--ni-obsidian-border-strong);
-  background-color: var(--ni-obsidian-surface);
+/* Dark Mode */
+html[data-theme='dark'] .festive-marquee {
+  background-color: var(--ni-obsidian-elevated);
   color: var(--ni-alabaster);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition:
-    border-color var(--dur-fast) var(--ease-editorial),
-    color var(--dur-fast) var(--ease-editorial),
-    background-color var(--dur-fast) var(--ease-editorial);
+  border-color: var(--ni-obsidian-border);
 }
 
-.festive-marquee__pause:hover,
-.festive-marquee__pause:focus-visible {
-  border-color: var(--ni-cerulean);
+html[data-theme='dark'] .festive-marquee__star--cerulean {
   color: var(--ni-cerulean);
+}
+
+html[data-theme='dark'] .festive-marquee__star--rose {
+  color: var(--ni-rose);
 }
 
 /* Respect system reduced-motion: still, single centered readable message */
@@ -128,8 +117,7 @@
     padding-inline: var(--wrap-pad);
   }
 
-  html:not([data-senior='true']) .festive-marquee__group[aria-hidden='true'],
-  html:not([data-senior='true']) .festive-marquee__pause {
+  html:not([data-senior='true']) .festive-marquee__group[aria-hidden='true'] {
     display: none !important;
   }
 
@@ -151,12 +139,6 @@
     gap: 8px;
     padding-inline: 4px;
   }
-
-  .festive-marquee__pause {
-    min-width: 40px;
-    min-height: 40px;
-    margin-inline: 6px 10px;
-  }
 }
 
 /* Senior Mode — still, centered, single accessible list */
@@ -167,8 +149,7 @@ html[data-senior='true'] .festive-marquee__track {
   justify-content: center;
 }
 
-html[data-senior='true'] .festive-marquee__group[aria-hidden='true'],
-html[data-senior='true'] .festive-marquee__pause {
+html[data-senior='true'] .festive-marquee__group[aria-hidden='true'] {
   display: none !important;
 }
 
@@ -199,18 +180,10 @@ html[data-senior-light='true'] .festive-marquee {
   border-color: var(--ni-obsidian);
 }
 
-html[data-senior-light='true'] .festive-marquee__star {
+html[data-senior-light='true'] .festive-marquee__star--cerulean {
   color: var(--ni-royal);
 }
 
-html[data-senior-light='true'] .festive-marquee__pause {
-  background-color: var(--ni-alabaster);
-  color: var(--ni-obsidian);
-  border-color: var(--ni-obsidian);
-}
-
-html[data-senior-light='true'] .festive-marquee__pause:hover,
-html[data-senior-light='true'] .festive-marquee__pause:focus-visible {
-  border-color: var(--ni-royal);
-  color: var(--ni-royal);
+html[data-senior-light='true'] .festive-marquee__star--rose {
+  color: var(--ni-rose-contrast, #D11474);
 }

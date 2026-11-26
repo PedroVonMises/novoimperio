@@ -21,8 +21,23 @@
 }
 
 .band--light {
-  background-color: var(--ni-alabaster);
+  background-color: #FFFFFF;
   color: var(--ni-obsidian);
+}
+
+/* Light is the default: even a legacy dark band is rendered as a white band. */
+html[data-theme='light'] .band--dark {
+  background-color: #FFFFFF;
+  color: var(--ni-obsidian);
+}
+
+/* Consecutive white bands get a quiet editorial rule instead of a colour flip. */
+.band + .band {
+  border-top: 1px solid var(--ni-alabaster-border);
+}
+
+html[data-theme='dark'] .band + .band {
+  border-top-color: var(--ni-obsidian-border);
 }
 
 .band--dark .muted {

@@ -11,6 +11,7 @@ import { EditorialNewsSection } from './components/sections/EditorialNewsSection
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
 import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
 import { useSeniorMode } from './hooks/useSeniorMode';
+import { ThemeProvider, useTheme } from './hooks/useThemeMode';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import type { EditorialHighlight } from './data/news';
 import { getCheckoutSession, trackCheckoutEvent } from './utils/referral';
@@ -44,13 +45,29 @@ function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
   };
 }
 
-export function App() {
+function AppContent() {
   const {
     seniorMode,
     highContrastLight,
     toggleSeniorMode,
     toggleHighContrastLight,
   } = useSeniorMode();
+  const { theme, setTheme, toggleTheme } = useTheme();
+
+  // Mutual exclusion: dark theme and high-contrast senior light cannot coexist.
+  const handleToggleTheme = useCallback(() => {
+    if (theme === 'light' && highContrastLight) {
+      toggleHighContrastLight();
+    }
+    toggleTheme();
+  }, [theme, highContrastLight, toggleHighContrastLight, toggleTheme]);
+
+  const handleToggleHighContrastLight = useCallback(() => {
+    if (!highContrastLight && theme === 'dark') {
+      setTheme('light');
+    }
+    toggleHighContrastLight();
+  }, [highContrastLight, theme, setTheme, toggleHighContrastLight]);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutAlaId, setCheckoutAlaId] = useState<string | undefined>(undefined);
@@ -149,12 +166,13 @@ export function App() {
   return (
     <MotionProvider>
       <SiteHeader
-        onOpenCheckout={() => openCheckout()}
-        seniorMode={seniorMode}
-        highContrastLight={highContrastLight}
-        onToggleSeniorMode={toggleSeniorMode}
-        onToggleHighContrastLight={toggleHighContrastLight}
-      />
+          onOpenCheckout={() => openCheckout()}
+          seniorMode={seniorMode}
+          highContrastLight={highContrastLight}
+          onToggleSeniorMode={toggleSeniorMode}
+          onToggleHighContrastLight={handleToggleHighContrastLight}
+          onToggleTheme={handleToggleTheme}
+        />
 
       <main id="conteudo-principal">
         <HeroSection onOpenRegistration={() => openCheckout()} />
@@ -225,6 +243,14 @@ export function App() {
         )}
       </Suspense>
     </MotionProvider>
+  );
+}
+
+export function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
   );
 }
 

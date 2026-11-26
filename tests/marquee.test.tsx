@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { FestiveMarquee } from '../src/components/ui/MotionPrimitives';
 
@@ -34,39 +34,44 @@ describe('FestiveMarquee (faixa animada horária)', () => {
     expect(duplicateGroups).toHaveLength(3);
   });
 
-  it('não aplica a classe --rose em nenhuma estrela separadora ✦', () => {
-    const { container } = render(<FestiveMarquee />);
-    const stars = container.querySelectorAll('.festive-marquee__star');
-    expect(stars).toHaveLength(20);
-    expect(container.querySelectorAll('[class*="--rose"]')).toHaveLength(0);
-    stars.forEach((star) => {
-      expect(star).toHaveAttribute('aria-hidden', 'true');
-      expect(star.className).toBe('festive-marquee__star');
-    });
-  });
-
-  it('alterna aria-pressed, data-paused e aria-label ao clicar no botão de pausa', () => {
+  it('não tem botão de pausa nem atributo data-paused', () => {
     const { container } = render(<FestiveMarquee />);
     const region = container.querySelector('.festive-marquee');
-    const button = container.querySelector('.festive-marquee__pause');
 
     expect(region).toHaveAttribute('role', 'region');
-    expect(region).toHaveAttribute('data-polarity', 'dark');
-    expect(region).toHaveAttribute('data-paused', 'false');
+    expect(region).not.toHaveAttribute('data-paused');
+    expect(region).not.toHaveAttribute('data-polarity');
     expect(region).toHaveAttribute('aria-label', 'Destaques dos 70 anos da Novo Império');
+    expect(container.querySelector('.festive-marquee__pause')).toBeNull();
+  });
 
-    expect(button).not.toBeNull();
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(button).toHaveAttribute('aria-label', 'Pausar movimento da faixa');
+  it('renderiza 20 estrelas com exatamente 10 rosas e 10 azuis em alternância estrita', () => {
+    const { container } = render(<FestiveMarquee />);
+    const stars = container.querySelectorAll('.festive-marquee__star');
 
-    fireEvent.click(button!);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button).toHaveAttribute('aria-label', 'Retomar movimento da faixa');
-    expect(region).toHaveAttribute('data-paused', 'true');
+    expect(stars).toHaveLength(20);
+    expect(container.querySelectorAll('.festive-marquee__star--rose')).toHaveLength(10);
+    expect(container.querySelectorAll('.festive-marquee__star--cerulean')).toHaveLength(10);
 
-    fireEvent.click(button!);
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(button).toHaveAttribute('aria-label', 'Pausar movimento da faixa');
-    expect(region).toHaveAttribute('data-paused', 'false');
+    const accents = Array.from(stars).map((star) =>
+      star.classList.contains('festive-marquee__star--rose') ? 'rose' : 'cerulean',
+    );
+    const expected = Array.from({ length: 20 }, (_, i) => {
+      const groupIndex = Math.floor(i / CANONICAL_PHRASES.length);
+      const idx = i % CANONICAL_PHRASES.length;
+      return (groupIndex * CANONICAL_PHRASES.length + idx) % 2 === 1
+        ? 'rose'
+        : 'cerulean';
+    });
+    expect(accents).toEqual(expected);
+
+    stars.forEach((star) => {
+      expect(star).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    const groups = container.querySelectorAll('.festive-marquee__group');
+    const lastOfFirst = groups[0].querySelectorAll('.festive-marquee__star')[4];
+    const firstOfSecond = groups[1].querySelectorAll('.festive-marquee__star')[0];
+    expect(lastOfFirst?.className).not.toBe(firstOfSecond?.className);
   });
 });

@@ -14,7 +14,7 @@ export function HistoryTimelineSection() {
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <SectionShell id="historia" polarity="dark" ariaLabelledBy="historia-heading">
+    <SectionShell id="historia" ariaLabelledBy="historia-heading">
       <ScrollReveal>
         <div className="history-header">
           <div>
@@ -72,7 +72,6 @@ export function HistoryTimelineSection() {
                   aria-hidden="true"
                   className="history-row__chevron"
                   style={{
-                    color: isActive ? 'var(--ni-cerulean)' : 'var(--ni-obsidian-muted)',
                     transform: isActive ? 'rotate(180deg)' : 'rotate(0deg)',
                     transition: shouldReduceMotion ? 'none' : 'transform 160ms ease',
                   }}

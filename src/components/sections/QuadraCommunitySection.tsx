@@ -192,7 +192,7 @@ export function QuadraCommunitySection({
   };
 
   return (
-    <SectionShell id="quadra" polarity="light" ariaLabelledBy="quadra-heading">
+    <SectionShell id="quadra" ariaLabelledBy="quadra-heading">
       <div className="quadra-grid">
         <ScrollReveal className="quadra-info">
           <h2 id="quadra-heading" className="t-h2">
@@ -206,7 +206,7 @@ export function QuadraCommunitySection({
 
           <div className="quadra-schedule">
             <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-              <MapPin size={20} style={{ color: 'var(--ni-royal)', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <MapPin size={20} className="quadra-info__icon" aria-hidden="true" />
               <div>
                 <p style={{ fontWeight: 700 }}>{PLACEHOLDER_CONTACTS.quadraAddressDisplay}</p>
                 <p className="muted" style={{ fontSize: '0.875rem' }}>
@@ -216,7 +216,7 @@ export function QuadraCommunitySection({
             </div>
 
             <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-              <Calendar size={20} style={{ color: 'var(--ni-royal)', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <Calendar size={20} className="quadra-info__icon" aria-hidden="true" />
               <div>
                 <p style={{ fontWeight: 700 }}>Agenda de Ensaios & Eventos</p>
                 <p className="muted" style={{ fontSize: '0.875rem' }} data-assumed="true">
@@ -235,9 +235,9 @@ export function QuadraCommunitySection({
                 Nos vemos em Caratoíra, {confirmedLead.name.split(' ')[0]}!
               </h3>
               <p className="muted" style={{ fontSize: '0.9375rem' }}>
-                Dia: <strong style={{ color: 'var(--ni-obsidian)' }}>{confirmedLead.dateFormatted}</strong> às{' '}
-                <strong style={{ color: 'var(--ni-obsidian)' }}>{confirmedLead.hour}</strong> · WhatsApp:{' '}
-                <strong style={{ color: 'var(--ni-obsidian)' }}>{confirmedLead.whatsapp}</strong>.
+                Dia: <strong className="quadra-confirmed-value">{confirmedLead.dateFormatted}</strong> às{' '}
+                <strong className="quadra-confirmed-value">{confirmedLead.hour}</strong> · WhatsApp:{' '}
+                <strong className="quadra-confirmed-value">{confirmedLead.whatsapp}</strong>.
               </p>
 
               <div className="ni-btn-stack-mobile" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '4px' }}>
@@ -309,7 +309,7 @@ export function QuadraCommunitySection({
 
               <div className="ni-field">
                 <span className="ni-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Calendar size={15} style={{ color: 'var(--ni-royal)' }} aria-hidden="true" />
+                  <Calendar size={15} className="quadra-inline-icon" aria-hidden="true" />
                   Escolha o dia da visita
                 </span>
                 <div className="quadra-cal-grid" role="group" aria-label="Próximas datas na quadra">
@@ -350,7 +350,7 @@ export function QuadraCommunitySection({
 
               <div className="ni-field">
                 <span className="ni-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Clock size={15} style={{ color: 'var(--ni-royal)' }} aria-hidden="true" />
+                  <Clock size={15} className="quadra-inline-icon" aria-hidden="true" />
                   Escolha o horário
                 </span>
                 <div className="quadra-time-grid" role="group" aria-label="Horários disponíveis na quadra">

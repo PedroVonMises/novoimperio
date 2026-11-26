@@ -53,12 +53,16 @@ export function PavilionStar({
         viewBox="0 0 32 32"
         fill="none"
         className="pavilion-star__svg"
-        initial={false}
-        animate={{ scale: shouldReduceMotion ? 1 : active ? 1.08 : 1 }}
+        initial={shouldReduceMotion ? false : { rotate: 0, scale: 1 }}
+        animate={
+          shouldReduceMotion
+            ? { rotate: 0, scale: 1 }
+            : { rotate: active ? 360 : 0, scale: active ? 1.15 : 1 }
+        }
         transition={
           shouldReduceMotion
             ? { duration: 0 }
-            : { duration: 0.34, ease: EASE_EDITORIAL }
+            : { duration: 0.65, ease: EASE_EDITORIAL }
         }
       >
         <m.path

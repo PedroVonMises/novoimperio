@@ -11,10 +11,13 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--header-h) + 16px);
-  background-color: var(--ni-obsidian);
-  color: var(--ni-alabaster);
+  background-color: var(--surface-page);
+  color: var(--ink-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition:
+    background-color var(--dur-med) var(--ease-editorial),
+    color var(--dur-med) var(--ease-editorial);
 }
 
 body {
@@ -22,9 +25,12 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.65;
-  background-color: var(--ni-obsidian);
-  color: var(--ni-alabaster);
+  background-color: var(--surface-page);
+  color: var(--ink-primary);
   overflow-x: clip;
+  transition:
+    background-color var(--dur-med) var(--ease-editorial),
+    color var(--dur-med) var(--ease-editorial);
 }
 
 img,
@@ -191,9 +197,19 @@ ol {
 }
 
 /* Reduced Motion Respect */
+html[data-senior='true'],
+html[data-senior='true'] body {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  html,
+  body {
+    transition: none !important;
   }
 
   *,

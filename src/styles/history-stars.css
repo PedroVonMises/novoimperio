@@ -1,21 +1,70 @@
 /* ==========================================================================
    PAVILION SEVEN STARS — VECTOR EMBLEM & GPU HALO
-   Strict semantic palette: --ni-cerulean on dark polarity, --ni-royal on
-   senior high-contrast light polarity (rose stays reserved for cancel).
+   Memória Imperiana: Rosa Choque (alto contraste) no tema claro, cerulean
+   no tema escuro, royal no senior high-contrast.
    ========================================================================== */
 
+/* ---------- Light Mode padrão (fundo branco) ---------- */
+#historia.band--light,
+html:not([data-theme='dark']) #historia {
+  background-color: #ffffff;
+}
+
+html:not([data-theme='dark']) #historia .t-eyebrow--accent,
+html:not([data-theme='dark']) #historia .t-stat,
+html:not([data-theme='dark']) #historia .t-h2,
+html:not([data-theme='dark']) #historia .history-row__year,
+html:not([data-theme='dark']) #historia .history-row__title,
+html:not([data-theme='dark']) #historia .history-row--active .history-row__chevron {
+  color: var(--ni-rose-contrast, #D11474);
+}
+
+html:not([data-theme='dark']) #historia .history-row__chevron {
+  color: rgba(209, 20, 116, 0.72);
+}
+
+html:not([data-theme='dark']) #historia .history-header,
+html:not([data-theme='dark']) #historia .history-row {
+  border-bottom-color: var(--ni-alabaster-border);
+}
+
+html:not([data-theme='dark']) #historia .history-row:hover {
+  background-color: rgba(209, 20, 116, 0.05);
+}
+
+html:not([data-theme='dark']) #historia .history-row--active {
+  background-color: #fff5fa;
+  border-bottom-color: rgba(209, 20, 116, 0.34);
+}
+
+html:not([data-theme='dark']) #historia .history-row__detail {
+  color: var(--ni-alabaster-muted);
+}
+
+/* Tag "ATUAL" em azul */
+html:not([data-theme='dark']) #historia .history-row__badge {
+  background-color: var(--ni-royal);
+  color: #ffffff;
+}
+
+/* ---------- PavilionStar ---------- */
 .pavilion-star {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--ni-cerulean);
+  color: var(--ni-rose-contrast, #D11474);
   transition: color var(--dur-med) var(--ease-editorial);
 }
 
 .pavilion-star--active {
-  color: var(--ni-cerulean);
+  color: var(--ni-rose-contrast, #D11474);
+}
+
+html:not([data-theme='dark']) #historia .history-row__star,
+html:not([data-theme='dark']) #historia .history-row__star--active {
+  color: var(--ni-rose-contrast, #D11474);
 }
 
 .pavilion-star__halo {
@@ -25,8 +74,8 @@
   pointer-events: none;
   background: radial-gradient(
     circle,
-    rgba(49, 150, 206, 0.38) 0%,
-    rgba(49, 150, 206, 0) 70%
+    rgba(209, 20, 116, 0.22) 0%,
+    rgba(209, 20, 116, 0) 70%
   );
   will-change: transform, opacity;
 }
@@ -34,8 +83,8 @@
 .pavilion-star--active .pavilion-star__halo {
   background: radial-gradient(
     circle,
-    rgba(49, 150, 206, 0.64) 0%,
-    rgba(49, 150, 206, 0) 72%
+    rgba(209, 20, 116, 0.4) 0%,
+    rgba(209, 20, 116, 0) 72%
   );
 }
 
@@ -56,10 +105,101 @@
   stroke: currentColor;
 }
 
-/* Senior High-Contrast Light Mode (AAA) & Senior Reading Mode */
+/* ---------- Dark Mode ---------- */
+html[data-theme='dark'] #historia {
+  background-color: var(--ni-obsidian);
+}
+
+html[data-theme='dark'] #historia .t-eyebrow--accent {
+  color: var(--ni-cerulean);
+}
+
+html[data-theme='dark'] #historia .t-stat,
+html[data-theme='dark'] #historia .t-h2,
+html[data-theme='dark'] #historia .history-row__year,
+html[data-theme='dark'] #historia .history-row__title {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark'] #historia .history-row__detail {
+  color: var(--ni-obsidian-muted);
+}
+
+html[data-theme='dark'] #historia .history-header,
+html[data-theme='dark'] #historia .history-row {
+  border-bottom-color: var(--ni-obsidian-border);
+}
+
+html[data-theme='dark'] #historia .history-row:hover {
+  background-color: rgba(243, 242, 247, 0.04);
+}
+
+html[data-theme='dark'] #historia .history-row--active {
+  background-color: var(--ni-obsidian-elevated);
+}
+
+html[data-theme='dark'] #historia .history-row__star,
+html[data-theme='dark'] #historia .history-row__star--active,
+html[data-theme='dark'] .pavilion-star,
+html[data-theme='dark'] .pavilion-star--active {
+  color: var(--ni-rose);
+}
+
+html[data-theme='dark'] .pavilion-star__halo {
+  background: radial-gradient(
+    circle,
+    rgba(255, 105, 180, 0.32) 0%,
+    rgba(255, 105, 180, 0) 70%
+  );
+}
+
+html[data-theme='dark'] .pavilion-star--active .pavilion-star__halo {
+  background: radial-gradient(
+    circle,
+    rgba(255, 105, 180, 0.56) 0%,
+    rgba(255, 105, 180, 0) 72%
+  );
+}
+
+html[data-theme='dark'] #historia .history-row__chevron {
+  color: var(--ni-obsidian-muted);
+}
+
+html[data-theme='dark'] #historia .history-row--active .history-row__chevron {
+  color: var(--ni-cerulean);
+}
+
+html[data-theme='dark'] #historia .history-row__badge {
+  background-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);
+}
+
+/* ---------- Senior High-Contrast Light Mode (AAA) ---------- */
+html[data-senior-light='true'] #historia,
+html[data-senior-light='true'] #historia.band--light {
+  background-color: #ffffff;
+}
+
+html[data-senior-light='true'] #historia .t-eyebrow--accent,
+html[data-senior-light='true'] #historia .t-stat,
+html[data-senior-light='true'] #historia .t-h2,
+html[data-senior-light='true'] #historia .history-row__year,
+html[data-senior-light='true'] #historia .history-row__title,
+html[data-senior-light='true'] #historia .history-row--active .history-row__chevron,
+html[data-senior-light='true'] #historia .history-row__star,
+html[data-senior-light='true'] #historia .history-row__star--active,
 html[data-senior-light='true'] .pavilion-star,
 html[data-senior-light='true'] .pavilion-star--active {
-  color: var(--ni-royal);
+  color: var(--ni-rose-contrast, #D11474);
+}
+
+html[data-senior-light='true'] #historia .history-header,
+html[data-senior-light='true'] #historia .history-row {
+  border-bottom-color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] #historia .history-row--active {
+  background-color: #fff5fa;
 }
 
 html[data-senior-light='true'] .pavilion-star--active .pavilion-star__stroke {
@@ -70,19 +210,25 @@ html[data-senior-light='true'] .pavilion-star--active .pavilion-star__stroke {
 html[data-senior-light='true'] .pavilion-star__halo {
   background: radial-gradient(
     circle,
-    rgba(23, 105, 178, 0.24) 0%,
-    rgba(23, 105, 178, 0) 70%
+    rgba(209, 20, 116, 0.22) 0%,
+    rgba(209, 20, 116, 0) 70%
   );
 }
 
 html[data-senior-light='true'] .pavilion-star--active .pavilion-star__halo {
   background: radial-gradient(
     circle,
-    rgba(23, 105, 178, 0.36) 0%,
-    rgba(23, 105, 178, 0) 72%
+    rgba(209, 20, 116, 0.4) 0%,
+    rgba(209, 20, 116, 0) 72%
   );
 }
 
+html[data-senior-light='true'] #historia .history-row__badge {
+  background-color: var(--ni-royal);
+  color: #ffffff;
+}
+
+/* Senior Reading Mode */
 html[data-senior='true'] .pavilion-star__halo {
   display: none;
 }

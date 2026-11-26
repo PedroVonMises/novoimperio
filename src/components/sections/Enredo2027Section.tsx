@@ -37,7 +37,7 @@ export function Enredo2027Section({
   };
 
   return (
-    <SectionShell id="enredo-2027" polarity="light" ariaLabelledBy="enredo-heading">
+    <SectionShell id="enredo-2027" ariaLabelledBy="enredo-heading">
       <div className="enredo-grid">
         <ScrollReveal className="enredo-plate">
           <div className="media-frame media-frame--zoom enredo-plate__frame">

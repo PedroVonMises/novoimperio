@@ -16,7 +16,7 @@ const OCP_ICON_MAP = {
 
 export function OrquestraSection({ onOpenRsvp }: OrquestraSectionProps) {
   return (
-    <SectionShell id="bateria" polarity="light" ariaLabelledBy="ocp-heading">
+    <SectionShell id="bateria" ariaLabelledBy="ocp-heading">
       <ScrollReveal>
         <div className="section-head">
           <div className="section-head__copy">

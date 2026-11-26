@@ -10,6 +10,16 @@
   --ni-royal: #1769B2;
   --ni-cerulean: #3196CE;
   --ni-rose: #FF69B4;
+  --ni-rose-contrast: #D11474; /* Rosa Choque — 5.17:1 AA on #FFFFFF */
+
+  /* === 1b. Semantic Surface / Ink / Border Tokens (theme-aware) === */
+  --surface-page: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #F3F2F7;
+  --ink-primary: #121212;
+  --ink-muted: rgba(18, 18, 18, 0.78);
+  --border-subtle: rgba(18, 18, 18, 0.14);
+  --border-strong: rgba(18, 18, 18, 0.28);
 
   /* === 2. Derived Neutral Steps (Opacity-Only — Zero Hue Drift) === */
   --ni-obsidian-elevated: #1A1A1C;
@@ -99,6 +109,17 @@
   --grid-gap: 24px;
   --section-py: 112px;
   --header-h: 72px;
+}
+
+/* Dark Mode — obsidian palette behind the same semantic token names */
+html[data-theme='dark'] {
+  --surface-page: #121212;
+  --surface-elevated: #1A1A1C;
+  --surface-subtle: #1E1E21;
+  --ink-primary: #F3F2F7;
+  --ink-muted: rgba(243, 242, 247, 0.78);
+  --border-subtle: rgba(243, 242, 247, 0.14);
+  --border-strong: rgba(243, 242, 247, 0.28);
 }
 
 /* Breakpoint: 1024px Laptop */

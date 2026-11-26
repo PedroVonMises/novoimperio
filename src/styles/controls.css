@@ -239,6 +239,138 @@
   color: var(--ni-obsidian); /* 5.70:1 AA */
 }
 
+[data-polarity='light'] .ni-pill {
+  color: var(--ni-obsidian);
+  border-color: var(--ni-alabaster-border-strong);
+}
+
+[data-polarity='light'] .ni-pill:hover {
+  color: var(--ni-royal);
+  border-color: var(--ni-royal);
+}
+
+[data-polarity='dark'] .ni-pill {
+  color: var(--ni-alabaster);
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+[data-polarity='dark'] .ni-pill:hover {
+  color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+}
+
+/* ==========================================================================
+   THEME TOGGLE — eclipse moon (light) <-> sun (dark), 44px touch target
+   ========================================================================== */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--ni-obsidian); /* black crescent on the white header */
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.theme-toggle-btn:hover {
+  background-color: #FFFFFF;
+  border-color: var(--ni-royal);
+  color: var(--ni-royal);
+}
+
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid var(--ni-royal);
+  outline-offset: 2px;
+}
+
+[data-polarity='dark'] .theme-toggle-btn {
+  border-color: var(--ni-obsidian-border-strong);
+  background-color: rgba(18, 18, 18, 0.58);
+  color: var(--ni-alabaster); /* pale sun on the obsidian header */
+}
+
+[data-polarity='dark'] .theme-toggle-btn:hover {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+}
+
+[data-polarity='dark'] .theme-toggle-btn:focus-visible {
+  outline-color: var(--ni-cerulean);
+}
+
+@media (max-width: 599px) {
+  .theme-toggle-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html[data-senior='true'] .mobile-menu-toggle > span {
+    display: none;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 599px) {
+  html[data-senior='true'] .theme-toggle-btn {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 359px) {
+  html[data-senior='true'] .theme-toggle-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 359px) {
+  .theme-toggle-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .brand-crest-img--header {
+    height: 48px;
+  }
+
+  .site-header .wrap {
+    padding-inline: 14px;
+  }
+
+  .site-header__actions {
+    gap: 6px;
+  }
+}
+
+html[data-senior-light='true'] .theme-toggle-btn {
+  background-color: #FFFFFF;
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .theme-toggle-btn:hover,
+html[data-senior-light='true'] .theme-toggle-btn:focus-visible {
+  border-color: var(--ni-royal);
+  color: var(--ni-royal);
+}
+
 /* ==========================================================================
    5. FORM CONTROLS (High-Contrast Monochrome + Blue Focus + Pink Error)
    ========================================================================== */
