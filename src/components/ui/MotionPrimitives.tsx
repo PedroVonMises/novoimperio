@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Pause, Play } from 'lucide-react';
 import {
   LazyMotion,
   MotionConfig,
@@ -69,24 +70,25 @@ export function FestiveScrollProgress() {
   );
 }
 
-const MARQUEE_PHRASES = [
-  { text: 'O IMPÉRIO DA ARTE DESCE O MORRO', accent: 'cerulean' },
-  { text: '70 ANOS DE NOVO IMPÉRIO', accent: 'rose' },
-  { text: '7× CAMPEÃ DO GRUPO ESPECIAL', accent: 'cerulean' },
-  { text: 'ORQUESTRA CAPIXABA DE PERCUSSÃO', accent: 'rose' },
-  { text: 'CARATOÍRA, VITÓRIA', accent: 'cerulean' },
+const MARQUEE_PHRASES: readonly string[] = [
+  'O IMPÉRIO DA ARTE DESCE O MORRO',
+  '70 ANOS DE NOVO IMPÉRIO',
+  '7× CAMPEÃ DO GRUPO ESPECIAL',
+  'ORQUESTRA CAPIXABA DE PERCUSSÃO',
+  'CARATOÍRA, VITÓRIA',
 ] as const;
 
-function MarqueeSequence({ duplicate = false }: { duplicate?: boolean }) {
+interface MarqueeSequenceProps {
+  duplicate?: boolean;
+}
+
+function MarqueeSequence({ duplicate = false }: MarqueeSequenceProps) {
   return (
     <ul className="festive-marquee__group" aria-hidden={duplicate || undefined}>
-      {MARQUEE_PHRASES.map((item) => (
-        <li key={item.text} className="festive-marquee__item">
-          <span>{item.text}</span>
-          <span
-            className={`festive-marquee__star festive-marquee__star--${item.accent}`}
-            aria-hidden="true"
-          >
+      {MARQUEE_PHRASES.map((phrase) => (
+        <li key={phrase} className="festive-marquee__item">
+          <span>{phrase}</span>
+          <span className="festive-marquee__star" aria-hidden="true">
             ✦
           </span>
         </li>
@@ -96,16 +98,33 @@ function MarqueeSequence({ duplicate = false }: { duplicate?: boolean }) {
 }
 
 export function FestiveMarquee() {
+  const [paused, setPaused] = useState(false);
+
   return (
     <div
+      role="region"
       data-polarity="dark"
+      data-paused={paused ? 'true' : 'false'}
       className="festive-marquee"
       aria-label="Destaques dos 70 anos da Novo Império"
     >
-      <div className="festive-marquee__track">
-        <MarqueeSequence />
-        <MarqueeSequence duplicate />
+      <div className="festive-marquee__viewport">
+        <div className="festive-marquee__track">
+          <MarqueeSequence key="primary" />
+          <MarqueeSequence key="dup-1" duplicate />
+          <MarqueeSequence key="dup-2" duplicate />
+          <MarqueeSequence key="dup-3" duplicate />
+        </div>
       </div>
+      <button
+        type="button"
+        className="festive-marquee__pause"
+        aria-pressed={paused}
+        aria-label={paused ? 'Retomar movimento da faixa' : 'Pausar movimento da faixa'}
+        onClick={() => setPaused((prev) => !prev)}
+      >
+        {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+      </button>
     </div>
   );
 }

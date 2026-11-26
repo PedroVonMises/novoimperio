@@ -95,23 +95,9 @@ html[data-senior='true'] *::after {
   transition-duration: 0.01ms !important;
 }
 
-html[data-senior='true'] .festive-marquee__track {
-  width: 100%;
-  animation: none !important;
-  justify-content: center;
-}
-
-html[data-senior='true'] .festive-marquee__group[aria-hidden='true'],
 html[data-senior='true'] .wa-float__pulse,
 html[data-senior='true'] .festive-progress {
   display: none !important;
-}
-
-html[data-senior='true'] .festive-marquee__group {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 14px;
-  padding-inline: var(--wrap-pad);
 }
 
 html[data-senior='true'] .wa-float {
@@ -147,12 +133,38 @@ html[data-senior='true'] .ni-modal__foot {
   gap: 14px;
 }
 
+@media (max-width: 1240px) {
+  html[data-senior='true'] .site-nav,
+  html[data-senior='true'] .site-header__desktop-cta {
+    display: none;
+  }
+
+  html[data-senior='true'] .mobile-menu-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 599px) {
+  html[data-senior='true'] .brand-crest-img--header {
+    height: 52px;
+  }
+
+  html[data-senior='true'] .site-header .ni-btn,
+  html[data-senior='true'] .site-header .senior-toggle-btn {
+    min-height: 48px;
+  }
+}
+
 /* === 3. Optional "Fundo Claro de Alto Contraste" (Astigmatism/Halation Comfort) === */
 html[data-senior-light='true'] .band--dark,
 html[data-senior-light='true'] .site-footer {
   background-color: var(--ni-alabaster);
   color: var(--ni-obsidian);
   border-top: 1px solid var(--ni-alabaster-border-strong);
+}
+
+html[data-senior-light='true'] .site-footer__watermark {
+  opacity: 0.08;
 }
 
 html[data-senior-light='true'] .band--dark .muted,
@@ -170,8 +182,7 @@ html[data-senior-light='true'] .site-footer .link-positive {
 }
 
 html[data-senior-light='true'] .ala-card,
-html[data-senior-light='true'] .history-row--active,
-html[data-senior-light='true'] .festive-marquee {
+html[data-senior-light='true'] .history-row--active {
   background-color: #ffffff;
   color: var(--ni-obsidian);
   border-color: var(--ni-obsidian);
@@ -181,10 +192,6 @@ html[data-senior-light='true'] .ala-card__meta-chip {
   background-color: var(--ni-alabaster);
   color: var(--ni-obsidian);
   border-color: var(--ni-obsidian);
-}
-
-html[data-senior-light='true'] .festive-marquee__star--cerulean {
-  color: var(--ni-royal);
 }
 
 html[data-senior-light='true'] .history-row {
