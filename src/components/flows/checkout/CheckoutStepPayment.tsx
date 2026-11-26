@@ -69,8 +69,8 @@ export function CheckoutStepPayment({
             Pix: Aprovação na hora (Recomendado)
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>
-            Pague pelo app do seu banco com QR Code ou Copia e Cola. Sem juros e com menor taxa
-            para a escola.
+            Pague pelo app do seu banco com QR Code ou Copia e Cola. Mesmo preço, sem juros e
+            menor taxa para a escola.
           </span>
         </button>
 
@@ -120,7 +120,8 @@ export function CheckoutStepPayment({
             Boleto Bancário
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>
-            Pague no aplicativo do banco, agência ou casa lotérica em até 3 dias úteis.
+            Pague no aplicativo do banco, agência ou casa lotérica. Vencimento em até 3 dias
+            corridos (confira o vencimento no seu boleto).
           </span>
         </button>
       </div>

@@ -1,5 +1,6 @@
 import { getEnv } from '../_lib/env.js';
 import {
+  clientIp,
   failInternal,
   noStore,
   readBearer,
@@ -10,12 +11,19 @@ import {
   type ServerlessRes,
 } from '../_lib/http.js';
 import { getAnalyticsSummary } from '../_lib/kpiStore.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   noStore(res);
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
+    return;
+  }
+
+  const rl = await checkRateLimit('analytics_summary', clientIp(req), 30, 60);
+  if (!rl.allowed) {
+    res.status(429).json({ error: 'Muitas consultas administrativas. Aguarde um momento.' });
     return;
   }
 

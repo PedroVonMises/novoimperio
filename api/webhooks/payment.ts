@@ -1,6 +1,7 @@
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import type { PaymentStatus } from '../_lib/gateways/types.js';
 import {
+  clientIp,
   failInternal,
   noStore,
   parseJsonBody,
@@ -9,6 +10,8 @@ import {
 } from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
 import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
+import { confirmReservation, releaseReservation } from '../_lib/inventoryStore.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export function mapWebhookStatus(
   providerName: 'asaas' | 'infinitepay',
@@ -145,6 +148,13 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
+  // Rate limit webhooks: max 120 requests per validated IP per minute (allows burst from gateway retries)
+  const rl = await checkRateLimit('webhook_payment', clientIp(req), 120, 60);
+  if (!rl.allowed) {
+    res.status(429).json({ error: 'Muitos webhooks recebidos. Tente novamente mais tarde.' });
+    return;
+  }
+
   const recordPayload = parseJsonBody(req.body);
   if (!recordPayload) {
     res.status(400).json({ error: 'JSON invalido no webhook.' });
@@ -209,6 +219,17 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         amountBrl: updated.amountBrl > 0 ? updated.amountBrl : undefined,
         referralCode: updated.referralCode,
       });
+
+      // Confirm inventory reservation (convert reserved -> sold)
+      if (updated.reservationId) {
+        await confirmReservation(updated.reservationId).catch((e) =>
+          console.error('[webhook/payment] Failed to confirm reservation:', e),
+        );
+      }
+    } else if (updated.status === 'CANCELLED' && updated.reservationId) {
+      await releaseReservation(updated.reservationId).catch((e) =>
+        console.error('[webhook/payment] Failed to release reservation:', e),
+      );
     }
 
     res.status(200).json({

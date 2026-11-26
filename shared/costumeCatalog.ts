@@ -16,6 +16,7 @@ export interface CostumePricingEntry {
   readonly title: string;
   readonly priceBrl: number;
   readonly isPlaceholderPrice: boolean;
+  readonly stockBySize: Readonly<Record<CostumeSize, number>>;
 }
 
 export const COSTUME_CATALOG_PRICING = {
@@ -25,6 +26,7 @@ export const COSTUME_CATALOG_PRICING = {
     title: 'Grafite do Morro',
     priceBrl: 150,
     isPlaceholderPrice: true,
+    stockBySize: { P: 12, M: 14, G: 6, GG: 9, EXG: 8 },
   },
   'corte-imperiana-70': {
     id: 'corte-imperiana-70',
@@ -32,6 +34,7 @@ export const COSTUME_CATALOG_PRICING = {
     title: 'Corte Imperiana 70 Anos',
     priceBrl: 200,
     isPlaceholderPrice: true,
+    stockBySize: { P: 10, M: 5, G: 11, GG: 4, EXG: 7 },
   },
   'baianas-guardias': {
     id: 'baianas-guardias',
@@ -39,6 +42,7 @@ export const COSTUME_CATALOG_PRICING = {
     title: 'Baianas - Guardiãs da Arte',
     priceBrl: 120,
     isPlaceholderPrice: true,
+    stockBySize: { P: 5, M: 9, G: 8, GG: 6, EXG: 7 },
   },
 } as const satisfies Record<string, CostumePricingEntry>;
 

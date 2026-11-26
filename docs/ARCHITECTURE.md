@@ -128,42 +128,43 @@ novoimperio/
 │   │
 │   ├── components/
 │   │   ├── flows/              # Modais e fluxos complexos de interação
-│   │   │   ├── AlaRegistrationModal.tsx   # [ÓRFÃO] Modal de inscrição inicial (não importado em App.tsx)
-│   │   │   ├── CostumeCheckoutModal.tsx   # Modal desacoplado do checkout de fantasias
+│   │   │   ├── CostumeCheckoutModal.tsx   # Modal desacoplado do checkout de fantasias (com recuperação ?pedido=)
 │   │   │   ├── CostumeLightbox.tsx        # Visualizador expandido de fotos das fantasias (Estúdio/Quadra)
 │   │   │   ├── NewsReaderDrawer.tsx       # Gaveta lateral de leitura de artigos e comunicados
-│   │   │   ├── QuadraRsvpModal.tsx        # Modal de confirmação de presença para ensaios
-│   │   │   ├── WithdrawalVoucher.tsx      # Comprovante de retirada com protocolo anti-fraude
+│   │   │   ├── QuadraRsvpModal.tsx        # Modal de confirmação de presença para ensaios (3 etapas)
+│   │   │   ├── WithdrawalVoucher.tsx      # Comprovante de retirada com QR escaneável e protocolo anti-fraude
 │   │   │   └── checkout/                  # Etapas modulares do checkout de fantasias
 │   │   │       ├── CheckoutStepCart.tsx   # Etapa 1: Seleção de ala, tamanhos, quantidades e medidas
 │   │   │       ├── CheckoutStepBuyer.tsx  # Etapa 2: Coleta de nome, CPF, WhatsApp e e-mail
 │   │   │       ├── CheckoutStepPayment.tsx# Etapa 3: Seleção do método de pagamento e avisos
-│   │   │       └── CheckoutStepCharge.tsx # Etapa 4: Apresentação do Pix/Boleto e polling de status
+│   │   │       └── CheckoutStepCharge.tsx # Etapa 4: Apresentação do Pix/Boleto, QR escaneável e polling
 │   │   │
 │   │   ├── layout/             # Estruturas persistentes de navegação
 │   │   │   ├── SiteHeader.tsx  # Cabeçalho fixo com navegação, toggle sênior e atalho de alas
 │   │   │   └── SiteFooter.tsx  # Rodapé com dados da agremiação, créditos e links institucionais
 │   │   │
-│   │   ├── sections/           # Seções verticais da página principal
+│   │   ├── sections/           # 7 seções verticais canônicas da página principal
 │   │   │   ├── HeroSection.tsx            # Abertura impactante, contagem regressiva e CTA
 │   │   │   ├── Enredo2027Section.tsx      # Sinopse e galeria conceitual do Enredo 2027
 │   │   │   ├── AlasShowcaseSection.tsx    # Vitrine comercial das fantasias com botão de compra
 │   │   │   ├── OrquestraSection.tsx       # Homenagem à Bateria O.C.P. e player de samba
-│   │   │   ├── HistoryTimelineSection.tsx # Linha do tempo editorial dos 70 anos de glórias
-│   │   │   ├── QuadraCommunitySection.tsx # Ensaios, comunidade e agendamento de visitas
+│   │   │   ├── HistoryTimelineSection.tsx # Linha do tempo editorial dos 70 anos de glórias (PavilionStar azul/cerulean)
+│   │   │   ├── QuadraCommunitySection.tsx # Ensaios, comunidade, fotos e formulário inline de visitas
 │   │   │   └── EditorialNewsSection.tsx   # Destaques e notícias do Carnaval
 │   │   │
 │   │   └── ui/                 # Componentes visuais atômicos e utilitários
 │   │       ├── ActionButton.tsx           # Botão padronizado com variantes semânticas e loading
 │   │       ├── BrandCrest.tsx             # Renderizador do brasão oficial em SVG
 │   │       ├── MotionPrimitives.tsx       # Provedores e utilitários de animação (FestiveMarquee)
-│   │       ├── SambaAudioPlayer.tsx       # Player interativo com síntese Web Audio API (140 BPM)
+│   │       ├── PavilionStar.tsx           # Estrela emblemática do pavilhão (sem rotação 360°, tokens azuis)
+│   │       ├── ProtocolQr.tsx             # Gerador de QR Code vetorial escaneável para protocolos
+│   │       ├── SambaAudioPlayer.tsx       # Player interativo com síntese Web Audio API (140 BPM, faixa única)
 │   │       ├── SectionShell.tsx           # Envelope padronizado para seções com espaçamentos
 │   │       └── WhatsAppFloat.tsx          # Botão flutuante acessível com painel anti-golpe
 │   │
 │   ├── data/                   # Estruturas de dados estáticas e de conteúdo
 │   │   ├── alas.ts             # Dados visuais, fotos, descrições e detalhes das alas
-│   │   ├── heritage.ts         # Letra do samba, compositores e histórico oficial
+│   │   ├── heritage.ts         # Letra do samba, compositores verificados e histórico oficial
 │   │   ├── news.ts             # Comunicados e artigos editoriais
 │   │   └── placeholders.ts     # Constantes provisórias monitoradas pelo guard de produção
 │   │
@@ -177,12 +178,15 @@ novoimperio/
 │   │   ├── senior.css          # Regras do modo sênior (escala 120%, alvos >= 56px, contraste)
 │   │   ├── base.css            # Reset CSS e estilos fundamentais de tags HTML
 │   │   ├── layout.css          # Estruturas de grid, container e alinhamentos globais
-│   │   ├── controls.css        # Estilos de formulários, inputs, botões e controles
-│   │   ├── sections.css        # Estilos específicos das seções editoriais
-│   │   └── samba-player.css    # Estilização visual do player de samba
+│   │   ├── controls.css        # Estilos de formulários, inputs, botões e controles (sem border-left slop)
+│   │   ├── sections.css        # Estilos específicos das seções editoriais (sem .ficha-*)
+│   │   ├── samba-player.css    # Estilização visual do player de samba
+│   │   └── history-stars.css   # Estilização de PavilionStar em azul real e cerúleo (sem rosa)
 │   │
 │   └── utils/                  # Utilitários de apoio
 │       ├── celebrate.ts        # Disparo de confetes temáticos azul e rosa
+│       ├── phones.ts           # Formatação e validação de telefones
+│       ├── qrcode.ts           # Renderizador leve de QR Code vetorial SVG
 │       └── referral.ts         # Captura de ?ref=, hash anônimo e despacho de telemetria
 │
 ├── api/                        # Funções Serverless (Vercel Functions - Node.js ESM)
@@ -210,15 +214,23 @@ novoimperio/
 │           ├── asaas.ts        # Adaptador Asaas v3 (Pix dinâmico, Cartão e Boleto)
 │           └── infinitepay.ts  # Adaptador InfinitePay (Checkout Integrado)
 │
-└── tests/                      # Suíte de testes com Vitest (17 testes automatizados)
+└── tests/                      # Suíte de testes com Vitest (10 arquivos, 60 testes) + E2E Playwright
     ├── catalog.test.ts         # Testes do catálogo de preços, carrinho, CPF e referências
     ├── analytics-and-kpi.test.ts # Testes de eventos KPI, rate limiting e sanitização
-    └── checkout-and-webhooks.test.ts # Testes de criação, idempotência e webhooks
+    ├── checkout-and-webhooks.test.ts # Testes de criação, idempotência e webhooks
+    ├── seniorMode.test.tsx     # Testes do modo sênior e contraste
+    ├── dialogFocusTrap.test.tsx # Testes de aprisionamento de foco em modais
+    ├── protocolQr.test.tsx     # Testes do gerador de QR vetorial com guard de input
+    ├── costumeLightbox.test.tsx # Testes da galeria expandida de fotos
+    ├── history-stars.test.tsx  # Testes da linha do tempo com PavilionStar e redução de movimento
+    ├── quadraRsvp.test.tsx     # Testes do formulário inline da quadra e modal de RSVP
+    ├── checkoutModal.test.tsx  # Testes do fluxo modal de checkout
+    └── e2e/                    # Testes ponta a ponta com Playwright (novo-imperio.e2e.ts, a11y-check.e2e.ts)
 ```
 
 > [!NOTE]
-> **Observação sobre `AlaRegistrationModal.tsx`:**
-> O arquivo `src/components/flows/AlaRegistrationModal.tsx` representa a primeira versão do formulário de intenção de inscrição nas alas. Ele permanece na árvore de código, porém **não é importado nem renderizado** por `App.tsx` (código órfão). Todo o fluxo de comercialização e reserva de vagas foi migrado e consolidado na arquitetura modular de `CostumeCheckoutModal.tsx` e suas etapas em `src/components/flows/checkout/`.
+> **Remoção de Código Órfão e Alinhamento à Baseline `a0d9ad5`:**
+> O arquivo `AlaRegistrationModal.tsx` foi removido definitivamente do repositório, assim como os componentes não autorizados de ondas anteriores (`FichaTecnicaSection`, `SchoolSegmentsSection`, `SegmentSelector`, `ProtocolValidator`). A arquitetura física e renderizada mantém exatamente as 7 seções canônicas de `main` (`a0d9ad5`).
 
 ---
 

@@ -23,10 +23,35 @@ const STARS_CSS = readFileSync(
 const orders = CHAMPIONSHIPS.map((c) => c.order);
 const years = CHAMPIONSHIPS.map((c) => c.year);
 
-const mediaList = { matches: false, addEventListener: () => {}, removeEventListener: () => {} };
+type MediaChangeListener = (event: { matches: boolean }) => void;
+
+const mediaListeners = new Set<MediaChangeListener>();
+const mediaList = {
+  matches: false,
+  media: '(prefers-reduced-motion: reduce)',
+  onchange: null,
+  addListener: (fn: MediaChangeListener) => {
+    mediaListeners.add(fn);
+  },
+  removeListener: (fn: MediaChangeListener) => {
+    mediaListeners.delete(fn);
+  },
+  addEventListener: (_type: string, fn: MediaChangeListener) => {
+    mediaListeners.add(fn);
+  },
+  removeEventListener: (_type: string, fn: MediaChangeListener) => {
+    mediaListeners.delete(fn);
+  },
+  dispatchEvent: () => false,
+};
+
+function setReducedMotion(matches: boolean): void {
+  mediaList.matches = matches;
+  mediaListeners.forEach((fn) => fn({ matches }));
+}
 
 beforeAll(() => {
-  vi.stubGlobal('matchMedia', vi.fn(() => mediaList));
+  vi.stubGlobal('matchMedia', vi.fn(() => mediaList as unknown as MediaQueryList));
   vi.stubGlobal(
     'IntersectionObserver',
     vi.fn(() => ({ observe: () => {}, unobserve: () => {}, disconnect: () => {} })),
@@ -38,21 +63,14 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  (mediaList as any).matches = false;
-  vi.mocked(matchMedia).mockReturnValue(mediaList as MediaList);
+  setReducedMotion(false);
 });
 
 describe('CHAMPIONSHIPS data (história das 7 estrelas)', () => {
-  it('tem exatamente 7 títulos com índices monospace 01–07 em sequência', () => {
+  it('tem exatamente 7 títulos com ordens 01–07 e anos distintos', () => {
     expect(CHAMPIONSHIPS).toHaveLength(7);
     expect(orders).toEqual(['01', '02', '03', '04', '05', '06', '07']);
     expect(new Set(years).size).toBe(7);
-  });
-
-  it('CSS aplica fonte monospace aos índices 01–07', () => {
-    const css = STARS_CSS.replace(/\s+/g, ' ');
-    expect(css).toContain('.history-constellation__idx { font-family: var(--font-mono);');
-    expect(css).toContain('.history-row__order { font-family: var(--font-mono);');
   });
 });
 
@@ -70,59 +88,77 @@ describe('PavilionStar', () => {
     render(<PavilionStar />);
     expect(document.querySelector('.pavilion-star--active')).toBeNull();
   });
+
+  it('importa e respeita useReducedMotion()', () => {
+    expect(STAR_SRC).toContain("import { m, useReducedMotion } from 'motion/react';");
+    expect(STAR_SRC).toContain('const shouldReduceMotion = useReducedMotion();');
+    expect(STAR_SRC).toMatch(/shouldReduceMotion\s*\?\s*\{ duration: 0 \}/);
+    render(<PavilionStar active />);
+    expect(document.querySelector('.pavilion-star--active')).not.toBeNull();
+  });
 });
 
-describe('HistoryTimelineSection: constelação sincronizada com a lista', () => {
-  it('renderiza 7 botões de constelação e 7 linhas; ano ativo 2022 (estrela 07)', () => {
+describe('HistoryTimelineSection (baseline restaurada a0d9ad5 com PavilionStar)', () => {
+  it('renderiza exatamente 7 linhas do campeonato com PavilionStar e ano 2022 expandido por padrão', () => {
     render(<HistoryTimelineSection />);
-    const btns = screen.getAllByRole('button', { name: /Estrela \d+ de 07:/ });
-    expect(btns).toHaveLength(7);
+
     const rows = screen.getAllByRole('button', { name: /“[^”]+”/ });
     expect(rows).toHaveLength(7);
+    expect(document.querySelectorAll('.history-row')).toHaveLength(7);
+    expect(document.querySelectorAll('.pavilion-star')).toHaveLength(7);
+    expect(document.querySelectorAll('.pavilion-star--active')).toHaveLength(1);
 
-    expect(screen.getByRole('button', { name: /Estrela 07 de 07: 2022/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
     expect(
       screen.getByRole('button', { name: /“Santo Antônio, Olhai por Nós!”/ }),
     ).toHaveAttribute('aria-expanded', 'true');
 
-    orders.forEach((order) =>
-      expect(screen.getAllByText(order).length).toBeGreaterThanOrEqual(2),
-    );
+    expect(
+      screen.getByRole('button', { name: /“De Lá Pra Cá”/ }),
+    ).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('sincroniza constelação ↔ lista ao clicar numa estrela (aria-pressed / aria-expanded)', () => {
+  it('alterna aria-expanded e exibe o marco histórico ao clicar em outra estrela', () => {
     render(<HistoryTimelineSection />);
 
-    const btn1985 = screen.getByRole('button', {
-      name: /Estrela 03 de 07: 1985, De Lá Pra Cá/,
+    const row1985 = screen.getByRole('button', { name: /“De Lá Pra Cá”/ });
+    const row2022 = screen.getByRole('button', {
+      name: /“Santo Antônio, Olhai por Nós!”/,
     });
-    fireEvent.click(btn1985);
 
-    expect(btn1985).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Estrela 07 de 07: 2022/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    fireEvent.click(row1985);
+    expect(row1985).toHaveAttribute('aria-expanded', 'true');
+    expect(row2022).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('.history-row__detail')?.textContent).toBe(
+      CHAMPIONSHIPS.find((item) => item.year === 1985)?.milestone,
     );
 
-    expect(screen.getByRole('button', { name: /“De Lá Pra Cá”/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(
-      screen.getByText(/Estrela 03 · 1985 — “De Lá Pra Cá”/),
-    ).toBeInTheDocument();
+    fireEvent.click(row2022);
+    expect(row2022).toHaveAttribute('aria-expanded', 'true');
+    expect(row1985).toHaveAttribute('aria-expanded', 'false');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: /Estrela 07 de 07: 2022/ }));
-    expect(screen.getByRole('button', { name: /“De Lá Pra Cá”/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(
-      screen.getByText(/Estrela 07 · 2022 — “Santo Antônio, Olhai por Nós!”/),
-    ).toBeInTheDocument();
+  it('não renderiza .history-constellation nem coluna extra .history-row--indexed', () => {
+    render(<HistoryTimelineSection />);
+    expect(document.querySelector('.history-constellation')).toBeNull();
+    expect(document.querySelector('.history-constellation-wrap')).toBeNull();
+    expect(document.querySelector('.history-row--indexed')).toBeNull();
+
+    expect(SECTION_SRC).not.toContain('history-constellation');
+    expect(SECTION_SRC).not.toContain('history-row--indexed');
+    expect(STARS_CSS).not.toContain('.history-constellation');
+    expect(STARS_CSS).not.toContain('.history-row--indexed');
+    expect(STARS_CSS).not.toContain('.quadra-institutional');
+  });
+
+  it('não usa --ni-rose nem #FF69B4 nas estrelas ou halos (estritamente azul cerulean/royal)', () => {
+    expect(STARS_CSS).not.toMatch(/--ni-rose/i);
+    expect(STARS_CSS).not.toMatch(/#ff69b4/i);
+    expect(STARS_CSS).not.toMatch(/255,\s*105,\s*180/);
+    expect(STAR_SRC).not.toMatch(/--ni-rose/i);
+    expect(STAR_SRC).not.toMatch(/#ff69b4/i);
+
+    expect(STARS_CSS).toContain('var(--ni-cerulean)');
+    expect(STARS_CSS).toContain('var(--ni-royal)');
   });
 
   it('não contém giro de 360° nem rotate: 360 na animação', () => {
@@ -130,6 +166,7 @@ describe('HistoryTimelineSection: constelação sincronizada com a lista', () =>
     expect(SECTION_SRC).not.toMatch(/rotate:\s*360/);
     expect(STAR_SRC).not.toMatch(/360deg/);
     expect(STAR_SRC).not.toMatch(/rotate:\s*360/);
+
     render(<HistoryTimelineSection />);
     const chevron = document.querySelector('.history-row__chevron');
     expect(chevron?.getAttribute('style') ?? '').not.toContain('rotate(360');
@@ -141,29 +178,15 @@ describe('HistoryTimelineSection: constelação sincronizada com a lista', () =>
     expect(SECTION_SRC).toMatch(/shouldReduceMotion\s*\?\s*'none'/);
 
     const { unmount } = render(<HistoryTimelineSection />);
-    expect(
-      screen.getByRole('button', { name: /Estrela 07 de 07: 2022/ }),
-    ).toBeInTheDocument();
+    const normalChevron = document.querySelector('.history-row__chevron');
+    expect(normalChevron?.getAttribute('style') ?? '').toContain('transform 160ms ease');
     unmount();
 
-    vi.mocked(matchMedia).mockReturnValue({
-      matches: true,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    } as MediaList);
-    render(<HistoryTimelineSection />);
-    expect(
-      screen.getByRole('button', { name: /Estrela 07 de 07: 2022/ }),
-    ).toBeInTheDocument();
+    setReducedMotion(true);
+    const { unmount: unmountReduced } = render(<HistoryTimelineSection />);
+    const reducedChevron = document.querySelector('.history-row__chevron');
+    expect(reducedChevron?.getAttribute('style') ?? '').toContain('transition: none');
     expect(document.querySelector('.pavilion-star--active')).not.toBeNull();
-    unmount();
-  });
-
-  it('PavilionStar também importa e respeita useReducedMotion()', () => {
-    expect(STAR_SRC).toContain("import { m, useReducedMotion } from 'motion/react';");
-    expect(STAR_SRC).toContain('const shouldReduceMotion = useReducedMotion();');
-    expect(STAR_SRC).toMatch(/shouldReduceMotion\s*\?\s*\{ duration: 0 \}/);
-    render(<PavilionStar active />);
-    expect(document.querySelector('.pavilion-star--active')).not.toBeNull();
+    unmountReduced();
   });
 });

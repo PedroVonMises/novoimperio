@@ -1,5 +1,6 @@
 import { getEnv } from '../_lib/env.js';
 import {
+  clientIp,
   failInternal,
   noStore,
   readBearer,
@@ -8,12 +9,19 @@ import {
   type ServerlessRes,
 } from '../_lib/http.js';
 import { computeKpiMetrics, readWindowKpiData, saveSnapshot } from '../_lib/kpiStore.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   noStore(res);
 
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
+    return;
+  }
+
+  const rl = await checkRateLimit('analytics_cron', clientIp(req), 10, 60);
+  if (!rl.allowed) {
+    res.status(429).json({ error: 'Muitas requisicoes de snapshot. Aguarde um momento.' });
     return;
   }
 

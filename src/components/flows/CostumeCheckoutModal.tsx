@@ -14,15 +14,17 @@ export type { PaymentMethod };
 interface CostumeCheckoutModalProps {
   isOpen: boolean;
   initialAlaId?: string;
+  initialProtocol?: string;
   onClose: () => void;
 }
 
 export function CostumeCheckoutModal({
   isOpen,
   initialAlaId,
+  initialProtocol,
   onClose,
 }: CostumeCheckoutModalProps) {
-  const checkout = useCostumeCheckout(isOpen, initialAlaId, onClose);
+  const checkout = useCostumeCheckout(isOpen, initialAlaId, onClose, initialProtocol);
   const dialogRef = useDialogFocusTrap(isOpen, checkout.requestClose);
 
   if (!isOpen) return null;

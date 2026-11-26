@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
 import { Check, MapPin, Printer } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { WhatsAppIcon } from '../ui/WhatsAppFloat';
+import { ProtocolQr } from '../ui/ProtocolQr';
 import { formatBrl, type CostumeSize } from '../../data/alas';
 import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
 import { buildWhatsAppUrl, PLACEHOLDER_CONTACTS } from '../../data/placeholders';
@@ -19,7 +19,6 @@ export interface VoucherCostumeItem {
 
 export interface WithdrawalVoucherProps {
   protocol: string;
-  orderId: string;
   amountBrl: number;
   paymentMethod: VoucherPaymentMethod;
   buyerName: string;
@@ -34,65 +33,10 @@ const PAYMENT_METHOD_LABELS: Record<VoucherPaymentMethod, string> = {
   BOLETO: 'Boleto Bancário',
 };
 
-function VoucherQrSvg({ seed }: { seed: string }) {
-  const cells = useMemo(() => {
-    const grid: boolean[] = [];
-    let hash = 2166136261;
-    for (let i = 0; i < seed.length; i++) {
-      hash ^= seed.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    for (let r = 0; r < 21; r++) {
-      for (let c = 0; c < 21; c++) {
-        const inTopLeft = r < 7 && c < 7;
-        const inTopRight = r < 7 && c >= 14;
-        const inBottomLeft = r >= 14 && c < 7;
-        if (inTopLeft || inTopRight || inBottomLeft) {
-          const lr = r < 7 ? r : r - 14;
-          const lc = c < 7 ? c : c - 14;
-          const border = lr === 0 || lr === 6 || lc === 0 || lc === 6;
-          const center = lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4;
-          grid.push(border || center);
-        } else {
-          hash ^= (r * 31 + c * 17) & 0xff;
-          hash = Math.imul(hash, 16777619);
-          grid.push((hash >>> 0) % 2 === 0);
-        }
-      }
-    }
-    return grid;
-  }, [seed]);
-
-  return (
-    <svg
-      width={156}
-      height={156}
-      viewBox="0 0 21 21"
-      shapeRendering="crispEdges"
-      role="img"
-      aria-label={`QR Code do comprovante de retirada ${seed}`}
-      className="withdrawal-voucher__qr-svg"
-    >
-      <rect width="21" height="21" fill="#FFFFFF" />
-      {cells.map((filled, idx) =>
-        filled ? (
-          <rect
-            key={idx}
-            x={idx % 21}
-            y={Math.floor(idx / 21)}
-            width="1"
-            height="1"
-            fill="#121212"
-          />
-        ) : null,
-      )}
-    </svg>
-  );
-}
+/** Código QR escaneável que codifica o protocolo oficial de retirada (NI2027-....). */
 
 export function WithdrawalVoucher({
   protocol,
-  orderId,
   amountBrl,
   paymentMethod,
   buyerName,
@@ -144,7 +88,7 @@ export function WithdrawalVoucher({
 
       <div className="withdrawal-voucher__hero">
         <div className="withdrawal-voucher__qr-wrap">
-          <VoucherQrSvg seed={`${protocol}|${orderId}|${safeBuyerName}`} />
+          <ProtocolQr value={protocol} sizePx={156} margin={2} />
           <span className="withdrawal-voucher__qr-caption">
             Apresente na quadra
           </span>

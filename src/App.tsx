@@ -5,9 +5,7 @@ import { HeroSection } from './components/sections/HeroSection';
 import { Enredo2027Section, type GalleryInspectItem } from './components/sections/Enredo2027Section';
 import { AlasShowcaseSection } from './components/sections/AlasShowcaseSection';
 import { OrquestraSection } from './components/sections/OrquestraSection';
-import { FichaTecnicaSection } from './components/sections/FichaTecnicaSection';
 import { HistoryTimelineSection } from './components/sections/HistoryTimelineSection';
-import { SchoolSegmentsSection } from './components/sections/SchoolSegmentsSection';
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
@@ -15,7 +13,7 @@ import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import type { EditorialHighlight } from './data/news';
-import { trackCheckoutEvent } from './utils/referral';
+import { getCheckoutSession, trackCheckoutEvent } from './utils/referral';
 
 const CostumeLightbox = lazy(() =>
   import('./components/flows/CostumeLightbox').then((m) => ({ default: m.CostumeLightbox })),
@@ -56,6 +54,7 @@ export function App() {
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutAlaId, setCheckoutAlaId] = useState<string | undefined>(undefined);
+  const [checkoutProtocol, setCheckoutProtocol] = useState<string | undefined>(undefined);
   const [rsvpOpen, setRsvpOpen] = useState(false);
 
   const [lightboxItems, setLightboxItems] = useState<readonly GalleryInspectItem[]>([]);
@@ -80,6 +79,24 @@ export function App() {
       trackCheckoutEvent('page_view');
     }
 
+    // InfinitePay redirect recovery: ?pedido=NI2027-XXXX
+    const pedidoParam = params.get('pedido')?.trim();
+    if (pedidoParam) {
+      const session = getCheckoutSession(pedidoParam);
+      window.history.replaceState(
+        {},
+        document.title,
+        window.location.pathname + window.location.hash,
+      );
+      if (session) {
+        setCheckoutAlaId(session.items?.[0]?.alaId);
+        setCheckoutProtocol(pedidoParam);
+        setCheckoutOpen(true);
+      } else {
+        document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
     const alaParam = params.get('ala')?.trim();
     if (alaParam) {
       const matchedAla = ALAS_2027.find((item) => item.id === alaParam);
@@ -95,6 +112,7 @@ export function App() {
   }, []);
 
   const openCheckout = useCallback((alaId?: string) => {
+    setCheckoutProtocol(undefined);
     setCheckoutAlaId(alaId);
     setCheckoutOpen(true);
   }, []);
@@ -155,11 +173,7 @@ export function App() {
 
         <OrquestraSection onOpenRsvp={() => setRsvpOpen(true)} />
 
-        <FichaTecnicaSection />
-
         <HistoryTimelineSection />
-
-        <SchoolSegmentsSection />
 
         <QuadraCommunitySection
           onOpenRsvp={() => setRsvpOpen(true)}
@@ -192,7 +206,11 @@ export function App() {
           <CostumeCheckoutModal
             isOpen={checkoutOpen}
             initialAlaId={checkoutAlaId}
-            onClose={() => setCheckoutOpen(false)}
+            initialProtocol={checkoutProtocol}
+            onClose={() => {
+              setCheckoutOpen(false);
+              setCheckoutProtocol(undefined);
+            }}
           />
         )}
 

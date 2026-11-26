@@ -39,7 +39,7 @@ npm run dev
 # 3. Verificação estática de tipos (Frontend + Serverless API)
 npm run typecheck
 
-# 4. Execução da suíte de 17 testes automatizados (Vitest)
+# 4. Execução da suíte de testes automatizados (10 arquivos, 60 casos — Vitest)
 npm test
 
 # 5. Validação rigorosa de placeholders e dados provisórios

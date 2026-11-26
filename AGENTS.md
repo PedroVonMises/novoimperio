@@ -1,0 +1,94 @@
+# AGENTS.md — A.C.S.E.G.R.E.S. Novo Império
+
+Instruções de sistema para agentes de código (Claude Code, Codex, Cursor, Copilot) que trabalham no site oficial da agremiação. Arquivo único, commands-first, progressivo. Fonte da verdade: README.md + docs/ARCHITECTURE.md.
+
+## Contexto do projeto
+
+Site oficial da **A.C.S.E.G.R.E.S. Novo Império** (Caratoíra, Vitória–ES), 7× campeã do Grupo Especial, fundação 20/12/1956, 70 anos da Família Imperiana, enredo 2027: *"O Império da Arte Desce o Morro"* (carnavalesco Cahê Rodrigues, desfile 30/01/2027, 22h00, Sambão do Povo). SPA React 19 + Vite 6 + TypeScript 5.8 com camada serverless (Vercel Functions) para checkout, pagamentos e telemetria.
+
+## Comandos (commands-first)
+
+Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
+
+| Comando | O que faz | Quando usar |
+|---|---|---|
+| `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
+| `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
+| `npm test` | Vitest (10 arquivos de teste, 60 casos passando) | Após alterar src/ ou tests/ |
+| `npm run check:prod` | `scripts/check-placeholders.mjs --strict` | Antes de build/deploy; bloqueia placeholders |
+| `npm run build` | check:prod + typecheck + vite build | Pipeline de produção |
+| `npm run preview` | Visualiza dist/ localmente | Após build |
+
+## Stack e convenções
+
+- **React 19** (funcionais + hooks), **TypeScript strict**, **Vite 6** (ESM).
+- Animações: **Motion** (`^14.14.0`), `@formkit/auto-animate`, `canvas-confetti`.
+- Ícones: **lucide-react** (substitua `<Star />` por `PavilionStar.tsx` próprio em `src/components/ui/`).
+- Testes: **Vitest** + `@testing-library/react` + `@testing-library/jest-dom`, pasta `tests/`.
+- Estilos: CSS modular em `src/styles/` (`tokens.css`, `base.css`, `layout.css`, `controls.css`, `sections.css`, `senior.css`, `samba-player.css`, `history-stars.css`).
+- Dados: `src/data/` (alas, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM).
+- Hooks: `src/hooks/` (`useCostumeCheckout`, `useDialogFocusTrap`, `useSeniorMode`).
+- API: `api/` (6 rotas Vercel Functions: checkout/create, checkout/status, webhooks/payment, analytics/event, analytics/summary, analytics/cron-snapshot) + `api/_lib/`.
+
+## Estrutura de pastas (padrão do projeto)
+
+```
+src/
+  main.tsx          # ponto de montagem React 19
+  App.tsx           # raiz, orquestra seções e modais
+  components/
+    flows/          # modais e fluxos (checkout 4 etapas, lightbox, RSVP, etc.)
+    layout/         # SiteHeader, SiteFooter
+    sections/       # 7 seções: Hero, Enredo2027, AlasShowcase, Orquestra, HistoryTimeline, QuadraCommunity, EditorialNews
+    ui/             # ActionButton, BrandCrest, PavilionStar, ProtocolQr, SambaAudioPlayer, SectionShell, WhatsAppFloat
+  data/             # alas, heritage, news, placeholders
+  hooks/            # useCostumeCheckout, useDialogFocusTrap, useSeniorMode
+  styles/           # tokens, base, layout, controls, sections, senior, samba-player, history-stars
+  utils/            # celebrate, phones, qrcode, referral
+api/                # 6 serverless routes + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
+shared/             # costumeCatalog.ts (preços/cotas autoritativos)
+tests/              # Vitest (10 arquivos, 60 testes: analytics-and-kpi, catalog, checkout-and-webhooks, checkoutModal, costumeLightbox, dialogFocusTrap, history-stars, protocolQr, quadraRsvp, seniorMode) + tests/e2e/ (Playwright)
+docs/               # ARCHITECTURE.md
+scripts/            # check-placeholders.mjs (guard de production)
+```
+
+## Regras de código
+
+- **TypeScript strict**: sem `any`, tipos explícitos em interfaces e retornos de função.
+- **Componentes React funcionais** com PascalCase; arquivo por componente; `src/components/ui/` para atômicos.
+- **Acessibilidade**: `aria-label`, `aria-pressed`, `aria-expanded`, `aria-hidden="true"` em ícones decorativos; respeite `useReducedMotion()` (animações zeradas no Modo Sênior e `prefers-reduced-motion`).
+- **Contraste semântico**: azul `#1769B2`/`#3196CE` para confirmar/avançar; rosa `#FF69B4` estritamente para cancelar/voltar/fechar; base monocromática `#121212` / `#F3F2F7`.
+- **Modo Sênior (`useSeniorMode`)**: escala 120%, alvos de toque >= 56px, animações zeradas, fundo claro de alto contraste.
+- **Não commite** `.env` (use `.env.example`); não push sem revisão do Pedro (merge na `main` é exclusivo humano).
+
+## Guard de produção (`check:prod`)
+
+Bloqueia deploy se encontrar:
+- WhatsApp provisório `(27) 99999-0000` em `src/data/placeholders.ts`
+- E-mails `.example` em `src/data/placeholders.ts`
+- Alas com `isPlaceholderPrice: true` em `shared/costumeCatalog.ts`
+
+Nunca invente preços, contatos ou datas. Dados provisórios ficam em `placeholders.ts` com `data-assumed="true"`; aguarde confirmação da diretoria.
+
+## Anti-patternes a evitar
+
+- Arquivo muito longo; instruções vagas sem caminho de arquivo.
+- Não commitar o AGENTS.md; não manter atualizado com o código real.
+- Editar `sections.css`, `samba-player.css`, `controls.css` ou `senior.css` em paralelo com outra worktree (conflito garantido — use worktrees isoladas por branch `feat/*`).
+- Importar `AlaRegistrationModal.tsx` (órfão, não está em `App.tsx`).
+
+## Progressive disclosure
+
+Este arquivo cobre o essencial para começar. Detalhes completos estão em `README.md` (visão geral, variáveis de ambiente, como rodar) e `docs/ARCHITECTURE.md` (mapa de pastas, contratos de dados, diagrama Mermaid, fluxo de pagamento). Consulte-os conforme necessário.
+
+## Memoria, skills e ecossistema OpenBot
+
+- **Segundo cerebro**: `C:\Users\HP\second-brain` (Obsidian, AI-first, wikilinks, frontmatter, pastas Daily/Projects/Knowledge/Dev Logs/Decisions/Boards/OKRs/People/). Notas AI-first registram decisoes, dev logs e diario de operacoes do projeto.
+- **Skills locais**: 2 skills instaladas e registradas (QA Pipeline Novo Imperio com Vitest + typecheck + check:prod; Sincronizar logs do Novo Imperio para o second-brain, formato AI-first). `computer_use` built-in mantido para automacao de browser/desktop.
+- **Plugins MCP**: OpenBot integra com servidores MCP; `computer_use` built-in para automacao de browser/desktop. OpenBot Marketplace (tabs Agents, Plugins, Skills) existe, mas catalogo de skills locais ainda nao esta populado para o time.
+- **Comparacao com concorrentes**: veja `C:\Users\HP\OpenBot\Shared\comparacao-setup-agentes-concorrentes.md` (Ana, 2026-11-25) para analise contra Cursor, Claude Code, Copilot, Codex, Windsurf/Devin, Replit e sistemas de memoria (mem0, LangMem, Graphiti, Zep, Letta).
+- **Gaps identificados**: skills locais em Rubens/Junior Dev/QA resolvidas (2 skills instaladas); memoria duravel aproveitada via segundo cerebro Obsidian AI-first (`C:\Users\HP\second-brain`); marketplace de skills populado com as 2 skills propias do time. Mateus manter AGENTS.md atualizado e estruturar notas AI-first no segundo cerebro.
+
+## Registro no second-brain
+
+Dev Log `2026-11-25 - Novo Imperio AGENTS.md instrucao sistema` e Dev Log `2026-11-25 - Novo Imperio frontend anti-slop and roadmap plan` (pasta `Dev Logs/` do vault `C:\Users\HP\second-brain`).

@@ -151,11 +151,35 @@ export function CheckoutStepCharge({
         </div>
       )}
 
+      {((charge.method === 'PIX' && !charge.pixPayload) ||
+        (charge.method === 'BOLETO' && !charge.boletoLine)) &&
+        charge.checkoutUrl && (
+          <div className="pix-qr-box">
+            <p style={{ fontWeight: 700, textAlign: 'center' }}>
+              Cobrança segura via {charge.provider === 'infinitepay' ? 'InfinitePay' : 'gateway oficial'} pronta para pagamento no{' '}
+              {charge.method === 'PIX' ? 'Pix' : 'Boleto'}.
+            </p>
+            <a
+              href={charge.checkoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ni-btn ni-btn--confirm"
+              style={{ width: '100%', minHeight: '56px' }}
+            >
+              Abrir Tela Segura de Pagamento ({charge.method === 'PIX' ? 'Pix' : 'Boleto'})
+            </a>
+            <p className="muted" style={{ fontSize: '0.875rem', textAlign: 'center' }}>
+              Ao concluir o pagamento e voltar para esta página, seu comprovante de retirada será atualizado automaticamente.
+            </p>
+          </div>
+        )}
+
       {charge.method === 'CREDIT_CARD' && (
         <div className="pix-qr-box">
           <p style={{ fontWeight: 700, textAlign: 'center' }}>
             Cobrança segura no Cartão ({installments}× de{' '}
-            {formatBrl(charge.amountBrl / installments)}) preparada via Asaas.
+            {formatBrl(charge.amountBrl / installments)}) preparada via{' '}
+            {charge.provider === 'infinitepay' ? 'InfinitePay' : 'Asaas'}.
           </p>
           {charge.checkoutUrl ? (
             <a
