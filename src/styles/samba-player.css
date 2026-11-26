@@ -462,3 +462,85 @@ html[data-senior='true'] .samba-deck__disc {
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   DARK THEME VARIANT — full obsidian listening deck, AA/AAA contrast preserved
+   ========================================================================== */
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck--playing {
+  box-shadow: var(--shadow-card-dark);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck--playing .samba-deck__topbar {
+  border-bottom-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__topbar,
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__console {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__kicker {
+  color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__tempo {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__meter-bar {
+  background-color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__refrain {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__credits {
+  border-top-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-obsidian-muted);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__credits strong {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__play-btn {
+  border-color: var(--ni-royal);
+  background-color: var(--ni-royal);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__play-btn:hover {
+  background-color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__scrubber-meta {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__track-rail {
+  background-color: rgba(243, 242, 247, 0.14);
+  border-color: rgba(243, 242, 247, 0.28);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__mute-btn {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__mute-btn:hover {
+  border-color: var(--ni-alabaster);
+  color: var(--ni-alabaster);
+}

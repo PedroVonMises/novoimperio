@@ -1,9 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { BrandCrest } from '../src/components/ui/BrandCrest';
 import { SiteHeader } from '../src/components/layout/SiteHeader';
 import { SiteFooter } from '../src/components/layout/SiteFooter';
+import { ThemeProvider } from '../src/hooks/useThemeMode';
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 describe('BrandCrest, SiteHeader e SiteFooter (logos 5:4)', () => {
   it('renderiza BrandCrest na variante header com dimensões 85x68 e classe brand-crest-img--header', () => {
@@ -60,5 +65,58 @@ describe('BrandCrest, SiteHeader e SiteFooter (logos 5:4)', () => {
     expect(watermark).toHaveAttribute('aria-hidden', 'true');
     expect(watermark).toHaveAttribute('width', '600');
     expect(watermark).toHaveAttribute('height', '480');
+  });
+
+  it('renderiza header e footer com polaridade clara por padrão', () => {
+    const { container } = render(
+      <>
+        <SiteHeader
+          onOpenCheckout={vi.fn()}
+          seniorMode={false}
+          highContrastLight={false}
+          onToggleSeniorMode={vi.fn()}
+          onToggleHighContrastLight={vi.fn()}
+        />
+        <SiteFooter onOpenRegistration={vi.fn()} onOpenRsvp={vi.fn()} />
+      </>,
+    );
+    expect(container.querySelector('header.site-header')).toHaveAttribute(
+      'data-polarity',
+      'light',
+    );
+    expect(container.querySelector('footer.site-footer')).toHaveAttribute(
+      'data-polarity',
+      'light',
+    );
+    expect(
+      container.querySelector('header.site-header .brand-crest-img--header'),
+    ).not.toHaveClass('brand-crest-img--dark');
+  });
+
+  it('header e footer seguem o tema escuro persistido', () => {
+    window.localStorage.setItem('ni_theme_mode', 'dark');
+    const { container } = render(
+      <ThemeProvider>
+        <SiteHeader
+          onOpenCheckout={vi.fn()}
+          seniorMode={false}
+          highContrastLight={false}
+          onToggleSeniorMode={vi.fn()}
+          onToggleHighContrastLight={vi.fn()}
+        />
+        <SiteFooter onOpenRegistration={vi.fn()} onOpenRsvp={vi.fn()} />
+      </ThemeProvider>,
+    );
+    expect(container.querySelector('header.site-header')).toHaveAttribute(
+      'data-polarity',
+      'dark',
+    );
+    expect(container.querySelector('footer.site-footer')).toHaveAttribute(
+      'data-polarity',
+      'dark',
+    );
+    expect(
+      container.querySelector('header.site-header .brand-crest-img--header'),
+    ).toHaveClass('brand-crest-img--dark');
   });
 });

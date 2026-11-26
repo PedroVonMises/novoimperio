@@ -150,26 +150,30 @@ describe('HistoryTimelineSection (baseline restaurada a0d9ad5 com PavilionStar)'
     expect(STARS_CSS).not.toContain('.quadra-institutional');
   });
 
-  it('não usa --ni-rose nem #FF69B4 nas estrelas ou halos (estritamente azul cerulean/royal)', () => {
-    expect(STARS_CSS).not.toMatch(/--ni-rose/i);
-    expect(STARS_CSS).not.toMatch(/#ff69b4/i);
-    expect(STARS_CSS).not.toMatch(/255,\s*105,\s*180/);
-    expect(STAR_SRC).not.toMatch(/--ni-rose/i);
-    expect(STAR_SRC).not.toMatch(/#ff69b4/i);
-
-    expect(STARS_CSS).toContain('var(--ni-cerulean)');
+  it('usa Rosa Choque nos títulos/estrelas e azul na tag ATUAL', () => {
+    expect(STARS_CSS).toContain('--ni-rose-contrast');
+    expect(STARS_CSS).toContain('#D11474');
+    expect(STARS_CSS).toContain('var(--ni-rose)');
+    expect(STARS_CSS).toContain('rgba(255, 105, 180');
     expect(STARS_CSS).toContain('var(--ni-royal)');
+    expect(STARS_CSS).toContain('var(--ni-cerulean)');
+    expect(STARS_CSS).toMatch(/#historia[^{]*\.history-row__badge[\s\S]{0,120}var\(--ni-royal\)/);
+    expect(STARS_CSS).toMatch(/\[data-theme='dark'\][\s\S]{0,400}var\(--ni-cerulean\)/);
   });
 
-  it('não contém giro de 360° nem rotate: 360 na animação', () => {
-    expect(SECTION_SRC).not.toMatch(/360deg/);
-    expect(SECTION_SRC).not.toMatch(/rotate:\s*360/);
-    expect(STAR_SRC).not.toMatch(/360deg/);
-    expect(STAR_SRC).not.toMatch(/rotate:\s*360/);
+  it('gira a estrela ativa 360° com scale 1.15 em 0.65s e mantém reduced-motion', () => {
+    expect(STAR_SRC).toContain('rotate: active ? 360 : 0');
+    expect(STAR_SRC).toContain('scale: active ? 1.15 : 1');
+    expect(STAR_SRC).toContain('duration: 0.65');
 
-    render(<HistoryTimelineSection />);
-    const chevron = document.querySelector('.history-row__chevron');
-    expect(chevron?.getAttribute('style') ?? '').not.toContain('rotate(360');
+    const { unmount } = render(<PavilionStar active />);
+    expect(document.querySelector('.pavilion-star--active')).not.toBeNull();
+    unmount();
+
+    setReducedMotion(true);
+    const { unmount: unmountReduced } = render(<PavilionStar active />);
+    expect(document.querySelector('.pavilion-star--active')).not.toBeNull();
+    unmountReduced();
   });
 
   it('importa e respeita useReducedMotion() (movimento normal e reduzido)', () => {

@@ -9,8 +9,10 @@ import {
 } from 'motion/react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { FestiveScrollProgress } from '../ui/MotionPrimitives';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
+import { useTheme } from '../../hooks/useThemeMode';
 
 interface SiteHeaderProps {
   onOpenCheckout: () => void;
@@ -18,6 +20,7 @@ interface SiteHeaderProps {
   highContrastLight: boolean;
   onToggleSeniorMode: () => void;
   onToggleHighContrastLight: () => void;
+  onToggleTheme?: () => void;
 }
 
 const NAV_LINKS = [
@@ -35,7 +38,9 @@ export function SiteHeader({
   highContrastLight,
   onToggleSeniorMode,
   onToggleHighContrastLight,
+  onToggleTheme,
 }: SiteHeaderProps) {
+  const { theme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
@@ -52,7 +57,7 @@ export function SiteHeader({
   return (
     <>
       <header
-        data-polarity="dark"
+        data-polarity={theme}
         className={`site-header ${scrolled ? 'site-header--scrolled' : ''}`.trim()}
       >
         <div className="wrap site-header__inner">
@@ -61,7 +66,7 @@ export function SiteHeader({
             className="site-header__brand"
             aria-label="A.C.S.E.G.R.E.S. Novo Império - Ir para o início"
           >
-            <BrandCrest variant="header" polarity="dark" />
+            <BrandCrest variant="header" polarity={theme} />
           </a>
 
           <nav className="site-nav" aria-label="Navegação principal">
@@ -73,6 +78,7 @@ export function SiteHeader({
           </nav>
 
           <div className="site-header__actions">
+            <ThemeToggle seniorMode={seniorMode} onToggle={onToggleTheme} />
             <button
               type="button"
               className="senior-toggle-btn"
@@ -152,7 +158,7 @@ export function SiteHeader({
             role="dialog"
             aria-modal="true"
             aria-label="Menu principal"
-            data-polarity="dark"
+            data-polarity={theme}
             className="mobile-drawer"
             tabIndex={-1}
             initial={shouldReduceMotion ? false : { opacity: 0, x: '100%' }}
@@ -162,7 +168,7 @@ export function SiteHeader({
           >
             <div>
               <div className="mobile-drawer__head">
-                <BrandCrest variant="compact" polarity="dark" />
+                <BrandCrest variant="compact" polarity={theme} />
                 <ActionButton
                   intent="cancel"
                   size="sm"

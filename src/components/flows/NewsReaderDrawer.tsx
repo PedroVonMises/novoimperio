@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
+import { useTheme } from '../../hooks/useThemeMode';
 import type { EditorialHighlight } from '../../data/news';
 
 interface NewsReaderDrawerProps {
@@ -14,6 +15,7 @@ export function NewsReaderDrawer({
   onClose,
   onTriggerAction,
 }: NewsReaderDrawerProps) {
+  const { theme } = useTheme();
   const dialogRef = useDialogFocusTrap(Boolean(article), onClose);
 
   if (!article) return null;
@@ -21,7 +23,7 @@ export function NewsReaderDrawer({
   return (
     <div
       className="ni-backdrop"
-      data-polarity="dark"
+      data-polarity={theme}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -66,9 +68,7 @@ export function NewsReaderDrawer({
             />
           </div>
 
-          <p className="t-lead" style={{ color: 'var(--ni-alabaster)' }}>
-            {article.summary}
-          </p>
+          <p className="t-lead">{article.summary}</p>
 
           {article.body.map((paragraph, index) => (
             <p key={index} className="muted" style={{ fontSize: '0.96875rem', lineHeight: 1.7 }}>

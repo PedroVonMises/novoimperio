@@ -10,7 +10,7 @@ interface EditorialNewsSectionProps {
 
 export function EditorialNewsSection({ onSelectArticle }: EditorialNewsSectionProps) {
   return (
-    <SectionShell id="noticias" polarity="dark" ariaLabelledBy="noticias-heading">
+    <SectionShell id="noticias" ariaLabelledBy="noticias-heading">
       <ScrollReveal>
         <div className="section-head">
           <div className="section-head__copy">

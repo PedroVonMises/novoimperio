@@ -1018,3 +1018,186 @@ html[data-senior-light='true'] .share-payer-box {
     break-inside: avoid;
   }
 }
+
+/* ==========================================================================
+   THEME COEXISTENCE — senior controls and light dialogs in dark mode
+   ========================================================================== */
+.site-header[data-polarity='light'] .senior-toggle-btn {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: var(--ni-alabaster-border-strong);
+  color: var(--ni-obsidian);
+}
+
+.site-header[data-polarity='light'] .senior-toggle-btn:hover {
+  border-color: var(--ni-royal);
+  color: var(--ni-royal);
+}
+
+.site-header[data-polarity='light'] .senior-toggle-btn[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: #FFFFFF;
+}
+
+.site-header[data-polarity='dark'] .senior-toggle-btn {
+  background-color: rgba(243, 242, 247, 0.06);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+.site-header[data-polarity='dark'] .senior-toggle-btn:hover {
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+}
+
+.site-header[data-polarity='dark'] .senior-toggle-btn[aria-pressed='true'] {
+  background-color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .senior-toggle-btn {
+  background-color: #FFFFFF;
+  border-color: var(--ni-obsidian);
+  color: var(--ni-obsidian);
+}
+
+/* Light dialogs remain readable when the active theme is dark. QR surfaces stay white. */
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light {
+  background-color: var(--ni-obsidian-surface);
+  color: var(--ni-alabaster);
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-modal__head,
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-modal__foot {
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option,
+html[data-theme='dark']:not([data-senior-light='true']) .size-tile,
+html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card,
+html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card--active,
+html[data-theme='dark']:not([data-senior-light='true']) .cart-item-card,
+html[data-theme='dark']:not([data-senior-light='true']) .share-payer-box,
+html[data-theme='dark']:not([data-senior-light='true']) .checkout-ref-badge,
+html[data-theme='dark']:not([data-senior-light='true']) .cnpj-verify-box,
+html[data-theme='dark']:not([data-senior-light='true']) .checkout-wa-lifeline {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .cart-item-card__title,
+html[data-theme='dark']:not([data-senior-light='true']) .cart-summary-list__row,
+html[data-theme='dark']:not([data-senior-light='true']) .share-payer-preview__text {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-wrap,
+html[data-theme='dark']:not([data-senior-light='true']) .share-payer-preview {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-table {
+  background-color: var(--ni-obsidian-elevated);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-table th {
+  background-color: var(--ni-obsidian-surface);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-table td,
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-table th {
+  border-bottom-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__item,
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__protocol-box,
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__pickup {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__head,
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__section {
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__meta-label,
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__meta-value,
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__section-title,
+html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__item-price {
+  color: var(--ni-alabaster);
+}
+
+/* QR codes must stay camera-readable in both themes. */
+html[data-theme='dark'] .pix-qr-box,
+html[data-theme='dark'] .withdrawal-voucher__qr-wrap {
+  background-color: #FFFFFF;
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+html[data-theme='dark'] .pix-qr-box *,
+html[data-theme='dark'] .withdrawal-voucher__qr-wrap * {
+  color: var(--ni-obsidian);
+}
+
+/* Anti-scam WhatsApp sheet under dark theme. */
+html[data-theme='dark']:not([data-senior-light='true']) .wa-sheet {
+  background-color: var(--ni-obsidian-surface);
+  color: var(--ni-alabaster);
+  border-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .wa-trust-box {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-whatsapp);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .wa-sheet__foot {
+  border-top-color: var(--ni-obsidian-border-strong);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .wa-sheet__foot .muted {
+  color: var(--ni-obsidian-muted);
+}
+
+/* Fundo claro de alto contraste keeps its AAA white contract. */
+html[data-senior-light='true'] .ni-modal,
+html[data-senior-light='true'] .wa-sheet,
+html[data-senior-light='true'] .pix-qr-box,
+html[data-senior-light='true'] .withdrawal-voucher__qr-wrap {
+  background-color: #FFFFFF;
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+/* 320px senior header: keep the "Texto Maior: Ligado" label visible without overflow. */
+@media (max-width: 359px) {
+  html[data-senior='true'] .site-header .brand-crest-img--header {
+    height: 48px;
+  }
+
+  html[data-senior='true'] .site-header .senior-toggle-btn {
+    padding: 0 2px;
+    gap: 0;
+    font-size: 0.625rem;
+  }
+
+  html[data-senior='true'] .site-header .senior-toggle-btn > svg {
+    display: none;
+  }
+}

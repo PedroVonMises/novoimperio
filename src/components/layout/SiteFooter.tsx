@@ -3,6 +3,7 @@ import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
 import { PLACEHOLDER_CONTACTS, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
+import { useTheme } from '../../hooks/useThemeMode';
 
 interface SiteFooterProps {
   onOpenRegistration: () => void;
@@ -10,8 +11,9 @@ interface SiteFooterProps {
 }
 
 export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) {
+  const { theme } = useTheme();
   return (
-    <footer data-polarity="dark" className="site-footer">
+    <footer data-polarity={theme} className="site-footer">
       <img
         src="/assets/brand/logo-real.png"
         alt=""
@@ -25,7 +27,7 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
       <div className="wrap">
         <div className="site-footer__grid">
           <div className="site-footer__col">
-            <BrandCrest polarity="dark" />
+            <BrandCrest polarity={theme} />
             <p className="muted" style={{ fontSize: '0.9375rem', marginTop: '8px' }}>
               Fundada em {SCHOOL_IDENTITY.foundedDate} ({SCHOOL_IDENTITY.originName}).{' '}
               {SCHOOL_IDENTITY.titlesCount}× campeã do Grupo Especial do Carnaval de Vitória.

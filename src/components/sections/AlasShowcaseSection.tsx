@@ -87,7 +87,7 @@ export function AlasShowcaseSection({
   const hasActiveFilter = selectedCategory !== 'Todas';
 
   return (
-    <SectionShell id="alas" polarity="dark" ariaLabelledBy="alas-heading">
+    <SectionShell id="alas" ariaLabelledBy="alas-heading">
       <ScrollReveal>
         <div className="section-head">
           <div className="section-head__copy">

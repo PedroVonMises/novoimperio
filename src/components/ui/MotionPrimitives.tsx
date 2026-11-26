@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { type ReactNode } from 'react';
 import {
   LazyMotion,
   MotionConfig,
@@ -80,51 +79,46 @@ const MARQUEE_PHRASES: readonly string[] = [
 
 interface MarqueeSequenceProps {
   duplicate?: boolean;
+  groupIndex: number;
 }
 
-function MarqueeSequence({ duplicate = false }: MarqueeSequenceProps) {
+function MarqueeSequence({ duplicate = false, groupIndex }: MarqueeSequenceProps) {
   return (
     <ul className="festive-marquee__group" aria-hidden={duplicate || undefined}>
-      {MARQUEE_PHRASES.map((phrase) => (
-        <li key={phrase} className="festive-marquee__item">
-          <span>{phrase}</span>
-          <span className="festive-marquee__star" aria-hidden="true">
-            ✦
-          </span>
-        </li>
-      ))}
+      {MARQUEE_PHRASES.map((phrase, idx) => {
+        const accent =
+          (groupIndex * MARQUEE_PHRASES.length + idx) % 2 === 1 ? 'rose' : 'cerulean';
+        return (
+          <li key={phrase} className="festive-marquee__item">
+            <span>{phrase}</span>
+            <span
+              className={`festive-marquee__star festive-marquee__star--${accent}`}
+              aria-hidden="true"
+            >
+              ✦
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
 export function FestiveMarquee() {
-  const [paused, setPaused] = useState(false);
-
   return (
     <div
       role="region"
-      data-polarity="dark"
-      data-paused={paused ? 'true' : 'false'}
       className="festive-marquee"
       aria-label="Destaques dos 70 anos da Novo Império"
     >
       <div className="festive-marquee__viewport">
         <div className="festive-marquee__track">
-          <MarqueeSequence key="primary" />
-          <MarqueeSequence key="dup-1" duplicate />
-          <MarqueeSequence key="dup-2" duplicate />
-          <MarqueeSequence key="dup-3" duplicate />
+          <MarqueeSequence key="primary" groupIndex={0} />
+          <MarqueeSequence key="dup-1" groupIndex={1} duplicate />
+          <MarqueeSequence key="dup-2" groupIndex={2} duplicate />
+          <MarqueeSequence key="dup-3" groupIndex={3} duplicate />
         </div>
       </div>
-      <button
-        type="button"
-        className="festive-marquee__pause"
-        aria-pressed={paused}
-        aria-label={paused ? 'Retomar movimento da faixa' : 'Pausar movimento da faixa'}
-        onClick={() => setPaused((prev) => !prev)}
-      >
-        {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-      </button>
     </div>
   );
 }
