@@ -16,8 +16,8 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
         src="/assets/brand/logo-real.png"
         alt=""
         aria-hidden="true"
-        width={420}
-        height={320}
+        width={600}
+        height={480}
         className="site-footer__watermark"
         loading="lazy"
       />

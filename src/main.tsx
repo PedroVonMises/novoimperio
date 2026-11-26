@@ -13,6 +13,7 @@ import './styles/layout.css';
 import './styles/controls.css';
 import './styles/sections.css';
 import './styles/senior.css';
+import './styles/marquee.css';
 
 import { App } from './App';
 

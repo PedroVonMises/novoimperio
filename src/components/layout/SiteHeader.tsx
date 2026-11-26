@@ -56,8 +56,12 @@ export function SiteHeader({
         className={`site-header ${scrolled ? 'site-header--scrolled' : ''}`.trim()}
       >
         <div className="wrap site-header__inner">
-          <a href="#inicio" aria-label="A.C.S.E.G.R.E.S. Novo Império - Ir para o início">
-            <BrandCrest compact polarity="dark" />
+          <a
+            href="#inicio"
+            className="site-header__brand"
+            aria-label="A.C.S.E.G.R.E.S. Novo Império - Ir para o início"
+          >
+            <BrandCrest variant="header" polarity="dark" />
           </a>
 
           <nav className="site-nav" aria-label="Navegação principal">
@@ -158,7 +162,7 @@ export function SiteHeader({
           >
             <div>
               <div className="mobile-drawer__head">
-                <BrandCrest compact polarity="dark" />
+                <BrandCrest variant="compact" polarity="dark" />
                 <ActionButton
                   intent="cancel"
                   size="sm"
