@@ -76,7 +76,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       return;
     }
 
-    if (stored.status === 'PAID') {
+    if (stored.status === 'PAID' || stored.status === 'CANCELLED') {
       res.status(200).json({
         orderId: stored.orderId,
         protocol: stored.protocol,

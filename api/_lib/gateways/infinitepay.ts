@@ -38,8 +38,10 @@ export const infinitePayProvider: PaymentProvider = {
       throw new Error('INFINITEPAY_HANDLE não configurado no servidor.');
     }
 
-    // Token is validated via x-webhook-token header or query param, NOT in URL
-    const webhookUrl = `${siteUrl}/api/webhooks/payment`;
+    // Token is validated via x-webhook-token header (or Bearer/query fallback when proxied), NOT embedded in URL.
+    // Set INFINITEPAY_WEBHOOK_URL when routing callbacks through an authenticating proxy that injects x-webhook-token.
+    const webhookUrl =
+      getEnv('INFINITEPAY_WEBHOOK_URL')?.trim() || `${siteUrl}/api/webhooks/payment`;
 
     const response = await fetch(
       'https://api.infinitepay.io/invoices/public/checkout/links',

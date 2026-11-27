@@ -55,7 +55,7 @@ export function CheckoutStepCharge({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="cnpj-verify-box">
-        <p style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, color: 'var(--ni-royal)' }}>
+        <p className="cnpj-verify-box__title">
           <ShieldCheck size={20} aria-hidden="true" />
           Confira antes de pagar (Segurança Anti-Golpe)
         </p>

@@ -514,3 +514,12 @@ html[data-senior-light='true'] .theme-toggle-btn:focus-visible {
     width: 100%;
   }
 }
+
+@media (max-width: 359px) {
+  .ni-btn {
+    white-space: normal;
+    text-align: center;
+    max-width: 100%;
+    padding: 10px 14px;
+  }
+}

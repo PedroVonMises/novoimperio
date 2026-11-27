@@ -47,7 +47,10 @@ export function useSeniorMode() {
 
   const toggleSeniorMode = useCallback(() => {
     setSeniorMode((prev) => !prev);
-  }, []);
+    if (seniorMode) {
+      setHighContrastLight(false);
+    }
+  }, [seniorMode]);
 
   const toggleHighContrastLight = useCallback(() => {
     setHighContrastLight((prev) => !prev);

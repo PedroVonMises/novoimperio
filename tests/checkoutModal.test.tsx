@@ -136,4 +136,29 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     );
     expect(screen.getByText(/NI2027-DEMO\d{4}/)).toBeInTheDocument();
   });
+
+  it('mantém o foco em #buyer-name ao digitar "Ana Maria" tecla por tecla sem abrir .discard-guard', () => {
+    render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+
+    const nameInput = document.getElementById('buyer-name') as HTMLInputElement;
+    expect(nameInput).not.toBeNull();
+    nameInput.focus();
+    expect(document.activeElement).toBe(nameInput);
+
+    for (const ch of 'Ana Maria') {
+      const active = document.activeElement as HTMLElement;
+      fireEvent.keyDown(active, { key: ch });
+      if (active === nameInput) {
+        fireEvent.change(nameInput, { target: { value: nameInput.value + ch } });
+      } else if (ch === ' ' && active.tagName === 'BUTTON') {
+        fireEvent.click(active);
+      }
+      fireEvent.keyUp(active, { key: ch });
+    }
+
+    expect(document.activeElement).toBe(nameInput);
+    expect(nameInput.value).toBe('Ana Maria');
+    expect(document.querySelector('.discard-guard')).toBeNull();
+  });
 });

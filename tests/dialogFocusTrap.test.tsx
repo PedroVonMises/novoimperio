@@ -65,4 +65,21 @@ describe('useDialogFocusTrap (armadilha de foco dos modais)', () => {
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(last);
   });
+
+  it('mantém o foco no campo atual quando a referência de onClose muda com o diálogo aberto e usa o callback mais recente no Escape', () => {
+    const firstOnClose = vi.fn();
+    const updatedOnClose = vi.fn();
+    const { rerender } = render(<FocusTrapHarness isOpen onClose={firstOnClose} />);
+
+    const middle = screen.getByTestId('focus-middle');
+    middle.focus();
+    expect(document.activeElement).toBe(middle);
+
+    rerender(<FocusTrapHarness isOpen onClose={updatedOnClose} />);
+    expect(document.activeElement).toBe(middle);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(firstOnClose).not.toHaveBeenCalled();
+    expect(updatedOnClose).toHaveBeenCalledTimes(1);
+  });
 });

@@ -467,7 +467,7 @@
 
 @media (max-width: 1023px) {
   .enredo-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
   }
 
@@ -802,7 +802,7 @@ html[data-senior-light='true'] .ala-stock-note > svg {
 
 @media (max-width: 900px) {
   .ocp-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
   }
 }
@@ -887,8 +887,11 @@ html[data-senior-light='true'] .history-row__star--active > svg {
   font-size: 1.25rem;
   color: var(--ni-alabaster);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .history-row__badge {
@@ -1124,7 +1127,7 @@ html[data-senior='true'] .quadra-time-slot {
 
 @media (max-width: 900px) {
   .quadra-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
   }
 }
@@ -1556,12 +1559,24 @@ html[data-senior='true'] .lightbox-photo-tabs__btn {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transition: border-color var(--dur-fast) var(--ease-editorial);
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial);
+}
+
+.rsvp-event-option:hover {
+  border-color: var(--ni-royal);
+  background-color: var(--ni-alabaster);
 }
 
 .rsvp-event-option--selected {
   border-color: var(--ni-royal);
   box-shadow: inset 4px 0 0 var(--ni-royal);
+}
+
+.rsvp-event-option--selected:hover {
+  border-color: var(--ni-royal);
+  background-color: var(--ni-alabaster);
 }
 
 /* Dirty-Form Discard Guard (Pink Confirmation Strip) */
@@ -1573,6 +1588,11 @@ html[data-senior='true'] .lightbox-photo-tabs__btn {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.discard-guard__text {
+  font-weight: 700;
+  color: var(--ni-obsidian);
 }
 
 @media (max-width: 900px) {
@@ -1926,7 +1946,7 @@ html[data-senior-light='true'] .ocp-ledger__icon {
   border-color: var(--border-subtle);
 }
 
-/* --- Ultra-compact header must beat earlier modular rules --- */
+/* --- Ultra-compact header & 320px zero-overflow layout --- */
 @media (max-width: 359px) {
   html .site-header .wrap {
     padding-inline: 12px;
@@ -1938,6 +1958,38 @@ html[data-senior-light='true'] .ocp-ledger__icon {
 
   html .site-header__actions {
     gap: 6px;
+  }
+
+  .history-row {
+    grid-template-columns: 34px 60px minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .history-row__year {
+    font-size: 1.1875rem;
+  }
+
+  .history-row__badge {
+    max-width: 100%;
+    font-size: 0.625rem;
+    padding: 2px 7px;
+  }
+
+  .quadra-info,
+  .quadra-visit-form,
+  .quadra-schedule {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .quadra-visit-form {
+    padding: var(--space-4);
+  }
+
+  .quadra-cal-date-input {
+    min-width: 0;
+    width: 100%;
   }
 }
 
@@ -2168,4 +2220,27 @@ html[data-senior-light='true'] .ocp-ledger__row:hover .ocp-ledger__icon {
   background-color: var(--ni-cerulean);
   border-color: var(--ni-cerulean);
   color: var(--ni-obsidian);
+}
+
+/* --- Reduced transparency fallback (solid surfaces, zero backdrop blur) --- */
+@media (prefers-reduced-transparency: reduce) {
+  .site-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--ni-obsidian);
+  }
+
+  .site-header[data-polarity='light'] {
+    background-color: #FFFFFF;
+  }
+
+  .site-header[data-polarity='dark'] {
+    background-color: var(--ni-obsidian);
+  }
+
+  .ni-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: #121212;
+  }
 }

@@ -56,6 +56,12 @@ function AppContent() {
   const { theme, setTheme, toggleTheme } = useTheme();
 
   // Mutual exclusion: dark theme and high-contrast senior light cannot coexist.
+  useEffect(() => {
+    if (highContrastLight && theme === 'dark') {
+      setTheme('light');
+    }
+  }, [highContrastLight, theme, setTheme]);
+
   const handleToggleTheme = useCallback(() => {
     if (theme === 'light' && highContrastLight) {
       toggleHighContrastLight();
@@ -194,10 +200,7 @@ function AppContent() {
 
         <HistoryTimelineSection />
 
-        <QuadraCommunitySection
-          onOpenRsvp={() => setRsvpOpen(true)}
-          onInspectPhoto={handleInspectSingle}
-        />
+        <QuadraCommunitySection onInspectPhoto={handleInspectSingle} />
 
         <EditorialNewsSection onSelectArticle={setActiveArticle} />
       </main>
