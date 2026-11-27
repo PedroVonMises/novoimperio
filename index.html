@@ -1,16 +1,18 @@
 <!doctype html>
-<html lang="pt-BR" data-type="place" data-radius="sharp" data-theme="light">
+<html lang="pt-BR" data-radius="sharp" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <script>
       (function () {
         try {
+          var isSeniorLight = localStorage.getItem('ni_senior_light') === 'true';
           var saved = localStorage.getItem('ni_theme_mode');
           var dark =
-            saved === 'dark' ||
-            (saved !== 'light' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
+            !isSeniorLight &&
+            (saved === 'dark' ||
+              (saved !== 'light' &&
+                window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches));
           var theme = dark ? 'dark' : 'light';
           document.documentElement.dataset.theme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
@@ -19,9 +21,6 @@
       })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="page-type" content="place" />
-    <meta name="site-kind" content="other" />
-    <meta name="page-kind" content="place" />
     <meta name="theme-color" content="#FFFFFF" />
 
     <title>A.C.S.E.G.R.E.S. Novo Império - 70 Anos · Carnaval 2027 · Vitória-ES</title>
@@ -30,25 +29,36 @@
       content="Site oficial da A.C.S.E.G.R.E.S. Novo Império, fundada em 1956 em Caratoíra, Vitória-ES. Sete vezes campeã do Grupo Especial. Carnaval 2027: O Império da Arte Desce o Morro, por Cahê Rodrigues."
     />
 
-    <link rel="icon" type="image/png" href="/assets/brand/logo-real.png" />
-    <link rel="preload" as="image" href="/assets/cinema/hero-imperio-morro.webp" fetchpriority="high" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/assets/brand/logo-real.png" />
+    <link rel="canonical" href="https://novoimperio.org.br/" />
+    <link
+      rel="preload"
+      as="image"
+      href="/assets/cinema/hero-imperio-morro.webp"
+      imagesrcset="/assets/cinema/hero-imperio-morro-sm.webp 768w, /assets/cinema/hero-imperio-morro.webp 1440w"
+      imagesizes="100vw"
+      fetchpriority="high"
+    />
 
     <!-- Open Graph / Social -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="A.C.S.E.G.R.E.S. Novo Império" />
+    <meta property="og:url" content="https://novoimperio.org.br/" />
     <meta property="og:title" content="Novo Império - O Império da Arte Desce o Morro (Carnaval 2027)" />
     <meta
       property="og:description"
       content="Família Imperiana · 70 anos de história em Caratoíra, Vitória-ES · 7× Campeã do Grupo Especial · Orquestra Capixaba de Percussão."
     />
-    <meta property="og:image" content="/assets/cinema/hero-imperio-morro.webp" />
+    <meta property="og:image" content="https://novoimperio.org.br/assets/cinema/hero-imperio-morro.webp" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="A.C.S.E.G.R.E.S. Novo Império - Carnaval 2027" />
     <meta
       name="twitter:description"
       content="O Império da Arte Desce o Morro · 70 anos de história em Caratoíra, Vitória-ES."
     />
+    <meta name="twitter:image" content="https://novoimperio.org.br/assets/cinema/hero-imperio-morro.webp" />
 
     <script type="application/ld+json">
       {

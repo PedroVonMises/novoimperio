@@ -25,6 +25,8 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
       <div className="hero__media" aria-hidden="true">
         <img
           src="/assets/cinema/hero-imperio-morro.webp"
+          srcSet="/assets/cinema/hero-imperio-morro-sm.webp 768w, /assets/cinema/hero-imperio-morro.webp 1440w"
+          sizes="100vw"
           alt="Porta-estandarte da A.C.S.E.G.R.E.S. Novo Império em cenário teatral iluminado do morro"
           width={1440}
           height={810}
