@@ -58,4 +58,19 @@ describe('useSeniorMode (modo sênior da escola)', () => {
     expect(document.documentElement.dataset.senior).toBe('true');
     expect(document.documentElement.dataset.seniorLight).toBe('true');
   });
+
+  it('desativar o modo sênior limpa também o fundo claro de alto contraste (data-senior-light e localStorage)', () => {
+    render(<SeniorHarness />);
+    fireEvent.click(screen.getByTestId('toggle-senior'));
+    fireEvent.click(screen.getByTestId('toggle-light'));
+    expect(document.documentElement.dataset.senior).toBe('true');
+    expect(document.documentElement.dataset.seniorLight).toBe('true');
+    expect(window.localStorage.getItem('ni_senior_light')).toBe('true');
+
+    fireEvent.click(screen.getByTestId('toggle-senior'));
+    expect(document.documentElement.dataset.senior).toBeUndefined();
+    expect(document.documentElement.dataset.seniorLight).toBeUndefined();
+    expect(window.localStorage.getItem('ni_senior_mode')).toBe('false');
+    expect(window.localStorage.getItem('ni_senior_light')).toBe('false');
+  });
 });

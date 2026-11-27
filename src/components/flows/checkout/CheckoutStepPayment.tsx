@@ -1,5 +1,7 @@
-import { Barcode, CreditCard, QrCode } from 'lucide-react';
+import { Barcode, CreditCard } from 'lucide-react';
+import { PixIcon } from '../../ui/PaymentMethodsIcons';
 import { formatBrl } from '../../../data/alas';
+import '../../../styles/alas-social.css';
 import { ENREDO_2027 } from '../../../data/heritage';
 import { PLACEHOLDER_WHATSAPP } from '../../../data/placeholders';
 import type { PaymentMethod } from '../../../hooks/useCostumeCheckout';
@@ -65,7 +67,7 @@ export function CheckoutStepPayment({
           onClick={() => onSelectPaymentMethod('PIX')}
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-            <QrCode size={20} style={{ color: 'var(--ni-royal)' }} aria-hidden="true" />
+            <PixIcon size={20} className="payment-method-icon" />
             Pix: Aprovação na hora (Recomendado)
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>
@@ -82,7 +84,7 @@ export function CheckoutStepPayment({
           onClick={() => onSelectPaymentMethod('CREDIT_CARD')}
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-            <CreditCard size={20} style={{ color: 'var(--ni-royal)' }} aria-hidden="true" />
+            <CreditCard size={20} className="payment-method-icon" aria-hidden="true" />
             Cartão de Crédito (1× a 3×)
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>
@@ -116,7 +118,7 @@ export function CheckoutStepPayment({
           onClick={() => onSelectPaymentMethod('BOLETO')}
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-            <Barcode size={20} style={{ color: 'var(--ni-royal)' }} aria-hidden="true" />
+            <Barcode size={20} className="payment-method-icon" aria-hidden="true" />
             Boleto Bancário
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>

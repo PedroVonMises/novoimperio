@@ -10,7 +10,11 @@ import {
 } from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
 import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
-import { confirmReservation, releaseReservation } from '../_lib/inventoryStore.js';
+import {
+  confirmReservation,
+  releaseReservation,
+  restockConfirmedReservation,
+} from '../_lib/inventoryStore.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export function mapWebhookStatus(
@@ -227,9 +231,15 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         );
       }
     } else if (updated.status === 'CANCELLED' && updated.reservationId) {
-      await releaseReservation(updated.reservationId).catch((e) =>
-        console.error('[webhook/payment] Failed to release reservation:', e),
-      );
+      if (existing.status === 'PAID') {
+        await restockConfirmedReservation(updated.reservationId).catch((e) =>
+          console.error('[webhook/payment] Failed to restock confirmed reservation:', e),
+        );
+      } else {
+        await releaseReservation(updated.reservationId).catch((e) =>
+          console.error('[webhook/payment] Failed to release reservation:', e),
+        );
+      }
     }
 
     res.status(200).json({

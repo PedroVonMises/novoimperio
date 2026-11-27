@@ -9,6 +9,7 @@ import { HistoryTimelineSection } from './components/sections/HistoryTimelineSec
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
+import { BackToTopFloat } from './components/ui/BackToTopFloat';
 import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
@@ -55,6 +56,12 @@ function AppContent() {
   const { theme, setTheme, toggleTheme } = useTheme();
 
   // Mutual exclusion: dark theme and high-contrast senior light cannot coexist.
+  useEffect(() => {
+    if (highContrastLight && theme === 'dark') {
+      setTheme('light');
+    }
+  }, [highContrastLight, theme, setTheme]);
+
   const handleToggleTheme = useCallback(() => {
     if (theme === 'light' && highContrastLight) {
       toggleHighContrastLight();
@@ -193,10 +200,7 @@ function AppContent() {
 
         <HistoryTimelineSection />
 
-        <QuadraCommunitySection
-          onOpenRsvp={() => setRsvpOpen(true)}
-          onInspectPhoto={handleInspectSingle}
-        />
+        <QuadraCommunitySection onInspectPhoto={handleInspectSingle} />
 
         <EditorialNewsSection onSelectArticle={setActiveArticle} />
       </main>
@@ -207,6 +211,7 @@ function AppContent() {
       />
 
       {/* Persistent Large Accessible WhatsApp Button (Option A: #0E7A40 + Anti-Scam Assistance Sheet) */}
+      <BackToTopFloat suppressed={anyModalOpen} />
       <WhatsAppFloat suppressed={anyModalOpen} contextAlaId={checkoutAlaId} />
 
       <Suspense fallback={null}>

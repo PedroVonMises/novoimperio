@@ -172,7 +172,7 @@ export function CostumeLightbox({
 
           <div className="lightbox-cta-stack">
             <ActionButton
-              intent="confirm"
+              intent="purchase"
               onClick={() => {
                 onClose();
                 onReserveAla(item.alaId);

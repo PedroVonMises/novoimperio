@@ -82,7 +82,7 @@ export function NewsReaderDrawer({
             Fechar Leitura
           </ActionButton>
           <ActionButton
-            intent="confirm"
+            intent={article.ctaAction === 'register-ala' ? 'purchase' : 'confirm'}
             onClick={() => {
               const action = article.ctaAction;
               onClose();

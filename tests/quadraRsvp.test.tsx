@@ -12,6 +12,7 @@ vi.mock('../src/utils/celebrate', () => ({
 beforeEach(() => {
   document.body.innerHTML = '';
   window.localStorage.clear();
+  window.__niAnalytics = [];
 });
 
 describe('QuadraCommunitySection (formulário inline restaurado da a0d9ad5)', () => {
@@ -38,6 +39,38 @@ describe('QuadraCommunitySection (formulário inline restaurado da a0d9ad5)', ()
     expect(onInspectPhoto).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'quadra-noite-caratoira' }),
     );
+  });
+
+  it('mantém um dia e um horário selecionados e centraliza o CTA em .quadra-visit-form__actions', () => {
+    const { container } = render(<QuadraCommunitySection onInspectPhoto={vi.fn()} />);
+
+    const cta = screen.getByRole('button', { name: /Agendar Visita na Quadra/ });
+    expect(cta.closest('.quadra-visit-form__actions')).not.toBeNull();
+
+    const dateInput = container.querySelector<HTMLInputElement>('#quadra-custom-date');
+    expect(dateInput).not.toBeNull();
+    const initialDate = dateInput?.value;
+
+    const days = container.querySelectorAll<HTMLButtonElement>('.quadra-cal-day');
+    expect(days.length).toBeGreaterThan(1);
+    const anotherDay = Array.from(days).find(
+      (day) => day.getAttribute('aria-pressed') === 'false',
+    );
+    expect(anotherDay).toBeDefined();
+    fireEvent.click(anotherDay!);
+    expect(anotherDay).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelectorAll('.quadra-cal-day[aria-pressed="true"]')).toHaveLength(1);
+    expect(dateInput?.value).not.toBe(initialDate);
+
+    const slots = container.querySelectorAll<HTMLButtonElement>('.quadra-time-slot');
+    expect(slots.length).toBeGreaterThan(1);
+    const anotherSlot = Array.from(slots).find(
+      (slot) => slot.getAttribute('aria-pressed') === 'false',
+    );
+    expect(anotherSlot).toBeDefined();
+    fireEvent.click(anotherSlot!);
+    expect(anotherSlot).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelectorAll('.quadra-time-slot[aria-pressed="true"]')).toHaveLength(1);
   });
 
   it('valida dados incompletos e confirma agendamento inline salvando em localStorage', () => {
@@ -110,6 +143,30 @@ describe('QuadraRsvpModal (modal de 3 etapas restaurado da a0d9ad5 com e-mail)',
     expect(screen.getByText(/CÓDIGO QUADRA-\d{3}/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Concluir Agendamento/ })).toBeInTheDocument();
     expect(screen.queryByText(/Enviar Confirmação no WhatsApp/i)).toBeNull();
+
+    // Validação de persistência em localStorage (ni_quadra_leads com source: 'modal')
+    const leads = JSON.parse(window.localStorage.getItem('ni_quadra_leads') ?? '[]');
+    expect(leads).toHaveLength(1);
+    expect(leads[0].protocol).toMatch(/^QUADRA-\d{3}$/);
+    expect(leads[0].source).toBe('modal');
+    expect(leads[0].name).toBe('Carlos Henrique');
+    expect(leads[0].email).toBe('carlos@imperio.org');
+    expect(leads[0].guests).toBe(2);
+    expect(leads[0].eventId).toBe('ensaio-quadra-sabado');
+    expect(leads[0].eventTitle).toBe('Ensaio Geral da Família Imperiana & O.C.P.');
+    expect(leads[0].createdAt).toBeDefined();
+
+    // Validação de telemetria window.__niAnalytics
+    expect(window.__niAnalytics).toBeDefined();
+    const event = window.__niAnalytics?.find((e) => e.event === 'quadra_lead_submitted');
+    expect(event).toBeDefined();
+    expect(event?.payload).toEqual(
+      expect.objectContaining({
+        source: 'modal',
+        eventId: 'ensaio-quadra-sabado',
+        guests: 2,
+      }),
+    );
   });
 
   it('não avança com e-mail inválido na etapa 2', () => {

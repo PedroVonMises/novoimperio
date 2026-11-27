@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { ThemeProvider, useTheme } from '../src/hooks/useThemeMode';
@@ -11,6 +12,17 @@ vi.mock('motion/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('motion/react')>();
   return { ...actual, useReducedMotion: () => reducedMotionState.value };
 });
+
+type ThemeListener = (event: { matches: boolean }) => void;
+let darkDeviceMatches = false;
+let themeListeners: ThemeListener[] = [];
+
+function changeDeviceTheme(matches: boolean) {
+  darkDeviceMatches = matches;
+  act(() => {
+    themeListeners.forEach((listener) => listener({ matches }));
+  });
+}
 
 function ThemeHarness() {
   const { theme, isDark, toggleTheme, setTheme } = useTheme();
@@ -30,8 +42,33 @@ function ThemeHarness() {
 beforeEach(() => {
   window.localStorage.clear();
   reducedMotionState.value = false;
+  darkDeviceMatches = false;
+  themeListeners = [];
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.senior;
+
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)' ? darkDeviceMatches : false,
+      media: query,
+      onchange: null,
+      addEventListener: (_type: string, listener: ThemeListener) => {
+        themeListeners.push(listener);
+      },
+      removeEventListener: (_type: string, listener: ThemeListener) => {
+        themeListeners = themeListeners.filter((item) => item !== listener);
+      },
+      addListener: (listener: ThemeListener) => {
+        themeListeners.push(listener);
+      },
+      removeListener: (listener: ThemeListener) => {
+        themeListeners = themeListeners.filter((item) => item !== listener);
+      },
+      dispatchEvent: () => true,
+    }),
+  });
 
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!meta) {
@@ -43,7 +80,7 @@ beforeEach(() => {
 });
 
 describe('useThemeMode / ThemeProvider', () => {
-  it('starts in light mode on first access and never auto-enables dark', () => {
+  it('starts light on a light device with no saved preference and does not write localStorage', () => {
     render(
       <ThemeProvider>
         <ThemeHarness />
@@ -57,45 +94,78 @@ describe('useThemeMode / ThemeProvider', () => {
       'content',
       '#FFFFFF',
     );
-    expect(window.localStorage.getItem('ni_theme_mode')).toBe('light');
+    expect(window.localStorage.getItem('ni_theme_mode')).toBeNull();
   });
 
-  it('toggles dark -> light and updates dataset, theme-color and localStorage', () => {
+  it('starts dark on a dark device with no saved preference', () => {
+    darkDeviceMatches = true;
     render(
       <ThemeProvider>
         <ThemeHarness />
       </ThemeProvider>,
     );
 
-    fireEvent.click(screen.getByTestId('toggle'));
+    expect(screen.getByTestId('toggle')).toHaveTextContent('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute(
       'content',
       '#121212',
     );
-    expect(window.localStorage.getItem('ni_theme_mode')).toBe('dark');
-
-    fireEvent.click(screen.getByTestId('toggle'));
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute(
-      'content',
-      '#FFFFFF',
-    );
-    expect(window.localStorage.getItem('ni_theme_mode')).toBe('light');
+    expect(window.localStorage.getItem('ni_theme_mode')).toBeNull();
   });
 
-  it('restores a persisted dark preference and supports setTheme', () => {
-    window.localStorage.setItem('ni_theme_mode', 'dark');
+  it('follows live device changes while no manual override exists', () => {
     render(
       <ThemeProvider>
         <ThemeHarness />
       </ThemeProvider>,
     );
 
-    expect(document.documentElement.dataset.theme).toBe('dark');
+    changeDeviceTheme(true);
     expect(screen.getByTestId('toggle')).toHaveTextContent('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('ni_theme_mode')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('set-dark'));
+    changeDeviceTheme(false);
+    expect(screen.getByTestId('toggle')).toHaveTextContent('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('persists on toggle and ignores later device changes', () => {
+    render(
+      <ThemeProvider>
+        <ThemeHarness />
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId('toggle'));
+    expect(window.localStorage.getItem('ni_theme_mode')).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    changeDeviceTheme(false);
+    expect(screen.getByTestId('toggle')).toHaveTextContent('dark');
+  });
+
+  it('saved light beats a dark device and saved dark beats a light device', () => {
+    window.localStorage.setItem('ni_theme_mode', 'light');
+    darkDeviceMatches = true;
+    const light = render(
+      <ThemeProvider>
+        <ThemeHarness />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId('toggle')).toHaveTextContent('light');
+    light.unmount();
+
+    window.localStorage.clear();
+    window.localStorage.setItem('ni_theme_mode', 'dark');
+    darkDeviceMatches = false;
+    render(
+      <ThemeProvider>
+        <ThemeHarness />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId('toggle')).toHaveTextContent('dark');
     expect(screen.getByTestId('is-dark')).toHaveTextContent('true');
   });
 });
@@ -116,6 +186,7 @@ describe('ThemeToggle', () => {
       'aria-pressed',
       'true',
     );
+    expect(window.localStorage.getItem('ni_theme_mode')).toBe('dark');
 
     fireEvent.click(screen.getByRole('button', { name: 'Ativar modo claro' }));
     expect(screen.getByRole('button', { name: 'Ativar modo escuro' })).toHaveAttribute(

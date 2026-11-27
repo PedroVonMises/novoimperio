@@ -11,6 +11,7 @@
   --ni-cerulean: #3196CE;
   --ni-rose: #FF69B4;
   --ni-rose-contrast: #D11474; /* Rosa Choque — 5.17:1 AA on #FFFFFF */
+  --ni-rose-contrast-hover: #B00E60; /* 6.88:1 AAA on #FFFFFF */
 
   /* === 1b. Semantic Surface / Ink / Border Tokens (theme-aware) === */
   --surface-page: #FFFFFF;
@@ -71,7 +72,7 @@
   --text-lead: 1.25rem;   /* 20px */
   --text-body: 1rem;      /* 16px */
   --text-ui: 0.9375rem;   /* 15px */
-  --text-eyebrow: 0.75rem;/* 12px */
+  --text-eyebrow: 0.8125rem;/* 13px */
   --text-stat: 4rem;      /* 64px — strictly subordinate to 72px H1 */
 
   /* === 6. Baseline Spacing (4px / 8px Grid) === */
@@ -95,7 +96,7 @@
   --radius-pill: 9999px;
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.62);
   --shadow-card-dark: 0 16px 40px rgba(0, 0, 0, 0.45);
-  --shadow-card-light: 0 12px 32px rgba(18, 18, 18, 0.12);
+  --shadow-card-light: 0 12px 28px rgba(18, 18, 18, 0.08);
 
   /* === 8. Motion === */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
@@ -157,11 +158,11 @@ html[data-theme='dark'] {
     --text-h2: 1.75rem;  /* 28px */
     --text-h3: 1.25rem;  /* 20px */
     --text-lead: 1rem;   /* 16px */
-    --text-eyebrow: 0.6875rem; /* 11px */
+    --text-eyebrow: 0.75rem; /* 12px */
     --text-stat: 2.75rem;/* 44px */
     --wrap-pad: 20px;
     --grid-gap: 16px;
     --section-py: 56px;
-    --header-h: 64px;
+    --header-h: 56px;
   }
 }

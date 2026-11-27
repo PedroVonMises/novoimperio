@@ -1,4 +1,4 @@
-import { ArrowUp, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
@@ -70,7 +70,7 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
               ensaios em Caratoíra.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
-              <ActionButton intent="confirm" size="sm" onClick={onOpenRegistration}>
+              <ActionButton intent="purchase" size="sm" onClick={onOpenRegistration}>
                 Comprar Fantasia 2027
               </ActionButton>
               <ActionButton intent="proceed" size="sm" onClick={onOpenRsvp}>
@@ -87,10 +87,6 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
           <span>
             Acervo visual: Arte Oficial Carnaval 2027, Registros da Quadra em Caratoíra & Estúdio Editorial.
           </span>
-          <a href="#inicio" className="footer-top-btn">
-            <ArrowUp size={16} aria-hidden="true" />
-            Voltar ao Topo
-          </a>
         </div>
       </div>
     </footer>

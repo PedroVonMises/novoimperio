@@ -5,6 +5,8 @@ import { useReducedMotion } from 'motion/react';
 import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
+import { PaymentMethodsIcons } from '../ui/PaymentMethodsIcons';
+import '../../styles/alas-social.css';
 import {
   ALA_CATEGORIES,
   ALAS_2027,
@@ -249,7 +251,7 @@ export function AlasShowcaseSection({
                   </div>
                 )}
 
-                <p className="muted" style={{ fontSize: '0.96875rem' }}>
+                <p className="muted" style={{ fontSize: '1rem', lineHeight: 1.6 }}>
                   {ala.description}
                 </p>
 
@@ -267,7 +269,7 @@ export function AlasShowcaseSection({
                       {formatBrl(ala.priceBrl)}
                     </p>
                   </div>
-                  <span className="t-eyebrow t-eyebrow--accent">Pix · Cartão · Boleto</span>
+                  <PaymentMethodsIcons />
                 </div>
 
                 <div className="ala-card__actions">
@@ -279,7 +281,7 @@ export function AlasShowcaseSection({
                     Ver Detalhes
                   </ActionButton>
                   <ActionButton
-                    intent="confirm"
+                    intent="purchase"
                     size="sm"
                     onClick={() => onReserveAla(ala.id)}
                   >

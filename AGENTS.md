@@ -14,7 +14,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (10 arquivos de teste, 60 casos passando) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (14 arquivos de teste, 87 casos passando) | Após alterar src/ ou tests/ |
 | `npm run check:prod` | `scripts/check-placeholders.mjs --strict` | Antes de build/deploy; bloqueia placeholders |
 | `npm run build` | check:prod + typecheck + vite build | Pipeline de produção |
 | `npm run preview` | Visualiza dist/ localmente | Após build |
@@ -47,7 +47,7 @@ src/
   utils/            # celebrate, phones, qrcode, referral
 api/                # 6 serverless routes + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
 shared/             # costumeCatalog.ts (preços/cotas autoritativos)
-tests/              # Vitest (10 arquivos, 60 testes: analytics-and-kpi, catalog, checkout-and-webhooks, checkoutModal, costumeLightbox, dialogFocusTrap, history-stars, protocolQr, quadraRsvp, seniorMode) + tests/e2e/ (Playwright)
+tests/              # Vitest (14 arquivos, 87 testes: alasAndInstagram, analytics-and-kpi, brandLogos, catalog, checkout-and-webhooks, checkoutModal, costumeLightbox, dialogFocusTrap, history-stars, marquee, protocolQr, quadraRsvp, seniorMode, themeMode) + tests/e2e/ (Playwright)
 docs/               # ARCHITECTURE.md
 scripts/            # check-placeholders.mjs (guard de production)
 ```
@@ -76,6 +76,7 @@ Nunca invente preços, contatos ou datas. Dados provisórios ficam em `placehold
 - Não commitar o AGENTS.md; não manter atualizado com o código real.
 - Editar `sections.css`, `samba-player.css`, `controls.css` ou `senior.css` em paralelo com outra worktree (conflito garantido — use worktrees isoladas por branch `feat/*`).
 - Importar `AlaRegistrationModal.tsx` (órfão, não está em `App.tsx`).
+- **Ciclo de vida de worktrees**: worktree só existe durante a task; após integrar o trabalho, remova-a imediatamente (`git worktree remove` + `git worktree prune`).
 
 ## Progressive disclosure
 

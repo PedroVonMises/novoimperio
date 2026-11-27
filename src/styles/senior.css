@@ -57,6 +57,12 @@ body {
   color: var(--ni-obsidian); /* 5.70:1 AA */
 }
 
+.senior-toggle-btn[aria-pressed='true']:hover {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-cerulean);
+  color: #FFFFFF;
+}
+
 /* Compact Senior Comfort Strip (appears below header when Modo Leitura Ampliada is ON) */
 .senior-comfort-bar {
   position: sticky;
@@ -146,12 +152,12 @@ html[data-senior='true'] .ni-modal__foot {
 
 @media (max-width: 599px) {
   html[data-senior='true'] .brand-crest-img--header {
-    height: 52px;
+    height: 44px;
   }
 
   html[data-senior='true'] .site-header .ni-btn,
   html[data-senior='true'] .site-header .senior-toggle-btn {
-    min-height: 48px;
+    min-height: 44px;
   }
 }
 
@@ -164,7 +170,7 @@ html[data-senior-light='true'] .site-footer {
 }
 
 html[data-senior-light='true'] .site-footer__watermark {
-  opacity: 0.08;
+  opacity: 0.095;
 }
 
 html[data-senior-light='true'] .band--dark .muted,
@@ -544,12 +550,26 @@ html[data-senior-light='true'] .ala-price-row {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    box-shadow var(--dur-fast) var(--ease-editorial);
+}
+
+.payment-method-card:hover {
+  border-color: var(--ni-royal);
+  background-color: var(--ni-alabaster);
 }
 
 .payment-method-card--active {
   border-color: var(--ni-royal);
   box-shadow: inset 5px 0 0 var(--ni-royal);
   background-color: #ffffff;
+}
+
+.payment-method-card--active:hover {
+  border-color: var(--ni-royal);
+  background-color: var(--ni-alabaster);
 }
 
 .cnpj-verify-box {
@@ -561,6 +581,14 @@ html[data-senior-light='true'] .ala-price-row {
   flex-direction: column;
   gap: 4px;
   font-size: 0.9375rem;
+}
+
+.cnpj-verify-box__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--ni-royal);
 }
 
 .pix-qr-box {
@@ -600,24 +628,6 @@ html[data-senior-light='true'] .ala-price-row {
 .checkout-wa-lifeline:hover {
   background-color: var(--ni-whatsapp);
   color: var(--ni-alabaster);
-}
-
-/* Footer Back-to-Top Clear Anchor */
-.footer-top-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--ni-obsidian-border-strong);
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.footer-top-btn:hover {
-  border-color: var(--ni-cerulean);
-  color: var(--ni-cerulean);
 }
 
 /* ==========================================================================
@@ -987,6 +997,7 @@ html[data-senior-light='true'] .share-payer-box {
   main,
   .site-footer,
   .wa-float,
+  .back-to-top-float,
   .ni-modal__head,
   .ni-modal__foot,
   .no-print {
@@ -1039,6 +1050,12 @@ html[data-senior-light='true'] .share-payer-box {
   color: #FFFFFF;
 }
 
+.site-header[data-polarity='light'] .senior-toggle-btn[aria-pressed='true']:hover {
+  background-color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);
+}
+
 .site-header[data-polarity='dark'] .senior-toggle-btn {
   background-color: rgba(243, 242, 247, 0.06);
   border-color: var(--ni-obsidian-border-strong);
@@ -1056,10 +1073,23 @@ html[data-senior-light='true'] .share-payer-box {
   color: var(--ni-obsidian);
 }
 
+.site-header[data-polarity='dark'] .senior-toggle-btn[aria-pressed='true']:hover {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-cerulean);
+  color: #FFFFFF;
+}
+
 html[data-senior-light='true'] .senior-toggle-btn {
   background-color: #FFFFFF;
   border-color: var(--ni-obsidian);
   color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .senior-toggle-btn:hover,
+html[data-senior-light='true'] .site-header .senior-toggle-btn[aria-pressed='true']:hover {
+  background-color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+  color: #FFFFFF;
 }
 
 /* Light dialogs remain readable when the active theme is dark. QR surfaces stay white. */
@@ -1085,6 +1115,94 @@ html[data-theme='dark']:not([data-senior-light='true']) .cnpj-verify-box,
 html[data-theme='dark']:not([data-senior-light='true']) .checkout-wa-lifeline {
   background-color: var(--ni-obsidian-elevated);
   border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+/* Explicit selected & hover states must beat the generic dark dialog list above. */
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option:hover {
+  border-color: var(--ni-cerulean);
+  background-color: var(--ni-obsidian-surface);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option--selected {
+  border-color: var(--ni-cerulean);
+  box-shadow: inset 4px 0 0 var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-tile:not([aria-pressed='true']):hover {
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-tile[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-cerulean);
+  color: #FFFFFF;
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card--active {
+  border-color: var(--ni-cerulean);
+  box-shadow: inset 5px 0 0 var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card:hover {
+  border-color: var(--ni-cerulean);
+  background-color: var(--ni-obsidian-surface);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-input,
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-select {
+  background-color: var(--ni-obsidian);
+  color: var(--ni-alabaster);
+  border-color: var(--ni-obsidian-border-strong);
+  color-scheme: dark;
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-input::placeholder {
+  color: var(--ni-obsidian-muted);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-input:focus,
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-select:focus {
+  border-color: var(--ni-cerulean);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(49, 150, 206, 0.35);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-error {
+  color: var(--ni-alabaster);
+  background-color: rgba(255, 105, 180, 0.18);
+  border-color: var(--ni-rose);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .discard-guard {
+  background-color: rgba(255, 105, 180, 0.16);
+  border-color: var(--ni-rose);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .discard-guard__text {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .cnpj-verify-box__title,
+html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .t-eyebrow--accent,
+html[data-theme='dark']:not([data-senior-light='true']) .checkout-polling-note,
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-toggle {
+  color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card--confirmed {
+  border-color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option__title {
   color: var(--ni-alabaster);
 }
 
@@ -1141,7 +1259,7 @@ html[data-theme='dark']:not([data-senior-light='true']) .withdrawal-voucher__ite
   color: var(--ni-alabaster);
 }
 
-/* QR codes must stay camera-readable in both themes. */
+/* QR codes must stay camera-readable in both themes; preserve confirm button contrast. */
 html[data-theme='dark'] .pix-qr-box,
 html[data-theme='dark'] .withdrawal-voucher__qr-wrap {
   background-color: #FFFFFF;
@@ -1149,8 +1267,18 @@ html[data-theme='dark'] .withdrawal-voucher__qr-wrap {
   border-color: var(--ni-obsidian);
 }
 
-html[data-theme='dark'] .pix-qr-box *,
-html[data-theme='dark'] .withdrawal-voucher__qr-wrap * {
+html[data-theme='dark'] .pix-qr-box :not(.ni-btn):not(.ni-btn *),
+html[data-theme='dark'] .withdrawal-voucher__qr-wrap :not(.ni-btn):not(.ni-btn *) {
+  color: var(--ni-obsidian);
+}
+
+html[data-theme='dark'] .pix-qr-box .ni-btn--confirm,
+html[data-theme='dark'] .pix-qr-box .ni-btn--confirm * {
+  color: #FFFFFF;
+}
+
+html[data-theme='dark'] .pix-qr-box .ni-btn--confirm:hover:not(:disabled),
+html[data-theme='dark'] .pix-qr-box .ni-btn--confirm:hover:not(:disabled) * {
   color: var(--ni-obsidian);
 }
 
@@ -1185,10 +1313,15 @@ html[data-senior-light='true'] .withdrawal-voucher__qr-wrap {
   border-color: var(--ni-obsidian);
 }
 
-/* 320px senior header: keep the "Texto Maior: Ligado" label visible without overflow. */
+/* 320px senior header & body zero-overflow safeguards. */
 @media (max-width: 359px) {
   html[data-senior='true'] .site-header .brand-crest-img--header {
-    height: 48px;
+    height: 38px;
+  }
+
+  html[data-senior='true'] .site-header .ni-btn,
+  html[data-senior='true'] .site-header .senior-toggle-btn {
+    min-height: 40px;
   }
 
   html[data-senior='true'] .site-header .senior-toggle-btn {
@@ -1199,5 +1332,44 @@ html[data-senior-light='true'] .withdrawal-voucher__qr-wrap {
 
   html[data-senior='true'] .site-header .senior-toggle-btn > svg {
     display: none;
+  }
+
+  html[data-senior='true'] .ni-btn {
+    white-space: normal;
+    text-align: center;
+    max-width: 100%;
+    padding: 10px 14px;
+  }
+
+  html[data-senior='true'] .senior-comfort-bar__inner,
+  html[data-senior='true'] .senior-comfort-bar__actions,
+  html[data-senior='true'] .quadra-info,
+  html[data-senior='true'] .quadra-visit-form,
+  html[data-senior='true'] .history-row__title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-senior='true'] .history-row {
+    grid-template-columns: 32px 58px minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 8px;
+  }
+
+  html[data-senior='true'] .history-row__year {
+    font-size: 1.125rem;
+  }
+
+  html[data-senior='true'] .history-row__badge {
+    font-size: 0.625rem;
+    padding: 2px 7px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .wa-sheet-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: #121212;
   }
 }

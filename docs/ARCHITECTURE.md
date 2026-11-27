@@ -118,8 +118,12 @@ novoimperio/
 │   └── costumeCatalog.ts       # Fonte única da verdade de preços, tamanhos e cotas de fantasias
 │
 ├── public/                     # Ativos estáticos públicos
+│   ├── robots.txt              # Diretivas para motores de busca (Allow: /, Disallow: /api/, sitemap)
+│   ├── sitemap.xml             # Mapa XML canônico indexando https://novoimperio.org.br/
+│   ├── favicon.svg             # Favicon vetorial leve oficial
 │   └── assets/
-│       ├── cinema/             # Fotografias editoriais de quadra e bastidores
+│       ├── brand/              # Logotipos e brasões oficiais
+│       ├── cinema/             # Fotografias editoriais de quadra e bastidores (com variantes responsivas -sm.webp)
 │       └── crest/              # Brasão oficial da agremiação
 │
 ├── src/                        # Código-fonte da Single Page Application
@@ -154,12 +158,15 @@ novoimperio/
 │   │   │
 │   │   └── ui/                 # Componentes visuais atômicos e utilitários
 │   │       ├── ActionButton.tsx           # Botão padronizado com variantes semânticas e loading
+│   │       ├── BackToTopFloat.tsx         # Botão flutuante 'Voltar ao topo' com estética glassware sem borda e tag reativa
 │   │       ├── BrandCrest.tsx             # Renderizador do brasão oficial em SVG
 │   │       ├── MotionPrimitives.tsx       # Provedores e utilitários de animação (FestiveMarquee)
 │   │       ├── PavilionStar.tsx           # Estrela emblemática do pavilhão (sem rotação 360°, tokens azuis)
+│   │       ├── PaymentMethodsIcons.tsx    # Ícones minimalistas acessíveis de Pix (simple-icons), Cartão e Boleto (lucide-react)
 │   │       ├── ProtocolQr.tsx             # Gerador de QR Code vetorial escaneável para protocolos
 │   │       ├── SambaAudioPlayer.tsx       # Player interativo com síntese Web Audio API (140 BPM, faixa única)
 │   │       ├── SectionShell.tsx           # Envelope padronizado para seções com espaçamentos
+│   │       ├── ThemeToggle.tsx            # Alternador acessível de modo Claro/Escuro integrado ao ThemeProvider
 │   │       └── WhatsAppFloat.tsx          # Botão flutuante acessível com painel anti-golpe
 │   │
 │   ├── data/                   # Estruturas de dados estáticas e de conteúdo
@@ -180,6 +187,8 @@ novoimperio/
 │   │   ├── layout.css          # Estruturas de grid, container e alinhamentos globais
 │   │   ├── controls.css        # Estilos de formulários, inputs, botões e controles (sem border-left slop)
 │   │   ├── sections.css        # Estilos específicos das seções editoriais (sem .ficha-*)
+│   │   ├── alas-social.css     # Estilos para vitrine de alas, pagamento, redes sociais e Instagram CTA
+│   │   ├── back-to-top.css     # Estilização glassware e microinterações do botão flutuante de retorno ao topo
 │   │   ├── samba-player.css    # Estilização visual do player de samba
 │   │   └── history-stars.css   # Estilização de PavilionStar em azul real e cerúleo (sem rosa)
 │   │
@@ -204,6 +213,7 @@ novoimperio/
 │       ├── catalog.ts          # Resolução autoritativa do carrinho, validação de CPF e hashes
 │       ├── env.ts              # Leitor seguro de variáveis de ambiente com defaults
 │       ├── http.ts             # Utilitários HTTP (CORS, noStore, safeEqual, clientIp)
+│       ├── inventoryStore.ts   # Gestão durável de reservas e estoque com Upstash Redis e concorrência atômica
 │       ├── kpiStore.ts         # Métricas de conversão, janelas de dados e snapshots
 │       ├── orderStore.ts       # Persistência de pedidos, índices e idempotência
 │       ├── rateLimit.ts        # Rate limiter atômico (Upstash Redis + fallback em memória)
@@ -214,7 +224,7 @@ novoimperio/
 │           ├── asaas.ts        # Adaptador Asaas v3 (Pix dinâmico, Cartão e Boleto)
 │           └── infinitepay.ts  # Adaptador InfinitePay (Checkout Integrado)
 │
-└── tests/                      # Suíte de testes com Vitest (10 arquivos, 60 testes) + E2E Playwright
+└── tests/                      # Suíte de testes com Vitest (15 arquivos, 90+ testes) + E2E Playwright
     ├── catalog.test.ts         # Testes do catálogo de preços, carrinho, CPF e referências
     ├── analytics-and-kpi.test.ts # Testes de eventos KPI, rate limiting e sanitização
     ├── checkout-and-webhooks.test.ts # Testes de criação, idempotência e webhooks
@@ -223,8 +233,13 @@ novoimperio/
     ├── protocolQr.test.tsx     # Testes do gerador de QR vetorial com guard de input
     ├── costumeLightbox.test.tsx # Testes da galeria expandida de fotos
     ├── history-stars.test.tsx  # Testes da linha do tempo com PavilionStar e redução de movimento
-    ├── quadraRsvp.test.tsx     # Testes do formulário inline da quadra e modal de RSVP
+    ├── quadraRsvp.test.tsx     # Testes do formulário inline da quadra e modal de RSVP com persistência e telemetria
     ├── checkoutModal.test.tsx  # Testes do fluxo modal de checkout
+    ├── brandLogos.test.tsx     # Testes de integridade de logotipos e ativos da marca
+    ├── marquee.test.tsx        # Testes da faixa festiva com animação contínua e pausa acessível
+    ├── themeMode.test.tsx      # Testes de alternância de tema Claro/Escuro e ThemeProvider
+    ├── alasAndInstagram.test.tsx # Testes de ícones de pagamento e CTA institucional do Instagram
+    ├── heroAndNewsResponsive.test.tsx # Testes de imagens responsivas (srcSet e sizes) no Hero e Destaques
     └── e2e/                    # Testes ponta a ponta com Playwright (novo-imperio.e2e.ts, a11y-check.e2e.ts)
 ```
 
@@ -270,6 +285,10 @@ Projetada com base nas diretrizes WCAG 2.2 níveis AA e AAA e pesquisas de consu
 - **WhatsApp Oficial Flutuante (`WhatsAppFloat.tsx`):**
   - Posicionado no canto inferior direito, com cor oficial `#0E7A40` (contraste 5.45:1 AA contra Alabaster).
   - Inclui painel anti-golpe exibindo o recebedor oficial e botão com 3 intenções rápidas (Tirar dúvidas sobre fantasias, Horários de ensaio na quadra, Falar com a diretoria), dispensando digitação manual.
+- **Alternador de Tema e Exclusão Mútua (`ThemeToggle.tsx`, `useThemeMode`, `useSeniorMode`):**
+  - Suporte completo a tema Claro (`data-theme="light"`) e tema Escuro (`data-theme="dark"`), respeitando `prefers-color-scheme` do sistema operacional com override manual persistido em `localStorage` (`ni_theme_mode`).
+  - **Exclusão mútua estrita entre Modo Escuro e Alto Contraste Claro:** Quando o usuário ativa `Fundo Claro de Alto Contraste` (`html[data-senior-light="true"]`), a interface força `data-theme="light"`. No `index.html`, o script inline de inicialização verifica `localStorage.getItem('ni_senior_light') === 'true'` antes de aplicar qualquer classe escura, eliminando completamente qualquer flicker de tema escuro antes da hidratação do React.
+  - Ao desligar o Modo Sênior, o estado de alto contraste claro é igualmente reinicializado para garantir consistência visual.
 
 ### 3.3 Seções da Página Principal (`App.tsx`)
 
@@ -459,6 +478,22 @@ Quando `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` não são fornecido
 
 ---
 
+### 4.5 Cabeçalhos HTTP de Segurança e Estratégia de Cache (`vercel.json`)
+
+O arquivo `vercel.json` define políticas estritas de segurança de borda e otimização de cache estático:
+- **Cabeçalhos de Segurança para todas as rotas (`/(.*)`):**
+  - `X-Content-Type-Options: nosniff`: Impede ataques de sniffing de MIME type.
+  - `Referrer-Policy: strict-origin-when-cross-origin`: Protege dados de referência em navegações externas.
+  - `X-Frame-Options: DENY`: Previne ataques de clickjacking.
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=()`: Desativa APIs de hardware desnecessárias no navegador.
+- **Cache Estático Imutável para `/assets/(.*)`:**
+  - `Cache-Control: public, max-age=31536000, immutable`: Habilita cache de longo prazo de 1 ano para fontes, ícones, imagens WebP e bundles versionados, otimizando Core Web Vitals (LCP/CLS) e desonerando a borda.
+- **SEO & Indexação (`robots.txt` e `sitemap.xml`):**
+  - `public/robots.txt`: Permite indexação geral (`Allow: /`), protege endpoints serverless (`Disallow: /api/`) e aponta o sitemap canônico.
+  - `public/sitemap.xml`: Define a URL canônica `https://novoimperio.org.br/` com prioridade máxima (1.0) e frequência semanal.
+
+---
+
 ## 5. Scripts de Build, Typecheck, Testes e Bloqueio de Placeholders
 
 O fluxo de integração e entrega do projeto conta com rotinas automatizadas no `package.json`:
@@ -493,20 +528,23 @@ O comando `npm run typecheck` executa sequencialmente:
 
 ### 5.3 Suíte de Testes Automatizados (Vitest)
 
-A suíte conta com **17 testes de unidade e integração**, organizados em 3 arquivos:
-- `tests/catalog.test.ts` (7 testes):
-  - Resolução e cálculo autoritativo de preços a partir de `shared/costumeCatalog.ts`.
-  - Validação estrita do algoritmo de CPF brasileiro (rejeição de dígitos inválidos e sequências repetidas).
-  - Sanitização de códigos de indicação (referral) e regras de limite de itens por carrinho.
-- `tests/analytics-and-kpi.test.ts` (4 testes):
-  - Validação dos tipos de eventos permitidos no cliente vs. eventos estritamente do servidor.
-  - Filtro e higienização de metadados anti-PII.
-  - Algoritmo de cálculo de taxas de conversão de funil e metas.
-  - Comportamento do rate limiter em janelas temporais fixas.
-- `tests/checkout-and-webhooks.test.ts` (6 testes):
-  - Geração de cobranças com mocks dos gateways Asaas e InfinitePay.
-  - Validação e mapeamento de payloads de webhooks para os status padronizados.
-  - Isolamento de tokens de status e testes de persistência com fallback local.
+A suíte conta com **15 arquivos de testes e mais de 90 casos de teste** com cobertura completa de regras de negócio, acessibilidade e renderização:
+- `tests/catalog.test.ts`: Resolução autoritativa de preços a partir de `shared/costumeCatalog.ts`, validação de CPF e integridade do catálogo.
+- `tests/analytics-and-kpi.test.ts`: Eventos de telemetria permitidos, filtro anti-PII, rate limiter e agregações de funil.
+- `tests/checkout-and-webhooks.test.ts`: Criação de cobranças, idempotência, isolamento de tokens, webhooks Asaas/InfinitePay e fallback local.
+- `tests/seniorMode.test.tsx`: Modo Sênior 60+, escala de fonte 120%, alvos >= 56px, contraste e exclusão mútua com tema escuro.
+- `tests/dialogFocusTrap.test.tsx`: Aprisionamento de foco acessível para modais e estabilidade de handlers.
+- `tests/protocolQr.test.tsx`: Geração de QR Code vetorial e sanitização de entradas.
+- `tests/costumeLightbox.test.tsx`: Visualizador expandido de fotos com visão estúdio e quadra.
+- `tests/history-stars.test.tsx`: Linha do tempo de 70 anos com PavilionStar e redução de movimento.
+- `tests/quadraRsvp.test.tsx`: Formulário inline da quadra e modal de RSVP em 3 etapas com persistência em `localStorage` (`ni_quadra_leads`) e disparo de telemetria.
+- `tests/checkoutModal.test.tsx`: Fluxo completo de checkout de fantasias (etapas 1 a 4).
+- `tests/brandLogos.test.tsx`: Integridade de logotipos, brasões oficiais e fidelidade visual.
+- `tests/marquee.test.tsx`: Faixa festiva contínua com pause acessível e estrelas do pavilhão.
+- `tests/themeMode.test.tsx`: Alternância de modo Claro/Escuro, integração com ThemeProvider e detecção de SO.
+- `tests/alasAndInstagram.test.tsx`: Ícones minimalistas de pagamento (Pix, Cartão, Boleto) e CTA de Instagram no cabeçalho editorial.
+- `tests/heroAndNewsResponsive.test.tsx`: Imagens responsivas com `srcSet` e `sizes` no Hero e nos cards de Destaques.
+- `tests/e2e/`: Testes ponta a ponta com Playwright (`novo-imperio.e2e.ts`, `a11y-check.e2e.ts`).
 
 ### 5.4 Bloqueio de Placeholders em Produção (`scripts/check-placeholders.mjs`)
 

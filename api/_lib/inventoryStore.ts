@@ -47,6 +47,8 @@ interface AggregatedStockRequest {
 interface StoredReservation {
   items: Array<{ alaId: CostumeAlaId; size: CostumeSize; quantity: number }>;
   confirmed: boolean;
+  expired?: boolean;
+  restocked?: boolean;
   expiresAt: number;
 }
 
@@ -64,6 +66,34 @@ interface FsPromisesLike {
 const STORE_KEY = '__niInventoryStore2027';
 const INVENTORY_TTL_SECONDS = 365 * 86_400; // 1 year
 const RESERVATION_TTL_SECONDS = 30 * 60; // 30 minutes for pending checkout reservations
+const RESERVATION_EXPIRY_ZSET_KEY = 'ni:inventory:res_exp';
+
+const LUA_PURGE_EXPIRED_RESERVATIONS = `
+  local function purgeExpired(expKey, nowSec, invTtl)
+    local expiredIds = redis.call('ZRANGEBYSCORE', expKey, '-inf', nowSec)
+    for _, expId in ipairs(expiredIds) do
+      local expResKey = 'ni:inventory:res:' .. expId
+      local expRaw = redis.call('GET', expResKey)
+      if expRaw then
+        local expRes = cjson.decode(expRaw)
+        if not expRes.confirmed and not expRes.expired then
+          for _, expItem in ipairs(expRes.items) do
+            local invKey = 'ni:inventory:' .. expItem.alaId .. ':' .. expItem.size
+            local invRaw = redis.call('GET', invKey)
+            if invRaw then
+              local invStock = cjson.decode(invRaw)
+              invStock.reserved = math.max(0, invStock.reserved - expItem.quantity)
+              redis.call('SET', invKey, cjson.encode(invStock), 'EX', invTtl)
+            end
+          end
+          expRes.expired = true
+          redis.call('SET', expResKey, cjson.encode(expRes), 'EX', invTtl)
+        end
+      end
+      redis.call('ZREM', expKey, expId)
+    end
+  end
+`;
 
 function isValidAlaId(alaId: string): alaId is CostumeAlaId {
   return Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, alaId);
@@ -154,7 +184,7 @@ async function persistLocalStore(store: LocalInventoryState): Promise<void> {
 function purgeExpiredLocalReservations(store: LocalInventoryState): void {
   const now = Date.now();
   for (const [id, reservation] of store.reservations.entries()) {
-    if (!reservation.confirmed && reservation.expiresAt <= now) {
+    if (!reservation.confirmed && !reservation.expired && reservation.expiresAt <= now) {
       for (const item of reservation.items) {
         const key = `${item.alaId}:${item.size}`;
         const stock = store.items.get(key);
@@ -163,7 +193,8 @@ function purgeExpiredLocalReservations(store: LocalInventoryState): void {
           store.items.set(key, stock);
         }
       }
-      store.reservations.delete(id);
+      reservation.expired = true;
+      store.reservations.set(id, reservation);
     }
   }
 }
@@ -287,7 +318,25 @@ export async function checkStock(
   const catalogDefault = defaultCatalogQuantity(alaId, size);
 
   if (hasRedisConfig()) {
-    const res = await redisCommand(['GET', inventoryKey(alaId, size)]);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const luaScript = `
+      ${LUA_PURGE_EXPIRED_RESERVATIONS}
+      local expKey = KEYS[1]
+      local invKey = KEYS[2]
+      local nowSec = tonumber(ARGV[1])
+      local invTtl = tonumber(ARGV[2])
+      purgeExpired(expKey, nowSec, invTtl)
+      return redis.call('GET', invKey)
+    `;
+    const res = await redisCommand([
+      'EVAL',
+      luaScript,
+      2,
+      RESERVATION_EXPIRY_ZSET_KEY,
+      inventoryKey(alaId, size),
+      nowSec,
+      INVENTORY_TTL_SECONDS,
+    ]);
     if (!res.ok) {
       return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Falha ao consultar estoque no Redis.' };
     }
@@ -333,16 +382,23 @@ export async function reserveStock(
   const reservationId = createReservationId();
 
   if (hasRedisConfig()) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const expiresAtSec = nowSec + RESERVATION_TTL_SECONDS;
     const luaScript = `
-      local resKey = KEYS[1]
-      local ttl = tonumber(ARGV[1])
-      local items = cjson.decode(ARGV[2])
-      local resId = ARGV[3]
-      local invTtl = tonumber(ARGV[4])
-      local loaded = {}
+      ${LUA_PURGE_EXPIRED_RESERVATIONS}
+      local expKey = KEYS[1]
+      local resKey = KEYS[2]
+      local nowSec = tonumber(ARGV[1])
+      local expiresAtSec = tonumber(ARGV[2])
+      local items = cjson.decode(ARGV[3])
+      local resId = ARGV[4]
+      local invTtl = tonumber(ARGV[5])
 
+      purgeExpired(expKey, nowSec, invTtl)
+
+      local loaded = {}
       for i, item in ipairs(items) do
-        local key = KEYS[i + 1]
+        local key = KEYS[i + 2]
         local data = redis.call('GET', key)
         local stock
         if not data then
@@ -367,11 +423,18 @@ export async function reserveStock(
         savedItems[i] = { alaId = entry.stock.alaId, size = entry.stock.size, quantity = entry.qty }
       end
 
-      redis.call('SET', resKey, cjson.encode({ items = savedItems, confirmed = false }), 'EX', ttl)
+      redis.call('SET', resKey, cjson.encode({
+        items = savedItems,
+        confirmed = false,
+        expired = false,
+        expiresAt = expiresAtSec
+      }), 'EX', invTtl)
+      redis.call('ZADD', expKey, expiresAtSec, resId)
       return cjson.encode({ ok = true, reservationId = resId })
     `;
 
     const keys = [
+      RESERVATION_EXPIRY_ZSET_KEY,
       reservationKey(reservationId),
       ...aggregated.map((item) => inventoryKey(item.alaId, item.size)),
     ];
@@ -381,7 +444,8 @@ export async function reserveStock(
       luaScript,
       keys.length,
       ...keys,
-      RESERVATION_TTL_SECONDS,
+      nowSec,
+      expiresAtSec,
       JSON.stringify(aggregated),
       reservationId,
       INVENTORY_TTL_SECONDS,
@@ -432,6 +496,7 @@ export async function reserveStock(
   store.reservations.set(reservationId, {
     items: aggregated.map(({ alaId, size, quantity }) => ({ alaId, size, quantity })),
     confirmed: false,
+    expired: false,
     expiresAt: Date.now() + RESERVATION_TTL_SECONDS * 1000,
   });
 
@@ -441,7 +506,8 @@ export async function reserveStock(
 
 /**
  * Confirms a reservation (converts reserved -> sold, decreases total quantity atomically).
- * Called when payment is confirmed (PAID webhook, status check, or synchronous capture).
+ * Supports late Boleto/Pix payments when the reservation already expired (deducts quantity
+ * without double-decrementing reserved).
  */
 export async function confirmReservation(reservationId: string): Promise<ReleaseResult> {
   if (!reservationId) {
@@ -450,8 +516,13 @@ export async function confirmReservation(reservationId: string): Promise<Release
 
   if (hasRedisConfig()) {
     const luaScript = `
-      local resKey = KEYS[1]
-      local invTtl = tonumber(ARGV[1])
+      local expKey = KEYS[1]
+      local resKey = KEYS[2]
+      local resId = ARGV[1]
+      local invTtl = tonumber(ARGV[2])
+
+      redis.call('ZREM', expKey, resId)
+
       local resData = redis.call('GET', resKey)
       if not resData then
         return cjson.encode({ ok = false, error = 'Reserva não encontrada ou expirada.' })
@@ -468,21 +539,25 @@ export async function confirmReservation(reservationId: string): Promise<Release
           return cjson.encode({ ok = false, error = 'Estoque corrompido para ' .. item.alaId .. '/' .. item.size })
         end
         local stock = cjson.decode(data)
-        stock.reserved = math.max(0, stock.reserved - item.quantity)
+        if not reservation.expired then
+          stock.reserved = math.max(0, stock.reserved - item.quantity)
+        end
         stock.quantity = math.max(0, stock.quantity - item.quantity)
         redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
       end
 
       reservation.confirmed = true
-      redis.call('SET', resKey, cjson.encode(reservation), 'EX', 300)
+      redis.call('SET', resKey, cjson.encode(reservation), 'EX', invTtl)
       return cjson.encode({ ok = true })
     `;
 
     const res = await redisCommand([
       'EVAL',
       luaScript,
-      1,
+      2,
+      RESERVATION_EXPIRY_ZSET_KEY,
       reservationKey(reservationId),
+      reservationId,
       INVENTORY_TTL_SECONDS,
     ]);
 
@@ -511,7 +586,9 @@ export async function confirmReservation(reservationId: string): Promise<Release
     if (!stock) {
       return { ok: false, error: `Estoque corrompido para ${item.alaId}/${item.size}` };
     }
-    stock.reserved = Math.max(0, stock.reserved - item.quantity);
+    if (!reservation.expired) {
+      stock.reserved = Math.max(0, stock.reserved - item.quantity);
+    }
     stock.quantity = Math.max(0, stock.quantity - item.quantity);
     store.items.set(key, stock);
   }
@@ -532,8 +609,13 @@ export async function releaseReservation(reservationId: string): Promise<Release
 
   if (hasRedisConfig()) {
     const luaScript = `
-      local resKey = KEYS[1]
-      local invTtl = tonumber(ARGV[1])
+      local expKey = KEYS[1]
+      local resKey = KEYS[2]
+      local resId = ARGV[1]
+      local invTtl = tonumber(ARGV[2])
+
+      redis.call('ZREM', expKey, resId)
+
       local resData = redis.call('GET', resKey)
       if not resData then
         return cjson.encode({ ok = true })
@@ -543,13 +625,15 @@ export async function releaseReservation(reservationId: string): Promise<Release
         return cjson.encode({ ok = false, error = 'Não pode liberar reserva já confirmada.' })
       end
 
-      for _, item in ipairs(reservation.items) do
-        local key = 'ni:inventory:' .. item.alaId .. ':' .. item.size
-        local data = redis.call('GET', key)
-        if data then
-          local stock = cjson.decode(data)
-          stock.reserved = math.max(0, stock.reserved - item.quantity)
-          redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
+      if not reservation.expired then
+        for _, item in ipairs(reservation.items) do
+          local key = 'ni:inventory:' .. item.alaId .. ':' .. item.size
+          local data = redis.call('GET', key)
+          if data then
+            local stock = cjson.decode(data)
+            stock.reserved = math.max(0, stock.reserved - item.quantity)
+            redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
+          end
         end
       end
 
@@ -560,8 +644,10 @@ export async function releaseReservation(reservationId: string): Promise<Release
     const res = await redisCommand([
       'EVAL',
       luaScript,
-      1,
+      2,
+      RESERVATION_EXPIRY_ZSET_KEY,
       reservationKey(reservationId),
+      reservationId,
       INVENTORY_TTL_SECONDS,
     ]);
 
@@ -584,12 +670,14 @@ export async function releaseReservation(reservationId: string): Promise<Release
     return { ok: false, error: 'Não pode liberar reserva já confirmada.' };
   }
 
-  for (const item of reservation.items) {
-    const key = `${item.alaId}:${item.size}`;
-    const stock = store.items.get(key);
-    if (stock) {
-      stock.reserved = Math.max(0, stock.reserved - item.quantity);
-      store.items.set(key, stock);
+  if (!reservation.expired) {
+    for (const item of reservation.items) {
+      const key = `${item.alaId}:${item.size}`;
+      const stock = store.items.get(key);
+      if (stock) {
+        stock.reserved = Math.max(0, stock.reserved - item.quantity);
+        store.items.set(key, stock);
+      }
     }
   }
 
@@ -599,10 +687,117 @@ export async function releaseReservation(reservationId: string): Promise<Release
 }
 
 /**
+ * Restocks a previously confirmed reservation when a PAID order is refunded/cancelled.
+ * Idempotent: marks reservation.restocked = true so repeated refund webhooks never double-restock.
+ */
+export async function restockConfirmedReservation(reservationId: string): Promise<ReleaseResult> {
+  if (!reservationId) {
+    return { ok: false, error: 'Reservation ID obrigatório.' };
+  }
+
+  if (hasRedisConfig()) {
+    const luaScript = `
+      local expKey = KEYS[1]
+      local resKey = KEYS[2]
+      local resId = ARGV[1]
+      local invTtl = tonumber(ARGV[2])
+
+      redis.call('ZREM', expKey, resId)
+
+      local resData = redis.call('GET', resKey)
+      if not resData then
+        return cjson.encode({ ok = false, error = 'Reserva confirmada não encontrada para estorno.' })
+      end
+      local reservation = cjson.decode(resData)
+      if reservation.restocked then
+        return cjson.encode({ ok = true })
+      end
+      if not reservation.confirmed then
+        return cjson.encode({ ok = false, error = 'Reserva não foi confirmada; use releaseReservation.' })
+      end
+
+      for _, item in ipairs(reservation.items) do
+        local key = 'ni:inventory:' .. item.alaId .. ':' .. item.size
+        local data = redis.call('GET', key)
+        if data then
+          local stock = cjson.decode(data)
+          stock.quantity = stock.quantity + item.quantity
+          redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
+        end
+      end
+
+      reservation.restocked = true
+      redis.call('SET', resKey, cjson.encode(reservation), 'EX', invTtl)
+      return cjson.encode({ ok = true })
+    `;
+
+    const res = await redisCommand([
+      'EVAL',
+      luaScript,
+      2,
+      RESERVATION_EXPIRY_ZSET_KEY,
+      reservationKey(reservationId),
+      reservationId,
+      INVENTORY_TTL_SECONDS,
+    ]);
+
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        return JSON.parse(res.result) as ReleaseResult;
+      } catch {
+        return { ok: false, error: 'Erro ao processar estorno de estoque.' };
+      }
+    }
+    return { ok: false, error: 'Falha ao estornar estoque no Redis.' };
+  }
+
+  const store = await ensureLocalLoaded();
+  const reservation = store.reservations.get(reservationId);
+  if (!reservation) {
+    return { ok: false, error: 'Reserva confirmada não encontrada para estorno.' };
+  }
+  if (reservation.restocked) {
+    return { ok: true }; // idempotent on duplicate refund webhooks
+  }
+  if (!reservation.confirmed) {
+    return { ok: false, error: 'Reserva não foi confirmada; use releaseReservation.' };
+  }
+
+  for (const item of reservation.items) {
+    const key = `${item.alaId}:${item.size}`;
+    const stock = store.items.get(key);
+    if (stock) {
+      stock.quantity += item.quantity;
+      store.items.set(key, stock);
+    }
+  }
+
+  reservation.restocked = true;
+  store.reservations.set(reservationId, reservation);
+  await persistLocalStore(store);
+  return { ok: true };
+}
+
+/**
  * Gets current stock levels for all catalog items.
  */
 export async function getAllStock(): Promise<InventoryItem[]> {
   if (hasRedisConfig()) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const purgeLua = `
+      ${LUA_PURGE_EXPIRED_RESERVATIONS}
+      purgeExpired(KEYS[1], tonumber(ARGV[1]), tonumber(ARGV[2]))
+      return 1
+    `;
+    await redisCommand([
+      'EVAL',
+      purgeLua,
+      1,
+      RESERVATION_EXPIRY_ZSET_KEY,
+      nowSec,
+      INVENTORY_TTL_SECONDS,
+    ]);
+
     const keys: Array<{ alaId: CostumeAlaId; size: CostumeSize; key: string }> = [];
     for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
       for (const size of COSTUME_SIZES) {

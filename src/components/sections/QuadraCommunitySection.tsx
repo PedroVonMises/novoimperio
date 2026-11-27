@@ -377,7 +377,7 @@ export function QuadraCommunitySection({
                 </p>
               )}
 
-              <div className="ni-btn-stack-mobile" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <div className="quadra-visit-form__actions ni-btn-stack-mobile">
                 <ActionButton intent="confirm" type="submit">
                   Agendar Visita na Quadra
                 </ActionButton>

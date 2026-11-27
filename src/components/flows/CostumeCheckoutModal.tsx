@@ -99,7 +99,7 @@ export function CostumeCheckoutModal({
 
           {checkout.showDiscardGuard && (
             <div className="discard-guard" role="alert">
-              <p style={{ fontWeight: 700, color: 'var(--ni-obsidian)' }}>
+              <p className="discard-guard__text">
                 Deseja realmente cancelar e sair desta compra? Nenhum valor foi cobrado ainda.
               </p>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
