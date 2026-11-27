@@ -51,6 +51,8 @@ export function EditorialNewsSection({ onSelectArticle }: EditorialNewsSectionPr
               <div className="news-card__bg" aria-hidden="true">
                 <img
                   src={item.image}
+                  srcSet={`${item.imageSm} 640w, ${item.image} 1200w`}
+                  sizes="(max-width: 767px) 100vw, 33vw"
                   alt=""
                   width={1200}
                   height={1500}

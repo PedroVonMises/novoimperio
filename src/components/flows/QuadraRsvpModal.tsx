@@ -4,6 +4,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { PLACEHOLDER_QUADRA_EVENTS } from '../../data/placeholders';
 import { fireImperialConfetti } from '../../utils/celebrate';
+import { trackCheckoutEvent } from '../../utils/referral';
 
 interface QuadraRsvpModalProps {
   isOpen: boolean;
@@ -57,7 +58,33 @@ export function QuadraRsvpModal({ isOpen, onClose }: QuadraRsvpModalProps) {
   };
 
   const handleConfirm = () => {
-    setConfirmedCode(`QUADRA-${Math.floor(100 + Math.random() * 900)}`);
+    const protocol = `QUADRA-${Math.floor(100 + Math.random() * 900)}`;
+    setConfirmedCode(protocol);
+
+    try {
+      const existingRaw = window.localStorage.getItem('ni_quadra_leads');
+      const existing = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
+      const newLead = {
+        source: 'modal',
+        protocol,
+        name: visitorName.trim(),
+        email: visitorEmail.trim(),
+        guests: Number(guests),
+        eventId: selectedEvent.id,
+        eventTitle: selectedEvent.title,
+        createdAt: new Date().toISOString(),
+      };
+      window.localStorage.setItem('ni_quadra_leads', JSON.stringify([newLead, ...existing].slice(0, 20)));
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    trackCheckoutEvent('quadra_lead_submitted', {
+      source: 'modal',
+      eventId: selectedEvent.id,
+      guests: Number(guests),
+    });
+
     fireImperialConfetti();
   };
 

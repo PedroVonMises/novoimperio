@@ -5,6 +5,7 @@ export interface EditorialHighlight {
   readonly dateLabel: string;
   readonly isPlaceholderDate: boolean;
   readonly image: string;
+  readonly imageSm: string;
   readonly objectPosition: string;
   readonly summary: string;
   readonly body: readonly string[];
@@ -20,6 +21,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
     dateLabel: 'Temporada 2026/2027 · Barracão',
     isPlaceholderDate: false,
     image: '/assets/cinema/editorial-barracao-atelier.webp',
+    imageSm: '/assets/cinema/editorial-barracao-atelier-sm.webp',
     objectPosition: '50% 30%',
     summary:
       'A direção artística revelou os primeiros protótipos das alas que darão forma visual ao jubileu de 70 anos no Sambão do Povo.',
@@ -38,6 +40,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
     dateLabel: 'Carnaval 2027 · Especial 70 Anos',
     isPlaceholderDate: false,
     image: '/assets/cinema/enredo-escadaria-cinema.webp',
+    imageSm: '/assets/cinema/enredo-escadaria-cinema-sm.webp',
     objectPosition: '50% 45%',
     summary:
       'Na segunda apresentação do sábado de Grupo Especial (30 de janeiro de 2027), a escola leva à avenida a força criadora das comunidades.',
@@ -55,6 +58,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
     dateLabel: 'Agenda de Ensaios · Caratoíra',
     isPlaceholderDate: true,
     image: '/assets/cinema/quadra-caratoira-noite.webp',
+    imageSm: '/assets/cinema/quadra-caratoira-noite-sm.webp',
     objectPosition: '50% 40%',
     summary:
       'Comunidade, segmentos e visitantes se reúnem na quadra para alinhar canto, evolução e o peso inconfundível da O.C.P.',

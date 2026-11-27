@@ -12,6 +12,7 @@ vi.mock('../src/utils/celebrate', () => ({
 beforeEach(() => {
   document.body.innerHTML = '';
   window.localStorage.clear();
+  window.__niAnalytics = [];
 });
 
 describe('QuadraCommunitySection (formulário inline restaurado da a0d9ad5)', () => {
@@ -142,6 +143,30 @@ describe('QuadraRsvpModal (modal de 3 etapas restaurado da a0d9ad5 com e-mail)',
     expect(screen.getByText(/CÓDIGO QUADRA-\d{3}/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Concluir Agendamento/ })).toBeInTheDocument();
     expect(screen.queryByText(/Enviar Confirmação no WhatsApp/i)).toBeNull();
+
+    // Validação de persistência em localStorage (ni_quadra_leads com source: 'modal')
+    const leads = JSON.parse(window.localStorage.getItem('ni_quadra_leads') ?? '[]');
+    expect(leads).toHaveLength(1);
+    expect(leads[0].protocol).toMatch(/^QUADRA-\d{3}$/);
+    expect(leads[0].source).toBe('modal');
+    expect(leads[0].name).toBe('Carlos Henrique');
+    expect(leads[0].email).toBe('carlos@imperio.org');
+    expect(leads[0].guests).toBe(2);
+    expect(leads[0].eventId).toBe('ensaio-quadra-sabado');
+    expect(leads[0].eventTitle).toBe('Ensaio Geral da Família Imperiana & O.C.P.');
+    expect(leads[0].createdAt).toBeDefined();
+
+    // Validação de telemetria window.__niAnalytics
+    expect(window.__niAnalytics).toBeDefined();
+    const event = window.__niAnalytics?.find((e) => e.event === 'quadra_lead_submitted');
+    expect(event).toBeDefined();
+    expect(event?.payload).toEqual(
+      expect.objectContaining({
+        source: 'modal',
+        eventId: 'ensaio-quadra-sabado',
+        guests: 2,
+      }),
+    );
   });
 
   it('não avança com e-mail inválido na etapa 2', () => {
