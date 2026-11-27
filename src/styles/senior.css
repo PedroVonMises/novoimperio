@@ -146,12 +146,12 @@ html[data-senior='true'] .ni-modal__foot {
 
 @media (max-width: 599px) {
   html[data-senior='true'] .brand-crest-img--header {
-    height: 52px;
+    height: 44px;
   }
 
   html[data-senior='true'] .site-header .ni-btn,
   html[data-senior='true'] .site-header .senior-toggle-btn {
-    min-height: 48px;
+    min-height: 44px;
   }
 }
 
@@ -164,7 +164,7 @@ html[data-senior-light='true'] .site-footer {
 }
 
 html[data-senior-light='true'] .site-footer__watermark {
-  opacity: 0.08;
+  opacity: 0.095;
 }
 
 html[data-senior-light='true'] .band--dark .muted,
@@ -602,24 +602,6 @@ html[data-senior-light='true'] .ala-price-row {
   color: var(--ni-alabaster);
 }
 
-/* Footer Back-to-Top Clear Anchor */
-.footer-top-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--ni-obsidian-border-strong);
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.footer-top-btn:hover {
-  border-color: var(--ni-cerulean);
-  color: var(--ni-cerulean);
-}
-
 /* ==========================================================================
    6. MULTI-ALA CART, INLINE SIZE HELPER, SHARE FOR OTHER PAYER & VOUCHER
    ========================================================================== */
@@ -987,6 +969,7 @@ html[data-senior-light='true'] .share-payer-box {
   main,
   .site-footer,
   .wa-float,
+  .back-to-top-float,
   .ni-modal__head,
   .ni-modal__foot,
   .no-print {
@@ -1085,6 +1068,41 @@ html[data-theme='dark']:not([data-senior-light='true']) .cnpj-verify-box,
 html[data-theme='dark']:not([data-senior-light='true']) .checkout-wa-lifeline {
   background-color: var(--ni-obsidian-elevated);
   border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+/* Explicit selected states must beat the generic dark dialog list above. */
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option:hover {
+  border-color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option--selected {
+  border-color: var(--ni-cerulean);
+  box-shadow: inset 4px 0 0 var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .size-tile[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-cerulean);
+  color: #FFFFFF;
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card--active {
+  border-color: var(--ni-cerulean);
+  box-shadow: inset 5px 0 0 var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card--confirmed {
+  border-color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option__title {
   color: var(--ni-alabaster);
 }
 
@@ -1188,7 +1206,12 @@ html[data-senior-light='true'] .withdrawal-voucher__qr-wrap {
 /* 320px senior header: keep the "Texto Maior: Ligado" label visible without overflow. */
 @media (max-width: 359px) {
   html[data-senior='true'] .site-header .brand-crest-img--header {
-    height: 48px;
+    height: 38px;
+  }
+
+  html[data-senior='true'] .site-header .ni-btn,
+  html[data-senior='true'] .site-header .senior-toggle-btn {
+    min-height: 40px;
   }
 
   html[data-senior='true'] .site-header .senior-toggle-btn {

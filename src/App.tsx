@@ -9,6 +9,7 @@ import { HistoryTimelineSection } from './components/sections/HistoryTimelineSec
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
+import { BackToTopFloat } from './components/ui/BackToTopFloat';
 import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
@@ -207,6 +208,7 @@ function AppContent() {
       />
 
       {/* Persistent Large Accessible WhatsApp Button (Option A: #0E7A40 + Anti-Scam Assistance Sheet) */}
+      <BackToTopFloat suppressed={anyModalOpen} />
       <WhatsAppFloat suppressed={anyModalOpen} contextAlaId={checkoutAlaId} />
 
       <Suspense fallback={null}>

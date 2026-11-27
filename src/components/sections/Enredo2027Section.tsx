@@ -109,7 +109,7 @@ export function Enredo2027Section({
           </div>
 
           <div>
-            <ActionButton intent="confirm" onClick={onOpenRegistration}>
+            <ActionButton intent="purchase" onClick={onOpenRegistration}>
               Comprar Fantasia 2027
             </ActionButton>
           </div>

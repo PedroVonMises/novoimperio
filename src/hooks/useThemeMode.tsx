@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -11,6 +12,7 @@ import {
 export type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'ni_theme_mode';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export interface ThemeContextValue {
   theme: ThemeMode;
@@ -29,14 +31,28 @@ const DEFAULT_VALUE: ThemeContextValue = {
 
 export const ThemeContext = createContext<ThemeContextValue>(DEFAULT_VALUE);
 
-function readStoredTheme(): ThemeMode {
+function readSavedTheme(): ThemeMode | null {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    return saved === 'dark' || saved === 'light' ? saved : null;
   } catch {
-    return 'light';
+    return null;
   }
 }
 
+function devicePrefersDark(): boolean {
+  try {
+    return typeof window.matchMedia === 'function' && window.matchMedia(DARK_QUERY).matches;
+  } catch {
+    return false;
+  }
+}
+
+function readInitialTheme(): ThemeMode {
+  return readSavedTheme() ?? (devicePrefersDark() ? 'dark' : 'light');
+}
+
+/** Auto detection only paints the DOM; it never writes an implicit preference. */
 function applyTheme(theme: ThemeMode): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
@@ -45,7 +61,9 @@ function applyTheme(theme: ThemeMode): void {
   if (meta) {
     meta.content = theme === 'dark' ? '#121212' : '#FFFFFF';
   }
+}
 
+function persistTheme(theme: ThemeMode): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, theme);
   } catch {
@@ -54,19 +72,47 @@ function applyTheme(theme: ThemeMode): void {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(readStoredTheme);
+  const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme);
+  const hasManualOverride = useRef(readSavedTheme() !== null);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    let media: MediaQueryList | null = null;
+    try {
+      media = typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
+    } catch {
+      media = null;
+    }
+    if (!media) return;
+
+    const handleChange = (event: MediaQueryListEvent | MediaQueryList) => {
+      if (hasManualOverride.current) return;
+      setThemeState(event.matches ? 'dark' : 'light');
+    };
+
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', handleChange);
+      return () => media?.removeEventListener?.('change', handleChange);
+    }
+    if (typeof media.addListener === 'function') {
+      media.addListener(handleChange);
+      return () => media?.removeListener?.(handleChange);
+    }
+    return undefined;
+  }, []);
+
   const setTheme = useCallback((next: ThemeMode) => {
+    hasManualOverride.current = true;
+    persistTheme(next);
     setThemeState(next);
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+    setTheme(theme === 'dark' ? 'light' : 'dark');
+  }, [theme, setTheme]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({ theme, isDark: theme === 'dark', toggleTheme, setTheme }),

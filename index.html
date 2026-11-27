@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      try{if(localStorage.getItem('ni_theme_mode')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}
+      (function () {
+        try {
+          var saved = localStorage.getItem('ni_theme_mode');
+          var dark =
+            saved === 'dark' ||
+            (saved !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.content = dark ? '#121212' : '#FFFFFF';
+        } catch (e) {}
+      })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="page-type" content="place" />

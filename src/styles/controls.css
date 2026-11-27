@@ -92,6 +92,57 @@
 }
 
 /* ==========================================================================
+   1b. ROSA CHOQUE PURCHASE — primary "Comprar Fantasia 2027" action only
+   ========================================================================== */
+.ni-btn--purchase {
+  background-color: var(--ni-rose-contrast);
+  color: #FFFFFF;
+  border-color: var(--ni-rose-contrast);
+}
+
+.ni-btn--purchase:hover:not(:disabled) {
+  background-color: var(--ni-rose-contrast-hover);
+  color: #FFFFFF;
+  border-color: var(--ni-rose-contrast-hover);
+  transform: translateY(-1px);
+}
+
+[data-polarity='dark'] .ni-btn--purchase:hover:not(:disabled) {
+  background-color: var(--ni-rose);
+  color: var(--ni-obsidian);
+  border-color: var(--ni-rose);
+  transform: translateY(-1px);
+}
+
+.ni-btn--purchase:active:not(:disabled) {
+  background-color: var(--ni-rose-contrast);
+  color: #FFFFFF;
+  transform: translateY(0) scale(0.98);
+}
+
+[data-polarity='light'] .ni-btn--purchase:focus-visible {
+  outline: 2px solid var(--ni-rose-contrast);
+  outline-offset: 3px;
+}
+
+[data-polarity='dark'] .ni-btn--purchase:focus-visible {
+  outline: 2px solid var(--ni-rose);
+  outline-offset: 3px;
+}
+
+[data-polarity='dark'] .ni-btn--purchase:disabled {
+  background-color: rgba(243, 242, 247, 0.1);
+  color: rgba(243, 242, 247, 0.42);
+  border-color: rgba(243, 242, 247, 0.14);
+}
+
+[data-polarity='light'] .ni-btn--purchase:disabled {
+  background-color: rgba(18, 18, 18, 0.08);
+  color: rgba(18, 18, 18, 0.42);
+  border-color: rgba(18, 18, 18, 0.14);
+}
+
+/* ==========================================================================
    2. BLUE SECONDARY PROCEED / OUTLINE POSITIVE
    ========================================================================== */
 [data-polarity='dark'] .ni-btn--proceed {
@@ -259,6 +310,20 @@
   border-color: var(--ni-cerulean);
 }
 
+[data-polarity='light'] .ni-pill[aria-pressed='true'],
+[data-polarity='dark'] .ni-pill[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: #FFFFFF;
+}
+
+[data-polarity='light'] .ni-pill[aria-pressed='true']:hover,
+[data-polarity='dark'] .ni-pill[aria-pressed='true']:hover {
+  background-color: var(--ni-cerulean);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-obsidian);
+}
+
 /* ==========================================================================
    THEME TOGGLE — eclipse moon (light) <-> sun (dark), 44px touch target
    ========================================================================== */
@@ -273,48 +338,52 @@
   min-height: 44px;
   padding: 0;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--ni-alabaster-border-strong);
-  background-color: rgba(255, 255, 255, 0.92);
+  border: 0;
+  background-color: transparent;
   color: var(--ni-obsidian); /* black crescent on the white header */
   transition:
     background-color var(--dur-fast) var(--ease-editorial),
-    border-color var(--dur-fast) var(--ease-editorial),
     color var(--dur-fast) var(--ease-editorial);
 }
 
 .theme-toggle-btn:hover {
-  background-color: #FFFFFF;
-  border-color: var(--ni-royal);
-  color: var(--ni-royal);
+  background-color: rgba(18, 18, 18, 0.07);
+  color: var(--ni-obsidian); /* lua preta nítida no header claro */
 }
 
 .theme-toggle-btn:focus-visible {
+  border: 0;
   outline: 2px solid var(--ni-royal);
   outline-offset: 2px;
 }
 
 [data-polarity='dark'] .theme-toggle-btn {
-  border-color: var(--ni-obsidian-border-strong);
-  background-color: rgba(18, 18, 18, 0.58);
+  border: 0;
+  background-color: transparent;
   color: var(--ni-alabaster); /* pale sun on the obsidian header */
 }
 
 [data-polarity='dark'] .theme-toggle-btn:hover {
-  background-color: var(--ni-obsidian-surface);
-  border-color: var(--ni-cerulean);
-  color: var(--ni-cerulean);
+  background-color: rgba(243, 242, 247, 0.1);
+  color: var(--ni-alabaster); /* sol alabaster nítido no header escuro */
 }
 
 [data-polarity='dark'] .theme-toggle-btn:focus-visible {
+  border: 0;
   outline-color: var(--ni-cerulean);
 }
 
 @media (max-width: 599px) {
   .theme-toggle-btn {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .theme-toggle-btn > svg {
+    width: 20px;
+    height: 20px;
   }
 
   html[data-senior='true'] .mobile-menu-toggle > span {
@@ -324,51 +393,44 @@
 
 @media (min-width: 360px) and (max-width: 599px) {
   html[data-senior='true'] .theme-toggle-btn {
-    min-width: 48px;
-    min-height: 48px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
 @media (max-width: 359px) {
   html[data-senior='true'] .theme-toggle-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
   }
-}
 
-@media (max-width: 359px) {
   .theme-toggle-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
   }
 
-  .brand-crest-img--header {
-    height: 48px;
-  }
-
-  .site-header .wrap {
-    padding-inline: 14px;
-  }
-
-  .site-header__actions {
-    gap: 6px;
+  .theme-toggle-btn > svg {
+    width: 18px;
+    height: 18px;
   }
 }
 
 html[data-senior-light='true'] .theme-toggle-btn {
-  background-color: #FFFFFF;
+  border: 0;
+  background-color: transparent;
   color: var(--ni-obsidian);
-  border-color: var(--ni-obsidian);
 }
 
 html[data-senior-light='true'] .theme-toggle-btn:hover,
 html[data-senior-light='true'] .theme-toggle-btn:focus-visible {
-  border-color: var(--ni-royal);
-  color: var(--ni-royal);
+  background-color: rgba(18, 18, 18, 0.07);
+  color: var(--ni-obsidian);
 }
 
 /* ==========================================================================

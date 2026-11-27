@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-export type ActionIntent = 'confirm' | 'proceed' | 'cancel' | 'cancel-solid';
+export type ActionIntent = 'confirm' | 'proceed' | 'cancel' | 'cancel-solid' | 'purchase';
 
 interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   intent: ActionIntent;

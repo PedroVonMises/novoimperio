@@ -1,8 +1,9 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Instagram } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ScrollReveal } from '../ui/MotionPrimitives';
 import { EDITORIAL_HIGHLIGHTS, type EditorialHighlight } from '../../data/news';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
+import '../../styles/alas-social.css';
 
 interface EditorialNewsSectionProps {
   onSelectArticle: (article: EditorialHighlight) => void;
@@ -12,7 +13,7 @@ export function EditorialNewsSection({ onSelectArticle }: EditorialNewsSectionPr
   return (
     <SectionShell id="noticias" ariaLabelledBy="noticias-heading">
       <ScrollReveal>
-        <div className="section-head">
+        <div className="section-head section-head--news">
           <div className="section-head__copy">
             <h2 id="noticias-heading" className="t-h2">
               Destaques da Família Imperiana
@@ -23,10 +24,17 @@ export function EditorialNewsSection({ onSelectArticle }: EditorialNewsSectionPr
             href={SCHOOL_IDENTITY.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="link-positive"
+            className="editorial-instagram-cta"
           >
-            Seguir {SCHOOL_IDENTITY.instagramHandle} no Instagram
-            <ExternalLink size={16} aria-hidden="true" />
+            <Instagram
+              className="editorial-instagram-cta__icon"
+              strokeWidth={1.45}
+              aria-hidden="true"
+            />
+            <span className="editorial-instagram-cta__label">
+              <span>Seguir {SCHOOL_IDENTITY.instagramHandle} no Instagram</span>
+              <ExternalLink size={16} aria-hidden="true" />
+            </span>
           </a>
         </div>
       </ScrollReveal>

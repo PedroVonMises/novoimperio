@@ -95,7 +95,7 @@ export function SiteHeader({
             </button>
 
             <ActionButton
-              intent="confirm"
+              intent="purchase"
               size="sm"
               className="site-header__desktop-cta"
               onClick={onOpenCheckout}
@@ -210,7 +210,7 @@ export function SiteHeader({
               </ActionButton>
 
               <ActionButton
-                intent="confirm"
+                intent="purchase"
                 onClick={() => {
                   setDrawerOpen(false);
                   onOpenCheckout();

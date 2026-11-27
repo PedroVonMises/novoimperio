@@ -111,15 +111,7 @@ export function QuadraRsvpModal({ isOpen, onClose }: QuadraRsvpModalProps) {
           {confirmedCode ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div
-                style={{
-                  padding: '20px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1.5px solid var(--ni-royal)',
-                  borderRadius: 'var(--radius-sm)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}
+                className="rsvp-summary-card rsvp-summary-card--confirmed"
               >
                 <p className="t-eyebrow t-eyebrow--accent" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <Check size={15} aria-hidden="true" /> CÓDIGO {confirmedCode}
@@ -145,7 +137,7 @@ export function QuadraRsvpModal({ isOpen, onClose }: QuadraRsvpModalProps) {
                     aria-pressed={selected}
                     onClick={() => setSelectedEventId(ev.id)}
                   >
-                    <span style={{ fontWeight: 700, color: 'var(--ni-obsidian)' }}>{ev.title}</span>
+                    <span className="rsvp-event-option__title">{ev.title}</span>
                     <span className="t-eyebrow t-eyebrow--accent" style={{ marginTop: '2px' }} data-assumed="true">
                       {ev.schedule}
                     </span>
@@ -220,17 +212,7 @@ export function QuadraRsvpModal({ isOpen, onClose }: QuadraRsvpModalProps) {
               <p className="muted" style={{ fontSize: '0.9375rem' }}>
                 Revise os dados antes de confirmar sua presença:
               </p>
-              <dl
-                style={{
-                  padding: '18px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--ni-alabaster-border-strong)',
-                  borderRadius: 'var(--radius-sm)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
+              <dl className="rsvp-summary-card">
                 <div>
                   <dt className="t-eyebrow muted">ENCONTRO</dt>
                   <dd style={{ fontWeight: 700 }}>{selectedEvent.title}</dd>

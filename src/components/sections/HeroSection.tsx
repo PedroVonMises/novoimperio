@@ -2,6 +2,7 @@ import { ArrowDownRight } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
 import { ActionButton } from '../ui/ActionButton';
 import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
+import '../../styles/alas-social.css';
 
 interface HeroSectionProps {
   onOpenRegistration: () => void;
@@ -36,7 +37,8 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
       <div className="wrap hero__content">
         <div className="hero__copy">
           <m.p className="t-eyebrow t-eyebrow--accent" {...enterProps(0)}>
-            CARATOÍRA, VITÓRIA · 70 ANOS DE HISTÓRIA
+            CARATOÍRA, <span className="hero__eyebrow-rose">VITÓRIA</span> · 70 ANOS DE{' '}
+            <span className="hero__eyebrow-rose">HISTÓRIA</span>
           </m.p>
 
           <m.h1 id="hero-heading" className="t-display" {...enterProps(0.08)}>
@@ -51,7 +53,7 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
           </m.p>
 
           <m.div className="hero__actions ni-btn-stack-mobile" {...enterProps(0.24)}>
-            <ActionButton intent="confirm" onClick={onOpenRegistration}>
+            <ActionButton intent="purchase" onClick={onOpenRegistration}>
               Comprar Fantasia 2027
             </ActionButton>
             <a href="#enredo-2027" className="ni-btn ni-btn--proceed">
