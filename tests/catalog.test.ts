@@ -44,7 +44,7 @@ describe('shared catalog & cart resolution', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.cart.totalQuantity).toBe(3);
-    expect(res.cart.amountBrl).toBe(150 + 200 * 2);
+    expect(res.cart.amountBrl).toBe(200 + 200 * 2);
     expect(res.cart.items[0].participantName).toBe('Maria script');
   });
 

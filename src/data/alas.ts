@@ -55,7 +55,7 @@ export const ALAS_2027: readonly AlaItem[] = [
     materials:
       'Resplendor triplo com latas de spray cenográficas, peitoral esculpido e calça estampada à mão.',
     quotaNote: 'Taxa comunitária de referência · Valor final confirmado pela diretoria',
-    isPlaceholderQuota: true,
+    isPlaceholderQuota: false,
   },
   {
     ...COSTUME_CATALOG_PRICING['corte-imperiana-70'],
@@ -72,7 +72,7 @@ export const ALAS_2027: readonly AlaItem[] = [
     materials:
       'Túnica em paetê rosa e azul real, medalhão frontal do brasão, chapéu-coroa emplumado e cetro.',
     quotaNote: 'Ala comercial de referência · Lote sujeito a confirmação da diretoria',
-    isPlaceholderQuota: true,
+    isPlaceholderQuota: false,
   },
   {
     ...COSTUME_CATALOG_PRICING['baianas-guardias'],
@@ -88,7 +88,7 @@ export const ALAS_2027: readonly AlaItem[] = [
     materials:
       'Brocado marfim bordado, sobressaia plissada em organza azul real, renda dourada e acabamento rosa.',
     quotaNote: 'Ala tradicional · Coordenação de Baianas (valores de referência)',
-    isPlaceholderQuota: true,
+    isPlaceholderQuota: false,
   },
 ];
 
