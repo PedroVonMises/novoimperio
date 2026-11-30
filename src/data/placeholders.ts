@@ -12,20 +12,20 @@ export interface QuadraEventOption {
 }
 
 export const PLACEHOLDER_CONTACTS = {
-  email: 'contato@novoimperio.org.example',
-  pressEmail: 'imprensa@novoimperio.org.example',
-  quadraAddressDisplay: 'Quadra da Novo Império - Caratoíra, Vitória-ES',
+  email: 'contato@novoimperio.org',
+  pressEmail: 'imprensa@novoimperio.org',
+  quadraAddressDisplay: 'Av. Santo Antônio - Mário Cypreste, Vitória - ES, 29027-210',
   rehearsalSummary: 'Ensaios semanais noturnos · Confirmar horários oficiais no @novoimperio',
   disclaimer:
     'Agenda, valores de referência e canais de atendimento provisórios até confirmação oficial da diretoria.',
 } as const;
 
 export const PLACEHOLDER_WHATSAPP = {
-  phoneE164: '5527999990000',
-  displayPhone: '(27) 99999-0000',
+  phoneE164: '5527997030982',
+  displayPhone: '(27) 99703-0982',
   serviceHours: 'Atendimento: Segunda a Sábado, das 9h às 20h',
   officialReceiverName: 'A.C.S.E.G.R.E.S. NOVO IMPÉRIO',
-  cnpjDisplay: 'Recebimento oficial · Carnaval 2027',
+  cnpjDisplay: '27.418.102/0001-88',
   gatewayLabel: 'Asaas Pagamentos (Pix · Cartão · Boleto)',
 } as const;
 

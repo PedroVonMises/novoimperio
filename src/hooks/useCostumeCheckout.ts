@@ -94,7 +94,6 @@ export function useCostumeCheckout(
       participantName: '',
     },
   ]);
-  const [openSizeGuides, setOpenSizeGuides] = useState<Record<string, boolean>>({});
   const [referralCode, setReferralCode] = useState<string | undefined>(undefined);
 
   const [buyerName, setBuyerName] = useState('');
@@ -220,7 +219,6 @@ export function useCostumeCheckout(
         participantName: '',
       },
     ]);
-    setOpenSizeGuides({ [firstUid]: true });
     setReferralCode(promo.refCode);
     setStepError(null);
     setShowDiscardGuard(false);
@@ -370,7 +368,6 @@ export function useCostumeCheckout(
         },
       ];
     });
-    setOpenSizeGuides((guides) => ({ ...guides, [newUid]: false }));
     resetIdempotencyKey();
   }, [resetIdempotencyKey]);
 
@@ -381,10 +378,6 @@ export function useCostumeCheckout(
     },
     [resetIdempotencyKey],
   );
-
-  const toggleSizeGuide = useCallback((uid: string) => {
-    setOpenSizeGuides((prev) => ({ ...prev, [uid]: !prev[uid] }));
-  }, []);
 
   const helpSummary = resolvedItems
     .map((item, idx) => `${idx + 1}. ${item.alaCode} (${item.size})`)
@@ -659,7 +652,6 @@ export function useCostumeCheckout(
     step,
     setStep,
     cartItems,
-    openSizeGuides,
     referralCode,
     buyerName,
     setBuyerName: (val: string) => {
@@ -708,7 +700,6 @@ export function useCostumeCheckout(
     updateCartItem,
     handleAddCartItem,
     handleRemoveCartItem,
-    toggleSizeGuide,
     handleAdvanceFromStep1,
     handleAdvanceFromStep2,
     handleCreateCharge,

@@ -267,7 +267,7 @@ const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes (covers Pix/Boleto
 
 export interface StoredCheckoutItem {
   alaId: string;
-  size: 'P' | 'M' | 'G' | 'GG' | 'EXG';
+  size: 'M' | 'G' | 'GG' | 'EXG';
   participantName: string;
 }
 

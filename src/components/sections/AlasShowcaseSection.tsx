@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Info, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle, Info, RotateCcw } from 'lucide-react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useReducedMotion } from 'motion/react';
 import { SectionShell } from '../ui/SectionShell';
@@ -8,11 +8,10 @@ import { ScrollReveal } from '../ui/MotionPrimitives';
 import { PaymentMethodsIcons } from '../ui/PaymentMethodsIcons';
 import '../../styles/alas-social.css';
 import {
-  ALA_CATEGORIES,
   ALAS_2027,
   formatBrl,
+  getTotalRemaining,
   getLowStockNote,
-  type AlaCategory,
   type AlaItem,
 } from '../../data/alas';
 
@@ -63,7 +62,8 @@ export function AlasShowcaseSection({
   onInspectAla,
   onReserveAla,
 }: AlasShowcaseSectionProps) {
-  const [selectedCategory, setSelectedCategory] = useState<AlaCategory>('Todas');
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState<'none' | 'asc' | 'desc'>('none');
   const [cardViews, setCardViews] = useState<Record<string, 'studio' | 'quadra'>>({});
   const [gridRef] = useAutoAnimate<HTMLDivElement>({ duration: 240 });
 
@@ -81,12 +81,29 @@ export function AlasShowcaseSection({
     return () => window.clearInterval(timer);
   }, [staticCountdown]);
 
-  const filteredAlas =
-    selectedCategory === 'Todas'
-      ? ALAS_2027
-      : ALAS_2027.filter((ala) => ala.category === selectedCategory);
+  let filteredAlas: AlaItem[] = availableOnly
+    ? ALAS_2027.filter((ala) => getTotalRemaining(ala) > 0)
+    : [...ALAS_2027];
+  const alaNumber = (ala: AlaItem) => Number(ala.code.replace(/\D/g, '')) || 0;
+  const isSoldOut = (ala: AlaItem) => getTotalRemaining(ala) <= 0;
+  if (availableOnly) {
+    filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(a) - alaNumber(b));
+  } else if (sortOrder === 'asc') {
+    filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(a) - alaNumber(b));
+  } else if (sortOrder === 'desc') {
+    filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(b) - alaNumber(a));
+  } else {
+    // Padrão: fantasias esgotadas no topo, depois em ordem numérica das Alas.
+    filteredAlas = [...filteredAlas].sort((a, b) => {
+      const aOut = isSoldOut(a);
+      const bOut = isSoldOut(b);
+      if (aOut && !bOut) return -1;
+      if (!aOut && bOut) return 1;
+      return alaNumber(a) - alaNumber(b);
+    });
+  }
 
-  const hasActiveFilter = selectedCategory !== 'Todas';
+  const hasActiveFilter = availableOnly || sortOrder !== 'none';
 
   return (
     <SectionShell id="alas" ariaLabelledBy="alas-heading">
@@ -98,7 +115,7 @@ export function AlasShowcaseSection({
             </h2>
             <p className="t-lead muted">
               Escolha sua fantasia para os 70 anos da escola. Pagamento simples por Pix, Cartão ou
-              Boleto: você revisa tudo com calma antes de pagar.
+              Dinheiro: você revisa tudo com calma antes de pagar.
             </p>
           </div>
         </div>
@@ -142,32 +159,51 @@ export function AlasShowcaseSection({
         </div>
       </div>
 
-      <div className="alas-toolbar" role="region" aria-label="Escolher tipo de fantasia">
+      <div className="alas-toolbar" role="region" aria-label="Filtrar fantasias">
         <div className="alas-filters">
           <span className="t-eyebrow muted" style={{ marginRight: '6px' }}>
-            Tipo de ala:
+            Filtro:
           </span>
-          {ALA_CATEGORIES.map((category) => (
-            <button
-              key={category}
-              type="button"
-              className="ni-pill"
-              aria-pressed={selectedCategory === category}
-              onClick={() => setSelectedCategory(category)}
-            >
-              {category}
-            </button>
-          ))}
+          <button
+            type="button"
+            className="ni-pill"
+            aria-pressed={availableOnly}
+            onClick={() => setAvailableOnly((v) => !v)}
+          >
+            <CheckCircle size={15} aria-hidden="true" />
+            Apenas fantasias disponíveis
+          </button>
+          <button
+            type="button"
+            className="ni-pill"
+            aria-pressed={sortOrder === 'asc'}
+            onClick={() => setSortOrder((v) => (v === 'asc' ? 'none' : 'asc'))}
+          >
+            <ArrowUp size={15} aria-hidden="true" />
+            Ordem Crescente
+          </button>
+          <button
+            type="button"
+            className="ni-pill"
+            aria-pressed={sortOrder === 'desc'}
+            onClick={() => setSortOrder((v) => (v === 'desc' ? 'none' : 'desc'))}
+          >
+            <ArrowDown size={15} aria-hidden="true" />
+            Ordem Descrescente
+          </button>
         </div>
 
         {hasActiveFilter && (
           <ActionButton
             intent="cancel"
             size="sm"
-            onClick={() => setSelectedCategory('Todas')}
+            onClick={() => {
+              setAvailableOnly(false);
+              setSortOrder('none');
+            }}
           >
             <RotateCcw size={15} aria-hidden="true" />
-            Mostrar Todas
+            Limpar Filtros
           </ActionButton>
         )}
       </div>
@@ -179,6 +215,7 @@ export function AlasShowcaseSection({
           const displayedImage =
             activeView === 'quadra' && ala.documentaryImage ? ala.documentaryImage : ala.image;
           const lowStockNote = getLowStockNote(ala);
+          const soldOut = getTotalRemaining(ala) <= 0;
 
           return (
             <ScrollReveal key={ala.id} delay={idx * 0.06} className="ala-card interactive-card">
@@ -219,7 +256,7 @@ export function AlasShowcaseSection({
                     <span className="ala-card__meta-chip">
                       {ala.code} · {ala.category}
                     </span>
-                    <span className="t-eyebrow t-eyebrow--accent">{ala.chapter}</span>
+                    {soldOut && <span className="ala-card__soldout-badge" style={{ color: 'var(--ni-rose-contrast)' }}>ESGOTADO</span>}
                   </div>
                   <h3 className="t-h3" style={{ marginTop: '8px' }}>
                     {ala.title}
@@ -283,9 +320,10 @@ export function AlasShowcaseSection({
                   <ActionButton
                     intent="purchase"
                     size="sm"
+                    disabled={soldOut}
                     onClick={() => onReserveAla(ala.id)}
                   >
-                    Comprar Fantasia
+                    {soldOut ? 'Esgotado' : 'Comprar Fantasia'}
                   </ActionButton>
                 </div>
               </div>

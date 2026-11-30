@@ -22,7 +22,6 @@ export interface AlaItem {
   readonly pixAdvantage: string;
   readonly availableSizes: readonly CostumeSize[];
   readonly stockBySize: Readonly<Record<CostumeSize, number>>;
-  readonly sizeGuide: string;
   readonly image: string;
   readonly objectPosition: string;
   readonly documentaryImage?: string;
@@ -39,56 +38,162 @@ export const ALA_CATEGORIES: readonly AlaCategory[] = [
   'Tradicionais',
 ];
 
+const PIX_ADVANTAGE = 'Aprovação imediata no Pix — Cartão até 3x ou Boleto';
+
 export const ALAS_2027: readonly AlaItem[] = [
   {
-    ...COSTUME_CATALOG_PRICING['grafite-do-morro'],
-    category: 'Comunidade',
-    chapter: 'Setor 02 · A Arte das Escadarias',
-    pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
-    availableSizes: COSTUME_SIZES,
-    sizeGuide: 'P (36-38) · M (40-42) · G (44-46) · GG (48-50) · EXG (52+)',
-    image: '/assets/cinema/ala-morro-grafite.webp',
-    objectPosition: '50% 18%',
-    documentaryImage: '/assets/official/quadra-doc-morro-ocp.webp',
-    description:
-      'Celebra os muralistas, grafiteiros e jovens criadores que transformam muros, becos e escadarias em manifesto visual de pertencimento.',
-    materials:
-      'Resplendor triplo com latas de spray cenográficas, peitoral esculpido e calça estampada à mão.',
-    quotaNote: 'Taxa comunitária de referência · Valor final confirmado pela diretoria',
-    isPlaceholderQuota: true,
-  },
-  {
-    ...COSTUME_CATALOG_PRICING['corte-imperiana-70'],
+    ...COSTUME_CATALOG_PRICING['migrantes-da-esperanca'],
     category: 'Comerciais',
-    chapter: 'Setor 04 · Jubileu de Azul, Branco e Rosa',
-    pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
+    chapter: 'Ala 03',
+    pixAdvantage: PIX_ADVANTAGE,
     availableSizes: COSTUME_SIZES,
-    sizeGuide: 'P (36-38) · M (40-42) · G (44-46) · GG (48-50) · EXG (52+)',
-    image: '/assets/cinema/ala-coroa-imperial.webp',
-    objectPosition: '50% 15%',
-    documentaryImage: '/assets/official/quadra-doc-imperial.webp',
+    image: '/assets/cinema/ala3.jpeg',
+    objectPosition: '50% 18%',
     description:
-      'Releitura majestosa do brasão dos leões e da coroa imperial nas cores oficiais da escola, exaltando sete décadas de realeza popular.',
-    materials:
-      'Túnica em paetê rosa e azul real, medalhão frontal do brasão, chapéu-coroa emplumado e cetro.',
-    quotaNote: 'Ala comercial de referência · Lote sujeito a confirmação da diretoria',
-    isPlaceholderQuota: true,
+      'Homenagem aos migrantes que trouxeram esperança e força para o morro, construindo a identidade da escola.',
+    materials: 'Fantasia comunitária de referência — acabamento em azul real e branco.',
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
   },
   {
-    ...COSTUME_CATALOG_PRICING['baianas-guardias'],
-    category: 'Tradicionais',
-    chapter: 'Setor 01 · Raízes da Vila Rubim a Caratoíra',
-    pixAdvantage: 'Aprovação imediata no Pix · Cartão até 3× ou Boleto',
+    ...COSTUME_CATALOG_PRICING['construindo-pontes'],
+    category: 'Comerciais',
+    chapter: 'Ala 04',
+    pixAdvantage: PIX_ADVANTAGE,
     availableSizes: COSTUME_SIZES,
-    sizeGuide: 'Ajuste sob medida na quadra · Tamanhos P ao EXG',
-    image: '/assets/cinema/ala-baianas-atelier.webp',
-    objectPosition: '50% 20%',
+    image: '/assets/cinema/ala4.jpeg',
+    objectPosition: '50% 18%',
     description:
-      'Homenagem às matriarcas, costureiras e artesãs que preservam o giro sagrado e o saber manual no barracão da Família Imperiana.',
-    materials:
-      'Brocado marfim bordado, sobressaia plissada em organza azul real, renda dourada e acabamento rosa.',
-    quotaNote: 'Ala tradicional · Coordenação de Baianas (valores de referência)',
-    isPlaceholderQuota: true,
+      'Ala que celebra a união entre comunidades, construindo pontes de arte e solidariedade.',
+    materials: 'Fantasia comercial de referência — materiais leves e resistentes.',
+    quotaNote: 'Ala comercial de referência — Lote sujeito a confirmação da diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['janelas-e-sonhos'],
+    category: 'Comerciais',
+    chapter: 'Ala 06',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala6.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'Cada janela do morro é um sonho: esta ala abre as janelas da Vila Rubim para o mundo.',
+    materials: 'Fantasia comercial de referência — estampas e acabamento artesanal.',
+    quotaNote: 'Ala comercial de referência — Lote sujeito a confirmação da diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['noite-de-botequim-e-chores'],
+    category: 'Comerciais',
+    chapter: 'Ala 07',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala7.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'Noite de botequim, chorões e serestas: tradição viva do samba de roda do morro.',
+    materials: 'Fantasia tradicional de referência — brocado e renda.',
+    quotaNote: 'Ala tradicional — Coordenação (valores de referência)',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['senhor-gentileza'],
+    category: 'Comerciais',
+    chapter: 'Ala 10',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala10.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'Homenagem ao Senhor Gentileza e sua mensagem de amor e gentileza nas ruas do Rio.',
+    materials: 'Fantasia comercial de referência — cores vibrantes e detalhes em dourado.',
+    quotaNote: 'Ala comercial de referência — Lote sujeito a confirmação da diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['o-morro-e-pura-arte'],
+    category: 'Comerciais',
+    chapter: 'Ala 12',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala12.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'O morro é pura arte: pintura, música e dança que nascem nas ladeiras e escadarias.',
+    materials: 'Fantasia comunitária de referência — pintura e adereços artesanais.',
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['olodum'],
+    category: 'Comerciais',
+    chapter: 'Ala 13',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala13.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'Homenagem ao Olodum e à força afro-baiana que inspira o carnaval do Novo Império.',
+    materials: 'Fantasia comunitária de referência — tambores e adereços afro.',
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['nos-do-morro'],
+    category: 'Comerciais',
+    chapter: 'Ala 14',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala14.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'Coletivo de arte que transforma o território em palco de criação.',
+    materials: 'Fantasia comunitária de referência — tecidos e adereços coletivos.',
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['sereneta-d-favela'],
+    category: 'Comerciais',
+    chapter: 'Ala 15',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala15.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      "Serenata D'Favela: música e poesia que embalam as noites do morro.",
+    materials: "Fantasia comunitária de referência — instrumentos e adereços musicais.",
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['funk'],
+    category: 'Comerciais',
+    chapter: 'Ala 16',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala16.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'O funk como expressão cultural do morro e sua influência no carnaval.',
+    materials: 'Fantasia comunitária de referência — estilo urbano e cores vibrantes.',
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['foliao-imperiano'],
+    category: 'Comerciais',
+    chapter: 'Ala 18',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/ala18.jpeg',
+    objectPosition: '50% 18%',
+    description:
+      'O folião imperiano: a alma da escola que desfila com alegria e orgulho.',
+    materials: 'Fantasia comunitária de referência — adereços de folião.',
+    quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
   },
 ];
 
@@ -111,7 +216,7 @@ export function getLowStockNote(ala: AlaItem): string | null {
   const total = getTotalRemaining(ala);
   const verb = qty === 1 ? 'Resta' : 'Restam';
   const unit = qty === 1 ? 'vaga' : 'vagas';
-  return `${verb} ${qty} ${unit} no tamanho ${lowestSize} · ${total} no total`;
+  return `${verb} ${qty} ${unit} no tamanho ${lowestSize} — ${total} no total`;
 }
 
 export function formatBrl(value: number): string {

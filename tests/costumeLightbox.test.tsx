@@ -14,7 +14,7 @@ const ITEMS: readonly GalleryInspectItem[] = [
     image: '/assets/cinema/ala-morro-grafite.webp',
     description: 'Descrição da ala. Acabamento: materiais.',
     detailNote: 'Guia de tamanhos.',
-    alaId: 'grafite-do-morro',
+    alaId: 'olodum',
   },
   {
     id: 'ala-03',

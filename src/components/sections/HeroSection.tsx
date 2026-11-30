@@ -24,10 +24,10 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
     <section id="inicio" data-polarity="dark" className="hero" aria-labelledby="hero-heading">
       <div className="hero__media" aria-hidden="true">
         <img
-          src="/assets/cinema/hero-imperio-morro.webp"
-          srcSet="/assets/cinema/hero-imperio-morro-sm.webp 768w, /assets/cinema/hero-imperio-morro.webp 1440w"
+          src="/assets/cinema/ala13.jpeg"
+          srcSet="/assets/cinema/ala13.jpeg 1440w"
           sizes="100vw"
-          alt="Porta-estandarte da A.C.S.E.G.R.E.S. Novo Império em cenário teatral iluminado do morro"
+          alt="Ala 13 - Olodum da A.C.S.E.G.R.E.S. Novo Império"
           width={1440}
           height={810}
           fetchPriority="high"
