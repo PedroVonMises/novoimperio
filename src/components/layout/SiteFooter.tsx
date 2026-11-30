@@ -7,11 +7,11 @@ import { SCHOOL_IDENTITY } from '../../data/heritage';
 import { useTheme } from '../../hooks/useThemeMode';
 
 interface SiteFooterProps {
-  onOpenRegistration: () => void;
+  onScrollToFantasias: () => void;
   onOpenRsvp: () => void;
 }
 
-export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) {
+export function SiteFooter({ onScrollToFantasias, onOpenRsvp }: SiteFooterProps) {
   const { theme } = useTheme();
   const shouldReduce = useReducedMotion();
   const heartMotion = shouldReduce
@@ -91,7 +91,7 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
               ensaios em Caratoíra.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
-              <ActionButton intent="purchase" size="sm" onClick={onOpenRegistration}>
+              <ActionButton intent="purchase" size="sm" onClick={onScrollToFantasias}>
                 Comprar Fantasia 2027
               </ActionButton>
               <ActionButton intent="proceed" size="sm" onClick={onOpenRsvp}>

@@ -134,12 +134,34 @@ function EnredoAudioDeck() {
     };
   }, []);
 
-  // Scroll automático para a linha ativa da letra (respeitando prefers-reduced-motion).
+  // Rolagem da linha ativa da letra, SEM nunca deslocar a página do usuário.
+  //
+  // RAIZ DO PROBLEMA (redirecionamento indesejado): o efeito anterior chamava
+  // line.scrollIntoView() a cada troca de frase no timeupdate do áudio. Como o
+  // .samba-deck tem overflow:hidden (não é um contêiner de rolagem), a rolagem
+  // subia até o documento e saltava a página direto para a seção Enredo 2027 a
+  // cada frase, impedindo o visitante de navegar livremente enquanto o samba toca.
+  //
+  // CORREÇÃO: rola apenas dentro de um contêiner de overflow interno ao deck.
+  // Se nenhum existir (o deck não é rolável), não move a página. O destaque
+  // visual da frase ativa (samba-deck__phrase--active) continua funcionando.
   useEffect(() => {
     const line = activeLineRef.current;
     if (!line) return;
     const shouldReduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    line.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'center' });
+
+    let scrollable: HTMLElement | null = line.parentElement;
+    while (scrollable && scrollable !== document.documentElement) {
+      const style = getComputedStyle(scrollable);
+      const isScrollContainer =
+        (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+        scrollable.scrollHeight > scrollable.clientHeight;
+      if (isScrollContainer) {
+        line.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'center' });
+        return;
+      }
+      scrollable = scrollable.parentElement;
+    }
   }, [activeIndex]);
 
   // Ajusta o font-size do refrain para que a frase ativa nunca quebre linha.

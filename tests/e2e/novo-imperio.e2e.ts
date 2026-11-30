@@ -38,7 +38,15 @@ test('checkout de ponta a ponta em demonstração: Pix gera voucher com protocol
   });
 
   await page.goto('/');
+  // Aguarda skeleton screen desaparecer (alveja apenas o div, não o style)
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas)
   await page.getByRole('button', { name: COMPRAR }).first().click();
+  // Na seção Fantasias, clica no botão de compra de uma fantasia disponível (escopo #alas)
+  const comprarFantasiaBtn = page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first();
+  await expect(comprarFantasiaBtn).toBeVisible();
+  await comprarFantasiaBtn.scrollIntoViewIfNeeded();
+  await comprarFantasiaBtn.click({ force: true });
 
   const modal = page.getByRole('dialog');
   await expect(modal.getByText(/1\. Escolha sua Fantasia e Tamanho/)).toBeVisible();
@@ -80,7 +88,14 @@ test('checkout cartão em demonstração: confirma pagamento e exibe comprovante
   });
 
   await page.goto('/');
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas)
   await page.getByRole('button', { name: COMPRAR }).first().click();
+  // Na seção Fantasias, clica no botão de compra de uma fantasia disponível (escopo #alas)
+  const comprarFantasiaBtn = page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first();
+  await expect(comprarFantasiaBtn).toBeVisible();
+  await comprarFantasiaBtn.scrollIntoViewIfNeeded();
+  await comprarFantasiaBtn.click({ force: true });
 
   const modal = page.getByRole('dialog');
   await modal.getByRole('button', { name: /Avançar para Dados/ }).click();
@@ -106,7 +121,14 @@ test('armadilha de foco do modal: foco fica preso no diálogo e Escape fecha', a
   page,
 }) => {
   await page.goto('/');
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas)
   await page.getByRole('button', { name: COMPRAR }).first().click();
+  // Na seção Fantasias, clica no botão de compra de uma fantasia disponível (escopo #alas)
+  const comprarFantasiaBtn = page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first();
+  await expect(comprarFantasiaBtn).toBeVisible();
+  await comprarFantasiaBtn.scrollIntoViewIfNeeded();
+  await comprarFantasiaBtn.click({ force: true });
 
   const modal = page.getByRole('dialog');
   await expect(modal).toBeVisible();

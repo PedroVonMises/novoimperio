@@ -19,10 +19,7 @@ export function HistoryTimelineSection() {
         <div className="history-header">
           <div>
             <p className="t-eyebrow t-eyebrow--accent">
-              MEMÓRIA IMPERIANA · {SCHOOL_IDENTITY.foundedYear}-2027
-            </p>
-            <p className="t-stat" style={{ marginTop: '8px' }}>
-              1956 - 2027
+              MEMÓRIA IMPERIANA
             </p>
           </div>
 
