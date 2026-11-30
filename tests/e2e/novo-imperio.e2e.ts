@@ -38,8 +38,8 @@ test('checkout de ponta a ponta em demonstração: Pix gera voucher com protocol
   });
 
   await page.goto('/');
-  // Aguarda skeleton screen desaparecer
-  await expect(page.locator('#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  // Aguarda skeleton screen desaparecer (alveja apenas o div, não o style)
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas)
   await page.getByRole('button', { name: COMPRAR }).first().click();
   // Na seção Fantasias, clica no botão de compra de uma fantasia disponível (escopo #alas)
@@ -88,7 +88,7 @@ test('checkout cartão em demonstração: confirma pagamento e exibe comprovante
   });
 
   await page.goto('/');
-  await expect(page.locator('#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas)
   await page.getByRole('button', { name: COMPRAR }).first().click();
   // Na seção Fantasias, clica no botão de compra de uma fantasia disponível (escopo #alas)
@@ -121,7 +121,7 @@ test('armadilha de foco do modal: foco fica preso no diálogo e Escape fecha', a
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas)
   await page.getByRole('button', { name: COMPRAR }).first().click();
   // Na seção Fantasias, clica no botão de compra de uma fantasia disponível (escopo #alas)

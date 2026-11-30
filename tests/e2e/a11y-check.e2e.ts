@@ -7,7 +7,7 @@ test('senior mode a11y tokens @ 1440x900', async ({ page }) => {
     'senior toggle unreachable in this Chrome mobile-layout emulation (837px layout viewport); verificar em dispositivo real',
   );
   await page.goto('/');
-  await expect(page.locator('#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   const toggle = page.getByRole('button', { name: /Ativar Modo Leitura Ampliada/ });
   await expect(toggle).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-senior');
@@ -51,7 +51,7 @@ test('focus trap mantém foco no diálogo e Escape fecha (a11y)', async ({ page 
     'idem: viewport de layout permanece em 837px neste emulador; verificar em dispositivo real',
   );
   await page.goto('/');
-  await expect(page.locator('#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas);
   // o checkout é aberto pelo botão de compra de uma fantasia dentro de #alas.
   await page.getByRole('button', { name: 'Comprar Fantasia 2027' }).first().click();
