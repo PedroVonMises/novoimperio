@@ -1,9 +1,11 @@
-import { Maximize2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
-import { SambaAudioPlayer } from '../ui/SambaAudioPlayer';
 import { ENREDO_2027 } from '../../data/heritage';
+import { SAMBA_ENREDO_2027, SAMBA_ACK_TIME } from '../../data/samba-enredo';
+import '../../styles/samba-player.css';
 
 export interface GalleryInspectItem {
   id: string;
@@ -15,6 +17,340 @@ export interface GalleryInspectItem {
   description: string;
   detailNote: string;
   alaId?: string;
+}
+
+function formatTime(seconds: number): string {
+  const clamped = Math.max(0, seconds);
+  const m = Math.floor(clamped / 60);
+  const s = Math.floor(clamped % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function EnredoAudioDeck() {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const activeLineRef = useRef<HTMLDivElement>(null);
+  const refrainRef = useRef<HTMLQuoteElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [volumeHover, setVolumeHover] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const togglePlay = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused || audio.ended) {
+      const promise = audio.play();
+      if (promise !== undefined) {
+        promise
+          .then(() => setIsPlaying(true))
+          .catch((err) => {
+            setIsPlaying(false);
+            setLoadError(
+              'Não foi possível iniciar a reprodução. Toque novamente no botão.',
+            );
+            console.error('Erro ao reproduzir áudio:', err);
+          });
+      } else {
+        setIsPlaying(true);
+      }
+    } else {
+      audio.pause();
+      setIsPlaying(false);
+    }
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.muted = !audio.muted;
+  }, []);
+
+  const setVolumeHandler = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const value = Number(event.target.value);
+      setVolume(value);
+      audio.volume = value;
+      audio.muted = value === 0;
+    },
+    [],
+  );
+
+  const seek = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const value = Number(event.target.value);
+      audio.currentTime = value;
+      setCurrentTime(value);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onTime = () => {
+      const t = audio.currentTime;
+      setCurrentTime(t);
+      let idx: number | null = null;
+      for (let i = SAMBA_ENREDO_2027.length - 1; i >= 0; i--) {
+        if (t >= SAMBA_ENREDO_2027[i].t) {
+          idx = i;
+          break;
+        }
+      }
+      setActiveIndex(idx);
+    };
+    const onMeta = () => setDuration(audio.duration);
+    const onPlay = () => {
+      setIsPlaying(true);
+      setLoadError(null);
+    };
+    const onPause = () => setIsPlaying(false);
+    const onEnded = () => setIsPlaying(false);
+    const onError = () => {
+      setLoadError(
+        'Não foi possível carregar o arquivo de áudio. Verifique se o arquivo existe.',
+      );
+    };
+    audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('loadedmetadata', onMeta);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
+    return () => {
+      audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('loadedmetadata', onMeta);
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
+    };
+  }, []);
+
+  // Scroll automático para a linha ativa da letra (respeitando prefers-reduced-motion).
+  useEffect(() => {
+    const line = activeLineRef.current;
+    if (!line) return;
+    const shouldReduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    line.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'center' });
+  }, [activeIndex]);
+
+  // Ajusta o font-size do refrain para que a frase ativa nunca quebre linha.
+  useEffect(() => {
+    const el = refrainRef.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      const minSize = 10;
+      while (el.scrollWidth > el.clientWidth && size > minSize) {
+        size -= 1;
+        el.style.fontSize = size + 'px';
+      }
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [activeIndex, currentTime]);
+
+  const isMuted = audioRef.current?.muted || volume === 0;
+
+  return (
+    <section
+      className={[
+        'samba-deck',
+        isPlaying ? 'samba-deck--playing' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      aria-label="Samba-Enredo Oficial 2027"
+    >
+      <div className="samba-deck__topbar">
+        <span className="samba-deck__kicker">SAMBA-ENREDO OFICIAL 2027</span>
+
+        <span className={`samba-deck__tempo${isPlaying ? ' samba-deck__tempo--live' : ''}`}>
+          <span className="samba-deck__meter" aria-hidden="true">
+            <span className="samba-deck__meter-bar" />
+            <span className="samba-deck__meter-bar" />
+            <span className="samba-deck__meter-bar" />
+            <span className="samba-deck__meter-bar" />
+          </span>
+          140 BPM · {isPlaying ? 'Ao vivo' : 'Pronto'}
+        </span>
+      </div>
+
+      <div className="samba-deck__stage">
+        <div className="samba-deck__editorial">
+          <blockquote ref={refrainRef} className="samba-deck__refrain" aria-live="off">
+            <span className="samba-deck__quote open" aria-hidden="true">“</span>
+            {currentTime < (SAMBA_ENREDO_2027[0]?.t ?? 57) ? (
+              <span className="samba-deck__phrase samba-deck__phrase--active" aria-live="polite">
+                Introdução
+              </span>
+            ) : currentTime >= SAMBA_ACK_TIME ? (
+              <span className="samba-deck__phrase samba-deck__phrase--active" aria-live="polite">
+                [Agradecimento]
+              </span>
+            ) : SAMBA_ENREDO_2027.map((line, i) => {
+              const isActive = activeIndex === i;
+              return (
+                <span
+                  key={i}
+                  className={`samba-deck__phrase${
+                    isActive ? ' samba-deck__phrase--active' : ''
+                  }`}
+                  ref={isActive ? activeLineRef : undefined}
+                  aria-live={isActive ? 'polite' : 'off'}
+                  aria-hidden={!isActive}
+                  style={{ display: isActive ? 'inline-block' : 'none' }}
+                >
+                  {line.text}
+                </span>
+              );
+            })}
+            <span className="samba-deck__quote close" aria-hidden="true">”</span>
+          </blockquote>
+
+          <div className="samba-deck__credits">
+            <p>
+              <strong>Intérprete Oficial:</strong> {ENREDO_2027.interpreter}
+            </p>
+            <p>
+              <strong>Compositores:</strong> {ENREDO_2027.composers}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="samba-deck__disc-btn"
+          onClick={togglePlay}
+          aria-pressed={isPlaying}
+          aria-label={
+            isPlaying
+              ? 'Pausar Samba-Enredo Oficial 2027'
+              : 'Ouvir Samba-Enredo Oficial 2027'
+          }
+        >
+          <span className="samba-deck__disc" aria-hidden="true">
+            <span className="samba-deck__disc-grooves" />
+            <span className="samba-deck__disc-label">
+              <img src="/assets/brand/logo-real.png" alt="" />
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <div className="samba-deck__console">
+        <audio
+          ref={audioRef}
+          src="/assets/audio/samba-enredo-2027.mp3"
+          preload="metadata"
+          aria-label="Samba-Enredo 2027"
+        />
+
+        {loadError && (
+          <div className="samba-deck__error" role="alert" aria-live="polite">
+            {loadError}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="samba-deck__play-btn"
+          aria-pressed={isPlaying}
+          aria-label={isPlaying ? 'Pausar música' : 'Tocar música'}
+          onClick={togglePlay}
+        >
+          {isPlaying ? (
+            <>
+              <Pause size={17} strokeWidth={2} aria-hidden="true" />
+              <span>Pausar</span>
+            </>
+          ) : (
+            <>
+              <Play size={17} strokeWidth={2} aria-hidden="true" />
+              <span>Ouvir Samba</span>
+            </>
+          )}
+        </button>
+
+        <div className="samba-deck__scrubber">
+          <div className="samba-deck__scrubber-meta">
+            <span>Letra sincronizada com o áudio</span>
+            <span className="samba-deck__clock">
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </span>
+          </div>
+          <div className="samba-deck__track-box">
+            <input
+              type="range"
+              className="samba-deck__range"
+              min={0}
+              max={duration > 0 ? duration : 100}
+              step={1}
+              value={currentTime}
+              aria-label="Barra de progresso da música"
+              onChange={seek}
+            />
+            <div className="samba-deck__track-rail" aria-hidden="true">
+              <div
+                className="samba-deck__track-fill"
+                style={{
+                  '--samba-progress': `${duration > 0 ? (currentTime / duration) * 100 : 0}%`,
+                } as CSSProperties}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Volume bar expansível (substitui o botão de mudo fixo).
+             Mostra apenas o ícone por padrão; expande ao passar o mouse ou tocar. */}
+        <div
+          className="samba-deck__volume-wrap"
+          tabIndex={0}
+          onMouseEnter={() => setVolumeHover(true)}
+          onMouseLeave={() => setVolumeHover(false)}
+          onFocus={() => setVolumeHover(true)}
+          onBlur={() => setVolumeHover(false)}
+          onTouchStart={() => setVolumeHover(true)}
+        >
+          <button
+            type="button"
+            className="samba-deck__volume-icon"
+            aria-pressed={isMuted}
+            aria-label={isMuted ? 'Ativar som' : 'Silenciar'}
+            onClick={toggleMute}
+          >
+            {isMuted ? (
+              <VolumeX size={16} strokeWidth={1.85} aria-hidden="true" />
+            ) : (
+              <Volume2 size={16} strokeWidth={1.85} aria-hidden="true" />
+            )}
+          </button>
+          {volumeHover && (
+            <input
+              type="range"
+              className="samba-deck__volume-bar"
+              min={0}
+              max={1}
+              step={0.1}
+              value={volume}
+              aria-label="Volume"
+              onChange={setVolumeHandler}
+            />
+          )}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 interface Enredo2027SectionProps {
@@ -89,10 +425,7 @@ export function Enredo2027Section({
             </div>
           </dl>
 
-          <SambaAudioPlayer
-            interpreter={ENREDO_2027.interpreter}
-            composers={ENREDO_2027.composers}
-          />
+          <EnredoAudioDeck />
 
           <div className="media-frame enredo-cinema-frame">
             <img

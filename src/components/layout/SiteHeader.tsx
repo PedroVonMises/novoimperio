@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Sun, Type, X } from 'lucide-react';
+import { Menu, Type, X } from 'lucide-react';
 import {
   AnimatePresence,
   m,
@@ -17,9 +17,7 @@ import { useTheme } from '../../hooks/useThemeMode';
 interface SiteHeaderProps {
   onOpenCheckout: () => void;
   seniorMode: boolean;
-  highContrastLight: boolean;
   onToggleSeniorMode: () => void;
-  onToggleHighContrastLight: () => void;
   onToggleTheme?: () => void;
 }
 
@@ -35,9 +33,7 @@ const NAV_LINKS = [
 export function SiteHeader({
   onOpenCheckout,
   seniorMode,
-  highContrastLight,
   onToggleSeniorMode,
-  onToggleHighContrastLight,
   onToggleTheme,
 }: SiteHeaderProps) {
   const { theme } = useTheme();
@@ -128,24 +124,10 @@ export function SiteHeader({
           role="region"
           aria-label="Controles de leitura ampliada"
         >
-          <div className="wrap senior-comfort-bar__inner">
-            <p style={{ fontWeight: 700, fontSize: '0.9375rem' }}>
+          <div className="wrap senior-comfort-bar__inner" style={{ justifyContent: 'center' }}>
+            <p style={{ fontWeight: 700, fontSize: '0.9375rem', textAlign: 'center', width: '100%' }}>
               Modo Leitura Ampliada ativado: textos maiores, botões amplos e sem animações.
             </p>
-            <div className="senior-comfort-bar__actions">
-              <ActionButton
-                intent={highContrastLight ? 'confirm' : 'proceed'}
-                size="sm"
-                aria-pressed={highContrastLight}
-                onClick={onToggleHighContrastLight}
-              >
-                <Sun size={16} aria-hidden="true" />
-                {highContrastLight ? 'Fundo Claro: Ligado' : 'Ativar Fundo Claro'}
-              </ActionButton>
-              <ActionButton intent="cancel" size="sm" onClick={onToggleSeniorMode}>
-                Desativar Texto Maior
-              </ActionButton>
-            </div>
           </div>
         </div>
       )}
@@ -200,16 +182,6 @@ export function SiteHeader({
               style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
             >
               <ActionButton
-                intent="proceed"
-                onClick={() => {
-                  onToggleHighContrastLight();
-                }}
-              >
-                <Sun size={18} aria-hidden="true" />
-                {highContrastLight ? 'Desativar Fundo Claro' : 'Ativar Fundo Claro (Alto Contraste)'}
-              </ActionButton>
-
-              <ActionButton
                 intent="purchase"
                 onClick={() => {
                   setDrawerOpen(false);
@@ -217,10 +189,6 @@ export function SiteHeader({
                 }}
               >
                 Comprar Fantasia 2027
-              </ActionButton>
-
-              <ActionButton intent="cancel" onClick={() => setDrawerOpen(false)}>
-                Fechar Menu
               </ActionButton>
             </div>
           </m.div>

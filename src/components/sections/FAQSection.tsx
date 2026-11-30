@@ -49,7 +49,18 @@ export function FAQSection() {
                       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                       style={{ overflow: 'hidden' }}
                     >
-                      <p className="faq-answer">{item.answer}</p>
+                      <p className="faq-answer">
+                        {item.answer.split('contato@novoimperio.org').map((part, i, arr) =>
+                          i < arr.length - 1 ? (
+                            <>
+                              {part}
+                              <a href="mailto:contato@novoimperio.org">contato@novoimperio.org</a>
+                            </>
+                          ) : (
+                            part
+                          ),
+                        )}
+                      </p>
                     </m.div>
                   )}
                 </AnimatePresence>

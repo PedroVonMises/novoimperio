@@ -2327,7 +2327,29 @@ html[data-senior-light='true'] .ocp-ledger__row:hover .ocp-ledger__icon {
 }
 
 [data-polarity='light'] .faq-answer {
-  color: var(--ni-obsidian-muted, rgba(18,18,18,0.7));
+  color: var(--ni-obsidian, #121212);
+  opacity: 1;
+}
+
+/* Light polarity: manter bordas rosa/azul quando aberto */
+[data-polarity='light'] .faq-item--open {
+  border-color: var(--ni-cerulean, #3196CE);
+}
+
+[data-polarity='light'] .faq-accent--rose.faq-item--open {
+  border-color: var(--ni-rose, #FF69B4);
+}
+
+[data-polarity='light'] .faq-accent--blue.faq-item--open {
+  border-color: var(--ni-cerulean, #3196CE);
+}
+
+[data-polarity='light'] .faq-accent--rose .faq-chevron {
+  color: var(--ni-rose, #FF69B4);
+}
+
+[data-polarity='light'] .faq-accent--blue .faq-chevron {
+  color: var(--ni-cerulean, #3196CE);
 }
 
 @media (max-width: 599px) {
