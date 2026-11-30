@@ -85,14 +85,13 @@ function getUpcomingQuadraDays(): CalendarDayOption[] {
 
 const QUADRA_PHOTOS: readonly GalleryInspectItem[] = [
   {
-    id: 'quadra-noite-caratoira',
-    code: 'QUADRA · CARATOÍRA',
-    title: 'Noite de Ensaio da Família Imperiana',
-    subtitle: 'Caratoíra · Região de Santo Antônio, Vitória-ES',
-    image: '/assets/cinema/quadra-caratoira-noite.webp',
-    description:
-      'A quadra em Caratoíra reúne gerações de sambistas sob o azul, branco e rosa em preparação contínua para o desfile dos 70 anos.',
-    detailNote: 'Ambiente comunitário aberto à Família Imperiana e visitantes.',
+    id: 'quadra-titulo-2022',
+    code: 'REGISTRO REAL NA QUADRA',
+    title: 'Comemorando Ultimo Titulo conquistado pela Novo Imperio na Quadra, 2022',
+    subtitle: 'Caratoira - Vitoria-ES',
+    image: '/assets/official/IMG_3087.webp',
+    description: 'Comemoracao do ultimo titulo conquistado pela Novo Imperio na quadra, em 2022.',
+    detailNote: 'Da quadra a avenida.',
   },
   {
     id: 'doc-corte-imperial-quadra',
@@ -103,18 +102,19 @@ const QUADRA_PHOTOS: readonly GalleryInspectItem[] = [
     description:
       'Registro direto da apresentação de protótipos na quadra da Novo Império, exibindo o acabamento real em paetê rosa, azul real, branco e dourado com o brasão ao centro.',
     detailNote: 'Da quadra à avenida: construção manual feita para a comunidade.',
-    alaId: 'construindo-pontes',
+    alaId: 'foliao-imperiano',
   },
   {
     id: 'doc-morro-ocp-quadra',
     code: 'REGISTRO REAL · O.C.P.',
-    title: 'Ala Olodum sob o Estandarte da Orquestra',
+    title: 'Ala "O Morro é Arte" sob o Estandarte da Orquestra',
     subtitle: 'Estandarte histórico 78·80·85·87·88 · Caratoíra',
     image: '/assets/official/quadra-doc-morro-ocp.webp',
     description:
       'Protótipo da ala Grafite do Morro fotografado ao vivo na quadra de Caratoíra, sob o pavilhão tradicional da Orquestra Capixaba de Percussão e cercado pela Família Imperiana.',
     detailNote: 'Energia autêntica da comunidade na apresentação para o Carnaval 2027.',
-    alaId: 'olodum',
+    alaId: 'o-morro-e-pura-arte',
+  
   },
 ];
 
@@ -402,9 +402,8 @@ export function QuadraCommunitySection({
           >
             <img
               src={QUADRA_PHOTOS[0].image}
-              srcSet="/assets/cinema/quadra-caratoira-noite-sm.webp 640w, /assets/cinema/quadra-caratoira-noite.webp 1200w"
               sizes="(max-width: 900px) 92vw, 55vw"
-              alt="Comunidade da Família Imperiana reunida em ensaio noturno na quadra de Caratoíra"
+              alt={QUADRA_PHOTOS[0].title}
               width={1200}
               height={675}
               loading="lazy"

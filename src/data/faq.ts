@@ -15,12 +15,12 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'como-comprar-fantasia',
     question: 'Como compro uma fantasia para o Carnaval 2027?',
     answer:
-      'Escolha a ala desejada, selecione o tamanho, clique em "Comprar Fantasia", preencha seus dados e finalize o pagamento por Pix, Cartão ou Boleto.',
+      'Escolha a ala desejada, selecione o tamanho, clique em "Comprar Fantasia", preencha seus dados e finalize o pagamento por Pix, Cartão ou Dinheiro (retirada na Quadra);',
   },
   {
     id: 'formas-pagamento',
     question: 'Quais formas de pagamento são aceitas?',
-    answer: 'Pix (aprovação imediata), Cartão de Crédito (até 3x) e Boleto Bancário.',
+    answer: 'Pix (aprovação imediata), Cartão de Crédito (até 3x sem juros) e Dinheiro (retirada na Quadra).',
   },
   {
     id: 'prazo-entrega',
@@ -31,7 +31,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: 'tamanhos',
     question: 'Quais tamanhos estão disponíveis?',
-    answer: 'P (36-38), M (40-42), G (44-46), GG (48-50) e EXG (52+).',
+    answer: 'M, G, GG e EXG.',
   },
   {
     id: 'cancelamento',
@@ -61,6 +61,6 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'contato',
     question: 'Como entrar em contato com a escola?',
     answer:
-      'Pelos canais oficiais no Instagram (@novoimperio) e pelos telefones listados no site.',
+      'Pelo nosso e-mail oficial contato@novoimperio.org ou pelos canais oficiais no Instagram (@novoimperio) e botão de "WhatsApp" no canto inferior direito da sua tela.',
   },
 ];

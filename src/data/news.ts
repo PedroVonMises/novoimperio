@@ -11,6 +11,7 @@ export interface EditorialHighlight {
   readonly body: readonly string[];
   readonly ctaLabel: string;
   readonly ctaAction: 'register-ala' | 'rsvp-quadra' | 'open-enredo';
+  readonly pressUrl?: string;
 }
 
 export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
@@ -85,6 +86,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
     ],
     ctaLabel: 'Ver na imprensa',
     ctaAction: 'open-enredo',
+    pressUrl: 'https://g1.globo.com/es/espirito-santo/carnaval/2022/noticia/2022/04/13/novo-imperio-e-a-campea-do-carnaval-de-vitoria-em-2022.ghtml',
   },
   {
     id: 'quadra-polha',

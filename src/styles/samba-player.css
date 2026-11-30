@@ -137,6 +137,7 @@
   flex-wrap: nowrap;
   white-space: nowrap;
   align-items: baseline;
+  overflow: hidden;
   gap: 0.16em;
   padding-bottom: var(--space-1);
 }
@@ -145,6 +146,7 @@
   display: inline-block;
   padding: 0.06em 0.18em;
   margin-inline: 0;
+  margin-top: 0.15em;
   border-radius: var(--radius-sm);
   transition:
     background-color var(--dur-fast) var(--ease-editorial),
@@ -155,6 +157,15 @@
   background-color: var(--ni-rose);
   color: var(--ni-obsidian);
   box-shadow: inset 0 0 0 1.5px var(--ni-obsidian);
+}
+
+.samba-deck__quote {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(0.875rem, 5.0cqi, 1.9rem);
+  color: var(--ni-rose);
+  line-height: 1;
+  margin-right: 0.12em;
 }
 
 .samba-deck__credits {
@@ -543,4 +554,86 @@ html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__mute-btn {
 html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__mute-btn:hover {
   border-color: var(--ni-alabaster);
   color: var(--ni-alabaster);
+}
+
+/* Volume bar expansível: mostra apenas o ícone por padrão; expande ao passar o mouse, focar ou tocar (mobile). */
+.samba-deck__volume-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  max-width: 140px;
+  transition: min-width var(--dur-fast) var(--ease-editorial);
+}
+
+.samba-deck__volume-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-obsidian);
+  background-color: var(--ni-alabaster-elevated);
+  color: var(--ni-obsidian);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.samba-deck__volume-icon:hover {
+  border-color: var(--ni-royal);
+  color: var(--ni-royal);
+}
+
+.samba-deck__volume-icon:focus-visible {
+  outline: 2px solid var(--ni-royal);
+  outline-offset: 3px;
+}
+
+.samba-deck__volume-bar {
+  display: none;
+  width: 80px;
+  height: 6px;
+  margin-top: 4px;
+}
+
+.samba-deck__volume-wrap:hover .samba-deck__volume-bar,
+.samba-deck__volume-wrap:focus-within .samba-deck__volume-bar {
+  display: block;
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__volume-icon {
+  border-color: var(--ni-cerulean);
+  background-color: var(--ni-obsidian-surface);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__volume-icon:hover {
+  border-color: var(--ni-alabaster);
+  color: var(--ni-alabaster);
+}
+
+.samba-deck__error {
+  grid-column: 1 / -1;
+  padding: 10px var(--space-6);
+  font-size: 0.875rem;
+  color: var(--ni-rose);
+  background-color: rgba(255, 105, 180, 0.1);
+  border: 1px solid var(--ni-rose);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .samba-deck__error {
+  color: var(--ni-rose-contrast);
+  background-color: rgba(255, 105, 180, 0.15);
+  border-color: var(--ni-rose);
 }

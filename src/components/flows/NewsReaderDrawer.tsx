@@ -55,7 +55,6 @@ export function NewsReaderDrawer({
             onClick={onClose}
           >
             <X size={18} aria-hidden="true" />
-            <span>Fechar</span>
           </ActionButton>
         </div>
 
@@ -78,12 +77,13 @@ export function NewsReaderDrawer({
         </div>
 
         <div className="ni-modal__foot">
-          <ActionButton intent="cancel" onClick={onClose}>
-            Fechar Leitura
-          </ActionButton>
           <ActionButton
             intent={article.ctaAction === 'register-ala' ? 'purchase' : 'confirm'}
             onClick={() => {
+              if (article.pressUrl) {
+                window.open(article.pressUrl, '_blank', 'noopener,noreferrer');
+                return;
+              }
               const action = article.ctaAction;
               onClose();
               onTriggerAction(action);

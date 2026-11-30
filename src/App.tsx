@@ -69,13 +69,6 @@ function AppContent() {
     toggleTheme();
   }, [theme, highContrastLight, toggleHighContrastLight, toggleTheme]);
 
-  const handleToggleHighContrastLight = useCallback(() => {
-    if (!highContrastLight && theme === 'dark') {
-      setTheme('light');
-    }
-    toggleHighContrastLight();
-  }, [highContrastLight, theme, setTheme, toggleHighContrastLight]);
-
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutAlaId, setCheckoutAlaId] = useState<string | undefined>(undefined);
   const [checkoutProtocol, setCheckoutProtocol] = useState<string | undefined>(undefined);
@@ -175,9 +168,7 @@ function AppContent() {
       <SiteHeader
           onOpenCheckout={() => openCheckout()}
           seniorMode={seniorMode}
-          highContrastLight={highContrastLight}
           onToggleSeniorMode={toggleSeniorMode}
-          onToggleHighContrastLight={handleToggleHighContrastLight}
           onToggleTheme={handleToggleTheme}
         />
 

@@ -3,7 +3,7 @@ import { m, useReducedMotion } from 'motion/react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
-import { PLACEHOLDER_CONTACTS } from '../../data/placeholders';
+
 import { useTheme } from '../../hooks/useThemeMode';
 
 interface SiteFooterProps {
@@ -64,7 +64,14 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
 
           <div className="site-footer__col">
             <p className="site-footer__heading">Sede & Canais</p>
-            <p style={{ fontSize: '0.9375rem' }}>{PLACEHOLDER_CONTACTS.quadraAddressDisplay}</p>
+            <p style={{ fontSize: '0.9375rem' }}>
+              Av. Santo Antônio - Mário Cypreste
+              <br />
+              Vitória - ES, CEP 29027-210
+            </p>
+            <a href="mailto:contato@novoimperio.org" className="link-positive">
+              contato@novoimperio.org
+            </a>
             <a
               href={SCHOOL_IDENTITY.instagramUrl}
               target="_blank"
@@ -96,7 +103,7 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
 
         <div className="site-footer__bottom">
           <span>
-            © 2026-2027 {SCHOOL_IDENTITY.fullName} · Vitória-ES.
+            © 1956-2027 {SCHOOL_IDENTITY.fullName} · Vitória-ES.
           </span>
           <span className="site-footer__credit">
             Desenvolvido para Capixabas, por um Capixaba.{' '}

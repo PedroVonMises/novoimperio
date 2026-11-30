@@ -37,7 +37,7 @@ describe('QuadraCommunitySection (formulário inline restaurado da a0d9ad5)', ()
     expect(galeria).toHaveLength(3);
     fireEvent.click(galeria[0]);
     expect(onInspectPhoto).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'quadra-noite-caratoira' }),
+      expect.objectContaining({ id: 'quadra-titulo-2022' }),
     );
   });
 

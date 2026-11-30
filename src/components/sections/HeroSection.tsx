@@ -31,6 +31,7 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
           width={1440}
           height={810}
           fetchPriority="high"
+          style={{ imageRendering: 'auto', filter: 'contrast(1.08) saturate(1.12) brightness(1.02)' }}
         />
       </div>
       <div className="hero__festive-glow" aria-hidden="true" />
