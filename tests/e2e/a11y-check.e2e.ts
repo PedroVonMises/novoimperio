@@ -57,8 +57,6 @@ test('focus trap mantém foco no diálogo e Escape fecha (a11y)', async ({ page 
   await page.getByRole('button', { name: 'Comprar Fantasia 2027' }).first().click();
   const comprarFantasiaBtn = page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first();
   await expect(comprarFantasiaBtn).toBeVisible();
-  const comprarFantasiaBtn = page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first();
-  await expect(comprarFantasiaBtn).toBeVisible();
   await comprarFantasiaBtn.scrollIntoViewIfNeeded();
   await comprarFantasiaBtn.click({ force: true });
   const modal = page.getByRole('dialog');
