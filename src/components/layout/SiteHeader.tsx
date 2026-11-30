@@ -15,7 +15,7 @@ import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { useTheme } from '../../hooks/useThemeMode';
 
 interface SiteHeaderProps {
-  onOpenCheckout: () => void;
+  onScrollToFantasias: () => void;
   seniorMode: boolean;
   onToggleSeniorMode: () => void;
   onToggleTheme?: () => void;
@@ -31,7 +31,7 @@ const NAV_LINKS = [
 ] as const;
 
 export function SiteHeader({
-  onOpenCheckout,
+  onScrollToFantasias,
   seniorMode,
   onToggleSeniorMode,
   onToggleTheme,
@@ -94,7 +94,7 @@ export function SiteHeader({
               intent="purchase"
               size="sm"
               className="site-header__desktop-cta"
-              onClick={onOpenCheckout}
+              onClick={onScrollToFantasias}
             >
               Comprar Fantasia 2027
             </ActionButton>
@@ -185,7 +185,7 @@ export function SiteHeader({
                 intent="purchase"
                 onClick={() => {
                   setDrawerOpen(false);
-                  onOpenCheckout();
+                  onScrollToFantasias();
                 }}
               >
                 Comprar Fantasia 2027

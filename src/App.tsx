@@ -11,6 +11,7 @@ import { EditorialNewsSection } from './components/sections/EditorialNewsSection
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
 import { BackToTopFloat } from './components/ui/BackToTopFloat';
 import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
+import { SkeletonScreen } from './components/ui/SkeletonScreen';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
@@ -134,6 +135,13 @@ function AppContent() {
     setCheckoutOpen(true);
   }, []);
 
+  // Leva o usuário para a seção Fantasias para ver as fantasias antes de
+  // comprar/preencher os dados. A compra efetiva continua pelo botão de
+  // reserva de cada fantasia (onReserveAla), que abre o checkout já com a ala.
+  const scrollToFantasias = useCallback(() => {
+    document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
   const handleInspectAla = useCallback((ala: AlaItem) => {
     trackCheckoutEvent('ala_detail_view', { alaId: ala.id, alaCode: ala.code });
     const allAlaItems = ALAS_2027.map(alaToInspectItem);
@@ -166,25 +174,25 @@ function AppContent() {
   return (
     <MotionProvider>
       <SiteHeader
-          onOpenCheckout={() => openCheckout()}
+          onScrollToFantasias={scrollToFantasias}
           seniorMode={seniorMode}
           onToggleSeniorMode={toggleSeniorMode}
           onToggleTheme={handleToggleTheme}
         />
 
       <main id="conteudo-principal">
-        <HeroSection onOpenRegistration={() => openCheckout()} />
+        <HeroSection onScrollToFantasias={scrollToFantasias} />
 
         <FestiveMarquee />
-
-        <Enredo2027Section
-          onInspectArtwork={handleInspectSingle}
-          onOpenRegistration={() => openCheckout()}
-        />
 
         <AlasShowcaseSection
           onInspectAla={handleInspectAla}
           onReserveAla={(alaId) => openCheckout(alaId)}
+        />
+
+        <Enredo2027Section
+          onInspectArtwork={handleInspectSingle}
+          onOpenRegistration={() => openCheckout()}
         />
 
         <HistoryTimelineSection />
@@ -197,13 +205,15 @@ function AppContent() {
       </main>
 
       <SiteFooter
-        onOpenRegistration={() => openCheckout()}
+        onScrollToFantasias={scrollToFantasias}
         onOpenRsvp={() => setRsvpOpen(true)}
       />
 
       {/* Persistent Large Accessible WhatsApp Button (Option A: #0E7A40 + Anti-Scam Assistance Sheet) */}
       <BackToTopFloat suppressed={anyModalOpen} />
       <WhatsAppFloat suppressed={anyModalOpen} contextAlaId={checkoutAlaId} />
+
+      <SkeletonScreen />
 
       <Suspense fallback={null}>
         {lightboxIndex >= 0 && (

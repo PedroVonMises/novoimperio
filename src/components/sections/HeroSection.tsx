@@ -5,10 +5,10 @@ import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
 import '../../styles/alas-social.css';
 
 interface HeroSectionProps {
-  onOpenRegistration: () => void;
+  onScrollToFantasias: () => void;
 }
 
-export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
+export function HeroSection({ onScrollToFantasias }: HeroSectionProps) {
   const shouldReduceMotion = useReducedMotion();
 
   const enterProps = (delay: number) =>
@@ -30,6 +30,7 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
           alt="Ala 13 - Olodum da A.C.S.E.G.R.E.S. Novo Império"
           width={1440}
           height={810}
+          loading="eager"
           fetchPriority="high"
           style={{ imageRendering: 'auto', filter: 'contrast(1.08) saturate(1.12) brightness(1.02)' }}
         />
@@ -56,7 +57,7 @@ export function HeroSection({ onOpenRegistration }: HeroSectionProps) {
           </m.p>
 
           <m.div className="hero__actions ni-btn-stack-mobile" {...enterProps(0.24)}>
-            <ActionButton intent="purchase" onClick={onOpenRegistration}>
+            <ActionButton intent="purchase" onClick={onScrollToFantasias}>
               Comprar Fantasia 2027
             </ActionButton>
             <a href="#enredo-2027" className="ni-btn ni-btn--proceed">
