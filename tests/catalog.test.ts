@@ -26,14 +26,14 @@ describe('shared catalog & cart resolution', () => {
     const res = resolveCheckoutCart({
       items: [
         {
-          alaId: 'grafite-do-morro',
+          alaId: 'olodum',
           size: 'M',
           quantity: 1,
           participantName: '  Maria <script> ',
           unitPriceBrl: 1, // hostile client price must be ignored
         } as Record<string, unknown>,
         {
-          alaId: 'corte-imperiana-70',
+          alaId: 'olodum',
           size: 'GG',
           quantity: 2,
           participantName: 'João',
@@ -50,13 +50,13 @@ describe('shared catalog & cart resolution', () => {
 
   it('rejects invalid ala, invalid size, and orders above 10 costumes', () => {
     expect(resolveCheckoutCart({ alaId: 'inexistente', size: 'M' }).ok).toBe(false);
-    expect(resolveCheckoutCart({ alaId: 'grafite-do-morro', size: 'XXXL' }).ok).toBe(false);
-    expect(resolveCheckoutCart({ alaId: 'grafite-do-morro', size: 'M', quantity: 11 }).ok).toBe(
+    expect(resolveCheckoutCart({ alaId: 'olodum', size: 'XXXL' }).ok).toBe(false);
+    expect(resolveCheckoutCart({ alaId: 'olodum', size: 'M', quantity: 11 }).ok).toBe(
       false,
     );
     expect(
       resolveCheckoutCart({
-        items: Array.from({ length: 11 }, () => ({ alaId: 'grafite-do-morro', size: 'M' })),
+        items: Array.from({ length: 11 }, () => ({ alaId: 'olodum', size: 'M' })),
       }).ok,
     ).toBe(false);
   });
@@ -83,7 +83,7 @@ describe('shared catalog & cart resolution', () => {
   it('sanitizes referral codes and formats order descriptions', () => {
     expect(sanitizeReferralCode('  lider_01!@# ')).toBe('lider_01');
     const cart = resolveCheckoutCart({
-      items: [{ alaId: 'baianas-guardias', size: 'G', quantity: 1, participantName: 'Dona Rosa' }],
+      items: [{ alaId: 'olodum', size: 'G', quantity: 1, participantName: 'Dona Rosa' }],
     });
     expect(cart.ok).toBe(true);
     if (!cart.ok) return;

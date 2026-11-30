@@ -77,7 +77,7 @@ describe('analytics security, fail-closed admin routes, and O(1) Redis KPI write
           amountBrl: 5000,
           cpf: '52998224725',
           email: 'user@example.com',
-          alaId: 'grafite-do-morro',
+          alaId: 'olodum',
         },
       },
       okRes,

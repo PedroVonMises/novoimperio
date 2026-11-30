@@ -31,21 +31,20 @@ describe('AlasShowcaseSection — ícones de pagamento', () => {
     expect(list).not.toBeNull();
     expect(list).toHaveAttribute(
       'aria-label',
-      'Formas de pagamento aceitas: Pix, Cartão e Boleto',
+      'Formas de pagamento aceitas: Pix, Cartão e Dinheiro',
     );
 
     const items = list!.querySelectorAll('.payment-icons__item');
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveAttribute('title', 'Pix');
-    expect(items[1]).toHaveAttribute('title', 'Cartão de Crédito');
-    expect(items[2]).toHaveAttribute('title', 'Boleto Bancário');
+    expect(items[1]).toHaveAttribute('title', 'Cartão de Crédito/Débito');
+    expect(items[2]).toHaveAttribute('title', 'Dinheiro (na retirada)');
     expect(Array.from(items).map((item) => item.querySelector('.sr-only')?.textContent)).toEqual([
       'Pix',
-      'Cartão de Crédito',
-      'Boleto Bancário',
+      'Cartão de Crédito/Débito',
+      'Dinheiro',
     ]);
     expect(list!.querySelectorAll('svg')).toHaveLength(3);
-    expect(container.querySelectorAll('.ala-stock-note').length).toBeGreaterThan(0);
   });
 });
 

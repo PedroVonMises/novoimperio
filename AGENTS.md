@@ -14,7 +14,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (14 arquivos de teste, 87 casos passando) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (16 arquivos de teste; contagem final pendente do QA da rodada FAQ/sold-out/carousel) | Após alterar src/ ou tests/ |
 | `npm run check:prod` | `scripts/check-placeholders.mjs --strict` | Antes de build/deploy; bloqueia placeholders |
 | `npm run build` | check:prod + typecheck + vite build | Pipeline de produção |
 | `npm run preview` | Visualiza dist/ localmente | Após build |
@@ -26,7 +26,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 - Ícones: **lucide-react** (substitua `<Star />` por `PavilionStar.tsx` próprio em `src/components/ui/`).
 - Testes: **Vitest** + `@testing-library/react` + `@testing-library/jest-dom`, pasta `tests/`.
 - Estilos: CSS modular em `src/styles/` (`tokens.css`, `base.css`, `layout.css`, `controls.css`, `sections.css`, `senior.css`, `samba-player.css`, `history-stars.css`).
-- Dados: `src/data/` (alas, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM).
+- Dados: `src/data/` (alas, faq, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM). Catálogo vigente: 11 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16, 18), todas a `priceBrl: 200` e `isPlaceholderPrice: false`; imagens em `/assets/cinema/ala{N}.jpeg`; hero usa `ala13.jpeg`. Ala 16 e o título `Funk e Rap`, com `stockBySize` zerado (sold-out, badge `ESGOTADO` e botão de compra desabilitado). `faq.ts` traz 10 perguntas frequentes; `news.ts` tem 6 destaques paginados em 3 por vez.
 - Hooks: `src/hooks/` (`useCostumeCheckout`, `useDialogFocusTrap`, `useSeniorMode`).
 - API: `api/` (6 rotas Vercel Functions: checkout/create, checkout/status, webhooks/payment, analytics/event, analytics/summary, analytics/cron-snapshot) + `api/_lib/`.
 
@@ -39,16 +39,16 @@ src/
   components/
     flows/          # modais e fluxos (checkout 4 etapas, lightbox, RSVP, etc.)
     layout/         # SiteHeader, SiteFooter
-    sections/       # 7 seções: Hero, Enredo2027, AlasShowcase, Orquestra, HistoryTimeline, QuadraCommunity, EditorialNews
+    sections/       # 7 seções: Hero, Enredo2027, AlasShowcase, FAQ, HistoryTimeline, QuadraCommunity, EditorialNews
     ui/             # ActionButton, BrandCrest, PavilionStar, ProtocolQr, SambaAudioPlayer, SectionShell, WhatsAppFloat
-  data/             # alas, heritage, news, placeholders
+  data/             # alas, faq, heritage, news, placeholders
   hooks/            # useCostumeCheckout, useDialogFocusTrap, useSeniorMode
   styles/           # tokens, base, layout, controls, sections, senior, samba-player, history-stars
   utils/            # celebrate, phones, qrcode, referral
 api/                # 6 serverless routes + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
 shared/             # costumeCatalog.ts (preços/cotas autoritativos)
-tests/              # Vitest (14 arquivos, 87 testes: alasAndInstagram, analytics-and-kpi, brandLogos, catalog, checkout-and-webhooks, checkoutModal, costumeLightbox, dialogFocusTrap, history-stars, marquee, protocolQr, quadraRsvp, seniorMode, themeMode) + tests/e2e/ (Playwright)
-docs/               # ARCHITECTURE.md
+tests/              # Vitest (16 arquivos, inclui FAQ/sold-out/carousel conforme o QA) + tests/e2e/ (Playwright)
+docs/               # ARCHITECTURE.md, ASAAS-GUIA-NAO-TECNICO.md
 scripts/            # check-placeholders.mjs (guard de production)
 ```
 
@@ -59,7 +59,7 @@ scripts/            # check-placeholders.mjs (guard de production)
 - **Acessibilidade**: `aria-label`, `aria-pressed`, `aria-expanded`, `aria-hidden="true"` em ícones decorativos; respeite `useReducedMotion()` (animações zeradas no Modo Sênior e `prefers-reduced-motion`).
 - **Contraste semântico**: azul `#1769B2`/`#3196CE` para confirmar/avançar; rosa `#FF69B4` estritamente para cancelar/voltar/fechar; base monocromática `#121212` / `#F3F2F7`.
 - **Modo Sênior (`useSeniorMode`)**: escala 120%, alvos de toque >= 56px, animações zeradas, fundo claro de alto contraste.
-- **Não commite** `.env` (use `.env.example`); não push sem revisão do Pedro (merge na `main` é exclusivo humano).
+- **Não commite** `.env` (use `.env.example`); não push sem revisão do Pedro (merge na `main` é exclusivo humano). Chaves Asaas (`ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN`) ficam só na Vercel; guia para obtê-las em `docs/ASAAS-GUIA-NAO-TECNICO.md`.
 
 ## Guard de produção (`check:prod`)
 
@@ -80,7 +80,7 @@ Nunca invente preços, contatos ou datas. Dados provisórios ficam em `placehold
 
 ## Progressive disclosure
 
-Este arquivo cobre o essencial para começar. Detalhes completos estão em `README.md` (visão geral, variáveis de ambiente, como rodar) e `docs/ARCHITECTURE.md` (mapa de pastas, contratos de dados, diagrama Mermaid, fluxo de pagamento). Consulte-os conforme necessário.
+Este arquivo cobre o essencial para começar. Detalhes completos estão em `README.md` (visão geral, variáveis de ambiente, como rodar), `docs/ARCHITECTURE.md` (mapa de pastas, contratos de dados, diagrama Mermaid, fluxo de pagamento) e `docs/ASAAS-GUIA-NAO-TECNICO.md` (passo a passo para a diretoria obter as chaves do gateway). Consulte-os conforme necessário.
 
 ## Memoria, skills e ecossistema OpenBot
 

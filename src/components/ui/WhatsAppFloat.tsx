@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, PhoneCall, ShieldCheck, X } from 'lucide-react';
+import { ArrowUpRight, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { ActionButton } from './ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
-import { buildWhatsAppUrl, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
+import { buildWhatsAppUrl } from '../../data/placeholders';
 import { ALAS_2027, formatBrl } from '../../data/alas';
 
 interface WhatsAppFloatProps {
@@ -156,10 +156,7 @@ export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloa
                     Toque em uma das opções abaixo para abrir o WhatsApp com sua mensagem já pronta,
                     sem precisar digitar nada.
                   </p>
-                  <p style={{ marginTop: '6px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }} data-assumed="true">
-                    <PhoneCall size={15} aria-hidden="true" />
-                    {PLACEHOLDER_WHATSAPP.displayPhone} · {PLACEHOLDER_WHATSAPP.serviceHours}
-                  </p>
+                  
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

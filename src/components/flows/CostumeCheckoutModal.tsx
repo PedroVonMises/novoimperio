@@ -121,14 +121,12 @@ export function CostumeCheckoutModal({
             <CheckoutStepCart
               cartItems={checkout.cartItems}
               resolvedItems={checkout.resolvedItems}
-              openSizeGuides={checkout.openSizeGuides}
               totalQuantity={checkout.totalQuantity}
               totalAmount={checkout.totalAmount}
               canAddMoreItems={checkout.canAddMoreItems}
               onUpdateItem={checkout.updateCartItem}
               onAddItem={checkout.handleAddCartItem}
               onRemoveItem={checkout.handleRemoveCartItem}
-              onToggleSizeGuide={checkout.toggleSizeGuide}
             />
           )}
 

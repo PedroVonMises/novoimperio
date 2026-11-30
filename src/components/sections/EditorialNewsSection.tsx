@@ -1,4 +1,5 @@
-import { ExternalLink, Instagram } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, ExternalLink, Instagram } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ScrollReveal } from '../ui/MotionPrimitives';
 import { EDITORIAL_HIGHLIGHTS, type EditorialHighlight } from '../../data/news';
@@ -10,6 +11,11 @@ interface EditorialNewsSectionProps {
 }
 
 export function EditorialNewsSection({ onSelectArticle }: EditorialNewsSectionProps) {
+  const pageSize = 3;
+  const totalPages = Math.max(1, Math.ceil(EDITORIAL_HIGHLIGHTS.length / pageSize));
+  const [page, setPage] = useState(0);
+  const visible = EDITORIAL_HIGHLIGHTS.slice(page * pageSize, page * pageSize + pageSize);
+
   return (
     <SectionShell id="noticias" ariaLabelledBy="noticias-heading">
       <ScrollReveal>
@@ -39,8 +45,29 @@ export function EditorialNewsSection({ onSelectArticle }: EditorialNewsSectionPr
         </div>
       </ScrollReveal>
 
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginBottom: '12px' }}>
+        <button
+          type="button"
+          className="ni-pill"
+          aria-label="Notícias anteriores"
+          disabled={page === 0}
+          onClick={() => setPage((p) => Math.max(0, p - 1))}
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="ni-pill"
+          aria-label="Próximas notícias"
+          disabled={page >= totalPages - 1}
+          onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+        >
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+
       <div className="grid-3">
-        {EDITORIAL_HIGHLIGHTS.map((item, idx) => (
+        {visible.map((item, idx) => (
           <ScrollReveal key={item.id} delay={idx * 0.06}>
             <button
               type="button"

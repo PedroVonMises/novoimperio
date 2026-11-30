@@ -109,13 +109,14 @@ novoimperio/
 ├── vitest.config.ts            # Configuração do executor de testes Vitest
 │
 ├── docs/                       # Documentação técnica do projeto
-│   └── ARCHITECTURE.md         # Este documento
+│   ├── ARCHITECTURE.md         # Este documento
+│   └── ASAAS-GUIA-NAO-TECNICO.md # Passo a passo para a diretoria obter as chaves Asaas (CNPJ 27.418.102/0001-88)
 │
 ├── scripts/                    # Scripts de suporte e validação de deploy
 │   └── check-placeholders.mjs  # Validador de bloqueio de dados provisórios antes do deploy
 │
 ├── shared/                     # Código compartilhado puro (sem dependências de Node ou DOM)
-│   └── costumeCatalog.ts       # Fonte única da verdade de preços, tamanhos e cotas de fantasias
+│   └── costumeCatalog.ts       # Fonte única da verdade de preços, tamanhos e cotas (11 alas, todas R$ 200,00)
 │
 ├── public/                     # Ativos estáticos públicos
 │   ├── robots.txt              # Diretivas para motores de busca (Allow: /, Disallow: /api/, sitemap)
@@ -148,13 +149,13 @@ novoimperio/
 │   │   │   └── SiteFooter.tsx  # Rodapé com dados da agremiação, créditos e links institucionais
 │   │   │
 │   │   ├── sections/           # 7 seções verticais canônicas da página principal
-│   │   │   ├── HeroSection.tsx            # Abertura impactante, contagem regressiva e CTA
+│   │   │   ├── HeroSection.tsx            # Abertura impactante com ala13.jpeg, contagem regressiva e CTA
 │   │   │   ├── Enredo2027Section.tsx      # Sinopse e galeria conceitual do Enredo 2027
-│   │   │   ├── AlasShowcaseSection.tsx    # Vitrine comercial das fantasias com botão de compra
-│   │   │   ├── OrquestraSection.tsx       # Homenagem à Bateria O.C.P. e player de samba
+│   │   │   ├── AlasShowcaseSection.tsx    # Vitrine com filtro, ordem numérica e cards sold-out
+│   │   │   ├── FAQSection.tsx             # Perguntas frequentes em accordion (substitui OrquestraSection na página)
 │   │   │   ├── HistoryTimelineSection.tsx # Linha do tempo editorial dos 70 anos de glórias (PavilionStar azul/cerulean)
 │   │   │   ├── QuadraCommunitySection.tsx # Ensaios, comunidade, fotos e formulário inline de visitas
-│   │   │   └── EditorialNewsSection.tsx   # Destaques e notícias do Carnaval
+│   │   │   └── EditorialNewsSection.tsx   # Carousel de destaques (6 matérias, 3 por página)
 │   │   │
 │   │   └── ui/                 # Componentes visuais atômicos e utilitários
 │   │       ├── ActionButton.tsx           # Botão padronizado com variantes semânticas e loading
@@ -170,9 +171,10 @@ novoimperio/
 │   │       └── WhatsAppFloat.tsx          # Botão flutuante acessível com painel anti-golpe
 │   │
 │   ├── data/                   # Estruturas de dados estáticas e de conteúdo
-│   │   ├── alas.ts             # Dados visuais, fotos, descrições e detalhes das alas
+│   │   ├── alas.ts             # Dados visuais, fotos, descrições e detalhes das 11 alas
+│   │   ├── faq.ts              # FAQ_ITEMS (10 perguntas: compra, pagamento, retirada, ensaios, contato)
 │   │   ├── heritage.ts         # Letra do samba, compositores verificados e histórico oficial
-│   │   ├── news.ts             # Comunicados e artigos editoriais
+│   │   ├── news.ts             # 6 matérias editoriais (3 originais + 3 de imprensa)
 │   │   └── placeholders.ts     # Constantes provisórias monitoradas pelo guard de produção
 │   │
 │   ├── hooks/                  # Custom hooks para gerenciamento de estado e DOM
@@ -224,7 +226,7 @@ novoimperio/
 │           ├── asaas.ts        # Adaptador Asaas v3 (Pix dinâmico, Cartão e Boleto)
 │           └── infinitepay.ts  # Adaptador InfinitePay (Checkout Integrado)
 │
-└── tests/                      # Suíte de testes com Vitest (15 arquivos, 90+ testes) + E2E Playwright
+└── tests/                      # Suíte Vitest (16 arquivos; contagem final pendente do QA) + E2E Playwright
     ├── catalog.test.ts         # Testes do catálogo de preços, carrinho, CPF e referências
     ├── analytics-and-kpi.test.ts # Testes de eventos KPI, rate limiting e sanitização
     ├── checkout-and-webhooks.test.ts # Testes de criação, idempotência e webhooks
@@ -294,20 +296,20 @@ Projetada com base nas diretrizes WCAG 2.2 níveis AA e AAA e pesquisas de consu
 
 A SPA organiza a narrativa da escola através dos seguintes blocos estruturados:
 1. `SiteHeader`: Navegação fixa com indicador de contagem de dias, alternador de acessibilidade e links diretos.
-2. `HeroSection`: Impacto visual com fotografia cinematográfica da bandeira, contagem regressiva para 30/01/2027 e CTA principal para as fantasias.
+2. `HeroSection`: Impacto visual com fotografia cinematográfica da Ala 13 - Olodum (`/assets/cinema/ala13.jpeg`), com as camadas de brilho/scrim e animações preservadas, contagem regressiva para 30/01/2027 e CTA principal para as fantasias.
 3. `Enredo2027Section`: Apresentação cultural do enredo "O Império da Arte Desce o Morro", com sinopse assinada e galeria de referências artísticas.
-4. `AlasShowcaseSection`: Catálogo comercial das alas de 2027, com alternância de visão de estúdio/quadra, indicativo de lote e acionamento do checkout.
-5. `OrquestraSection`: Espaço dedicado à bateria Orquestra Capixaba de Percussão (O.C.P.), mestre de bateria e o componente `SambaAudioPlayer`.
+4. `AlasShowcaseSection`: Catálogo comercial das 11 alas de 2027 (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18, todas a R$ 200,00) com filtro "Apenas fantasias disponíveis", ordenação crescente/decrescente pelo número da ala, indicativo de lote e acionamento do checkout. Cards sem estoque exibem badge **ESGOTADO** e desabilitam o botão de compra; a Ala 16 - Funk e Rap é a primeira aplicação (estoque zero em todos os tamanhos).
+5. `FAQSection`: Perguntas frequentes em accordion acessível, com dados em `src/data/faq.ts` (10 perguntas sobre a escola, compra, formas de pagamento, retirada, tamanhos, cancelamento, ensaios, quadra, voluntariado e contato), inspiradas em dúvidas do Instagram oficial `@novoimperio`. Substitui a antiga `OrquestraSection` na página; o componente `SambaAudioPlayer` segue disponível em `src/components/ui/`.
 6. `HistoryTimelineSection`: Retrospectiva dos 70 anos de fundação (1956–2026/2027), marcos da comunidade de Caratoíra e títulos conquistados.
 7. `QuadraCommunitySection`: Calendário de ensaios, endereço da quadra e agendamento de visita comunitária.
-8. `EditorialNewsSection`: Notícias e destaques oficiais com abertura detalhada via `NewsReaderDrawer`.
+8. `EditorialNewsSection`: Carousel de notícias e destaques oficiais com 6 matérias (`EDITORIAL_HIGHLIGHTS`: 3 originais + título 2022, quadra Polha e Arrastão oficial), exibidas 3 por página com setas "Notícias anteriores" / "Próximas notícias" e abertura detalhada via `NewsReaderDrawer`.
 9. `SiteFooter`: Dados institucionais da agremiação, créditos e aviso legal.
 
 ### 3.4 Checkout em 4 Etapas
 
 O fluxo de aquisição de fantasias é gerenciado pelo hook `useCostumeCheckout` e estruturado em 4 componentes desacoplados:
 - **Etapa 1 — Carrinho (`CheckoutStepCart.tsx`):**
-  - Adição de fantasias (máximo de 10 por pedido, conforme `MAX_COSTUMES_PER_ORDER`).
+  - Adição de fantasias das 11 alas do catálogo (máximo de 10 por pedido, conforme `MAX_COSTUMES_PER_ORDER`), todas a R$ 200,00. A Ala 16 (Funk e Rap) tem `stockBySize` zerado e aparece como esgotada: o botão de compra é desabilitado e a API recusa a reserva (fail-closed).
   - Seleção individual de tamanho (`P`, `M`, `G`, `GG`, `EXG`) e guia de medidas por ala.
   - Nome do participante para cada fantasia para emissão correta do voucher.
 - **Etapa 2 — Dados do Comprador (`CheckoutStepBuyer.tsx`):**
@@ -356,7 +358,7 @@ A camada de backend opera sob a infraestrutura serverless da Vercel (`Node.js ES
   ```json
   {
     "items": [
-      { "alaId": "grafite-do-morro", "size": "G", "quantity": 1, "participantName": "Nome" }
+      { "alaId": "olodum", "size": "G", "quantity": 1, "participantName": "Nome" }
     ],
     "paymentMethod": "PIX",
     "installments": 1,
@@ -377,7 +379,7 @@ A camada de backend opera sob a infraestrutura serverless da Vercel (`Node.js ES
     "statusToken": "64_caracteres_hex...",
     "provider": "asaas",
     "method": "PIX",
-    "amountBrl": 150,
+    "amountBrl": 200,
     "status": "PENDING",
     "pixPayload": "00020126...",
     "pixQrCodeBase64": "data:image/png;base64,...",
@@ -396,7 +398,7 @@ A camada de backend opera sob a infraestrutura serverless da Vercel (`Node.js ES
     "provider": "asaas",
     "status": "PAID",
     "paidAt": "2026-11-25T16:00:00.000Z",
-    "amountBrl": 150,
+    "amountBrl": 200,
     "updatedAt": "2026-11-25T16:00:05.000Z"
   }
   ```
@@ -464,7 +466,7 @@ Quando `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` não são fornecido
 |---|---|---|
 | `PAYMENT_PROVIDER` | Sim | Provedor ativo de pagamento: `asaas` (recomendado) ou `infinitepay`. |
 | `ASAAS_ENV` | Sim (se Asaas) | Ambiente do gateway Asaas: `sandbox` (testes) ou `production` (vendas reais). |
-| `ASAAS_API_KEY` | Sim (se Asaas) | Chave secreta de API gerada no painel do Asaas. |
+| `ASAAS_API_KEY` | Sim (se Asaas) | Chave secreta de API gerada no painel do Asaas (conta com CNPJ `27.418.102/0001-88`). Passo a passo não-técnico em `docs/ASAAS-GUIA-NAO-TECNICO.md`. |
 | `ASAAS_WEBHOOK_TOKEN` | Sim (se Asaas) | Token secreto de autenticação configurado no webhook do Asaas (32+ caracteres). |
 | `INFINITEPAY_HANDLE` | Opcional | Tag/handle da conta da escola na InfinitePay (ex.: `novoimperio`). |
 | `INFINITEPAY_WEBHOOK_TOKEN` | Opcional | Segredo para validação de callbacks da InfinitePay. |
@@ -528,7 +530,7 @@ O comando `npm run typecheck` executa sequencialmente:
 
 ### 5.3 Suíte de Testes Automatizados (Vitest)
 
-A suíte conta com **15 arquivos de testes e mais de 90 casos de teste** com cobertura completa de regras de negócio, acessibilidade e renderização:
+A suíte cobre regras de negócio, acessibilidade e renderização. A contagem final da rodada FAQ/sold-out/carousel depende do QA (Bruno); em 2026-11-29 o `npm test` mostrava 16 arquivos e 2 falhas em `heroAndNewsResponsive.test.tsx` (contrato de `imageSm` esperava 3 destaques, mas `news.ts` agora tem 6):
 - `tests/catalog.test.ts`: Resolução autoritativa de preços a partir de `shared/costumeCatalog.ts`, validação de CPF e integridade do catálogo.
 - `tests/analytics-and-kpi.test.ts`: Eventos de telemetria permitidos, filtro anti-PII, rate limiter e agregações de funil.
 - `tests/checkout-and-webhooks.test.ts`: Criação de cobranças, idempotência, isolamento de tokens, webhooks Asaas/InfinitePay e fallback local.
@@ -552,7 +554,8 @@ O script `scripts/check-placeholders.mjs` é uma barreira de segurança ativa:
 - **O que ele verifica:**
   1. Presença do número de WhatsApp fictício `(27) 99999-0000` ou `5527999990000` em `src/data/placeholders.ts`.
   2. Presença de e-mails terminados em `.example` em `src/data/placeholders.ts`.
-  3. Preços marcados como provisórios (`isPlaceholderPrice: true`) em `shared/costumeCatalog.ts`.
+  3. Preços marcados como provisórios (`isPlaceholderPrice: true`) em `shared/costumeCatalog.ts` (as 11 alas vigentes têm `priceBrl: 200` e `isPlaceholderPrice: false`, portanto não disparam este bloqueio).
+  4. CNPJ genérico em `cnpjDisplay`, cotas provisórias (`isPlaceholderQuota: true`) e endereço incompleto da quadra - estes dependem da diretoria.
 - **Comportamento:**
   - Em desenvolvimento ou staging: exibe um aviso amarelo no terminal e permite o prosseguimento.
   - Em modo estrito (`--strict` ou `VERCEL_ENV=production` sem `ALLOW_PLACEHOLDERS=true`): **aborta o processo com código de saída 1**, bloqueando imediatamente o build e o deploy na Vercel até que a diretoria forneça os dados reais.

@@ -2,13 +2,16 @@
 
 Site oficial da **A.C.S.E.G.R.E.S. Novo Império** (Caratoíra, Vitória–ES — fundada em 20 de dezembro de 1956, 7× campeã do Grupo Especial, *Orquestra Capixaba de Percussão*), celebrando os **70 anos da Família Imperiana** e o enredo do Carnaval de Vitória 2027: **"O Império da Arte Desce o Morro"** (carnavalesco **Cahê Rodrigues**, desfile marcado para sábado, 30/01/2027 às 22h00 no Sambão do Povo).
 
-Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Para obter as chaves do gateway de pagamento sem ser técnico, veja [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md).
 
 ---
 
 ## Destaques da Arquitetura
 
 - **Identidade Editorial & Sistema Semântico:** Base 85–90% monocromática (`#121212` e `#F3F2F7`) com contrato semântico rígido (**Azul `#1769B2`/`#3196CE`** para confirmar/avançar; **Rosa `#FF69B4`** estritamente para cancelar/voltar/fechar) validado para contraste WCAG AA/AAA.
+- **Vitrine de Alas com Filtro, Ordem e Sold-Out:** 11 alas com filtro "Apenas fantasias disponíveis" e ordenação por número da ala (crescente/decrescente); cards esgotados exibem badge **ESGOTADO** e botão de compra desabilitado. A Ala 16 - **Funk e Rap** está esgotada (estoque zero em todos os tamanhos) como primeira aplicação do visual.
+- **FAQ no lugar da antiga seção de Orquestra:** seção de perguntas frequentes com accordion acessível (`src/data/faq.ts`, 10 perguntas sobre compra, pagamento, retirada, tamanhos, ensaios e contato), baseada em dúvidas recorrentes e no Instagram oficial `@novoimperio`.
+- **Carousel de Destaques com 6 matérias:** as 3 notícias originais mais 3 reportagens de imprensa (título 2022, quadra Polha e Arrastão oficial), paginadas em blocos de 3 com setas "anterior"/"próxima".
 - **Acessibilidade 60+ (Senior-Inclusive UX):**
   - Controle persistente **`A+ Texto Maior`** no cabeçalho (escala `120%`, alvos de toque `>= 56px`, animações e transições zeradas) + opção **`Fundo Claro de Alto Contraste`**.
   - Botão flutuante amplo do **WhatsApp Oficial (`#0E7A40`)** no canto inferior direito com painel anti-golpe de 3 intenções rápidas (sem precisar digitar).
@@ -22,7 +25,7 @@ Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE
 - **Camada Serverless & Fonte Única da Verdade:**
   - Fonte única e autoritativa de preços e cotas em `shared/costumeCatalog.ts`, compartilhada puramente entre o frontend e a API.
   - 6 rotas serverless em `api/` (Vercel Functions): `/api/checkout/create`, `/api/checkout/status`, `/api/webhooks/payment`, `/api/analytics/event`, `/api/analytics/summary` e `/api/analytics/cron-snapshot`.
-  - Adaptador primário **Asaas v3** (compatível com CNPJ `399-9` de associações privadas culturais) e adaptador alternativo **InfinitePay**.
+  - Adaptador primário **Asaas v3**, com CNPJ da agremiação `27.418.102/0001-88` (compatível com o enquadramento `399-9` de associações culturais), e adaptador alternativo **InfinitePay**. O passo a passo para a diretoria obter as chaves está em [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md). Catálogo vigente: 11 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18), todas a R$ 200,00 com preço confirmado (`isPlaceholderPrice: false`). A abertura (`HeroSection`) usa `ala13.jpeg` com os efeitos visuais preservados.
   - Persistência durável de pedidos (180 dias), controle de concorrência com locks e idempotência (24h), rate limiting e métricas diárias de conversão suportadas por **Upstash Redis** (com fallback local `/tmp` em desenvolvimento).
 
 ---
@@ -39,7 +42,7 @@ npm run dev
 # 3. Verificação estática de tipos (Frontend + Serverless API)
 npm run typecheck
 
-# 4. Execução da suíte de testes automatizados (10 arquivos, 60 casos — Vitest)
+# 4. Execução da suíte de testes automatizados (16 arquivos — Vitest, contagem final pendente do QA)
 npm test
 
 # 5. Validação rigorosa de placeholders e dados provisórios
@@ -59,7 +62,7 @@ npm run preview
 As funções serverless em `api/` requerem as configurações especificadas em `.env.example`. Configure-as no seu ambiente local (arquivo `.env`) ou no painel de hospedagem (Vercel / Cloudflare) sem prefixo `VITE_`:
 
 ### Provedor de Pagamentos & Gateways
-- `PAYMENT_PROVIDER`: Provedor ativo de pagamento. Valor recomendado: `asaas` (ou `infinitepay` mediante aprovação de cadastro CNPJ 399-9).
+- `PAYMENT_PROVIDER`: Provedor ativo de pagamento. Valor recomendado: `asaas` (a escolha usa o CNPJ `27.418.102/0001-88`; `infinitepay` é alternativo).
 - `ASAAS_ENV`: Ambiente da API Asaas v3 (`sandbox` para testes ou `production` para operação real).
 - `ASAAS_API_KEY`: Chave de API gerada no painel administrativo do Asaas.
 - `ASAAS_WEBHOOK_TOKEN`: Token secreto configurado para autenticação mútua dos callbacks no webhook Asaas.

@@ -84,7 +84,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: {},
         body: {
-          alaId: 'grafite-do-morro',
+          alaId: 'olodum',
           size: 'M',
           buyer: { ...VALID_BUYER, cpf: '11111111111' },
         },
@@ -110,7 +110,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: {},
         body: {
-          alaId: 'grafite-do-morro',
+          alaId: 'olodum',
           size: 'M',
           buyer: VALID_BUYER,
         },
@@ -138,7 +138,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'grafite-do-morro', size: 'M', buyer: VALID_BUYER },
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
       },
       res,
     );
@@ -170,7 +170,7 @@ describe('checkout create, status, and webhook security', () => {
       method: 'POST',
       headers: { 'idempotency-key': 'idem-test-1' },
       body: {
-        items: [{ alaId: 'grafite-do-morro', size: 'G', quantity: 2 }],
+        items: [{ alaId: 'olodum', size: 'G', quantity: 2 }],
         paymentMethod: 'PIX',
         sessionId: 'sess_abc',
         buyer: VALID_BUYER,
@@ -270,7 +270,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'baianas-guardias', size: 'P', buyer: VALID_BUYER },
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -333,7 +333,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'corte-imperiana-70', size: 'M', referralCode: 'bateria', buyer: VALID_BUYER },
+        body: { alaId: 'olodum', size: 'M', referralCode: 'bateria', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -389,7 +389,7 @@ describe('checkout create, status, and webhook security', () => {
         {
           method: 'POST',
           headers: {},
-          body: { alaId: 'grafite-do-morro', size: 'M', buyer: { cpf: '11111111111' } },
+          body: { alaId: 'olodum', size: 'M', buyer: { cpf: '11111111111' } },
         },
         res,
       );
@@ -416,7 +416,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': idempotencyKey },
         body: {
-          items: [{ alaId: 'grafite-do-morro', size: 'G', quantity: 2 }],
+          items: [{ alaId: 'olodum', size: 'G', quantity: 2 }],
           paymentMethod: 'PIX',
           sessionId: 'sess_abc',
           buyer: VALID_BUYER,
@@ -437,7 +437,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'grafite-do-morro', size: 'M', buyer: { name: 'A', cpf: '52998224725', whatsapp: '279' } },
+        body: { alaId: 'olodum', size: 'M', buyer: { name: 'A', cpf: '52998224725', whatsapp: '279' } },
       },
       res,
     );
@@ -496,7 +496,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'baianas-guardias', size: 'P', buyer: VALID_BUYER },
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -535,13 +535,13 @@ describe('checkout create, status, and webhook security', () => {
       throw new Error(`Unexpected fetch: ${u}`);
     }) as unknown as typeof fetch;
 
-    const beforeStock = await checkStock('grafite-do-morro', 'G', 1);
+    const beforeStock = await checkStock('olodum', 'G', 1);
     const res = createMockRes();
     await checkoutCreateHandler(
       {
         method: 'POST',
         headers: {},
-        body: { items: [{ alaId: 'grafite-do-morro', size: 'G', quantity: 2 }], buyer: VALID_BUYER },
+        body: { items: [{ alaId: 'olodum', size: 'G', quantity: 2 }], buyer: VALID_BUYER },
       },
       res,
     );
@@ -549,7 +549,7 @@ describe('checkout create, status, and webhook security', () => {
     expect(res.statusCode).toBe(500);
     expect(orderPersistedBeforeGateway).toBe(true);
     expect((await getOrderRecord(capturedOrderId))?.status).toBe('CANCELLED');
-    const afterStock = await checkStock('grafite-do-morro', 'G', 1);
+    const afterStock = await checkStock('olodum', 'G', 1);
     expect(afterStock.available).toBe(beforeStock.available);
   });
 
@@ -569,7 +569,7 @@ describe('checkout create, status, and webhook security', () => {
     const reqA = {
       method: 'POST',
       headers: {},
-      body: { items: [{ alaId: 'grafite-do-morro', size: 'M', quantity: 1 }], paymentMethod: 'PIX', buyer: VALID_BUYER },
+      body: { items: [{ alaId: 'olodum', size: 'M', quantity: 1 }], paymentMethod: 'PIX', buyer: VALID_BUYER },
     };
     const r1 = createMockRes();
     const r2 = createMockRes();
@@ -586,7 +586,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: { 'idempotency-key': 'explicit-fp-1' },
-        body: { items: [{ alaId: 'grafite-do-morro', size: 'P', quantity: 1 }], buyer: VALID_BUYER },
+        body: { items: [{ alaId: 'olodum', size: 'M', quantity: 1 }], buyer: VALID_BUYER },
       },
       explicit1,
     );
@@ -597,7 +597,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: { 'idempotency-key': 'explicit-fp-1' },
-        body: { items: [{ alaId: 'corte-imperiana-70', size: 'GG', quantity: 1 }], buyer: VALID_BUYER },
+        body: { items: [{ alaId: 'olodum', size: 'GG', quantity: 1 }], buyer: VALID_BUYER },
       },
       explicitConflict,
     );
@@ -622,7 +622,7 @@ describe('checkout create, status, and webhook security', () => {
     ).toBe('203.0.113.55');
 
     // Duplicate (alaId, size) rows exceeding available stock must fail closed with 409
-    await setStockQuantity('grafite-do-morro', 'P', 1);
+    await setStockQuantity('olodum', 'M', 1);
     const overRes = createMockRes();
     await checkoutCreateHandler(
       {
@@ -630,8 +630,8 @@ describe('checkout create, status, and webhook security', () => {
         headers: {},
         body: {
           items: [
-            { alaId: 'grafite-do-morro', size: 'P', quantity: 1, participantName: 'Ana' },
-            { alaId: 'grafite-do-morro', size: 'P', quantity: 1, participantName: 'Bia' },
+            { alaId: 'olodum', size: 'M', quantity: 1, participantName: 'Ana' },
+            { alaId: 'olodum', size: 'M', quantity: 1, participantName: 'Bia' },
           ],
           buyer: VALID_BUYER,
         },
@@ -659,7 +659,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'grafite-do-morro', size: 'M', buyer: VALID_BUYER },
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -708,19 +708,19 @@ describe('checkout create, status, and webhook security', () => {
       throw new Error(`Unexpected fetch: ${u}`);
     }) as unknown as typeof fetch;
 
-    await setStockQuantity('grafite-do-morro', 'GG', 5);
+    await setStockQuantity('olodum', 'GG', 5);
     const createRes = createMockRes();
     await checkoutCreateHandler(
       {
         method: 'POST',
         headers: {},
-        body: { items: [{ alaId: 'grafite-do-morro', size: 'GG', quantity: 2 }], buyer: VALID_BUYER },
+        body: { items: [{ alaId: 'olodum', size: 'GG', quantity: 2 }], buyer: VALID_BUYER },
       },
       createRes,
     );
     expect(createRes.statusCode).toBe(200);
     const { orderId } = createRes.body as { orderId: string };
-    expect((await checkStock('grafite-do-morro', 'GG', 1)).available).toBe(3);
+    expect((await checkStock('olodum', 'GG', 1)).available).toBe(3);
 
     // 1) Webhook PAID confirma reserva (quantity 5 -> 3, reserved 2 -> 0)
     const paidRes = createMockRes();
@@ -736,7 +736,7 @@ describe('checkout create, status, and webhook security', () => {
       paidRes,
     );
     expect(paidRes.statusCode).toBe(200);
-    expect((await checkStock('grafite-do-morro', 'GG', 1)).available).toBe(3);
+    expect((await checkStock('olodum', 'GG', 1)).available).toBe(3);
 
     // 2) Webhook PAYMENT_REFUNDED estorna pedido PAID -> recompõe quantity (3 -> 5)
     const refundRes1 = createMockRes();
@@ -753,7 +753,7 @@ describe('checkout create, status, and webhook security', () => {
     );
     expect(refundRes1.statusCode).toBe(200);
     expect((await getOrderRecord(orderId))?.status).toBe('CANCELLED');
-    expect((await checkStock('grafite-do-morro', 'GG', 1)).available).toBe(5);
+    expect((await checkStock('olodum', 'GG', 1)).available).toBe(5);
 
     // 3) Reenvio duplicado de PAYMENT_REFUNDED não deve duplicar o estoque
     const refundRes2 = createMockRes();
@@ -769,7 +769,7 @@ describe('checkout create, status, and webhook security', () => {
       refundRes2,
     );
     expect(refundRes2.statusCode).toBe(200);
-    expect((await checkStock('grafite-do-morro', 'GG', 1)).available).toBe(5);
+    expect((await checkStock('olodum', 'GG', 1)).available).toBe(5);
   });
 
   it('usa INFINITEPAY_WEBHOOK_URL quando configurado em createCharge preservando verifyWebhook', async () => {
@@ -794,7 +794,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'baianas-guardias', size: 'M', buyer: VALID_BUYER },
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -995,29 +995,29 @@ describe('checkout create, status, and webhook security', () => {
     const baseNowMs = 1_800_000_000_000;
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(baseNowMs);
 
-    await setStockQuantity('grafite-do-morro', 'M', 4);
-    const res1 = await reserveStock([{ alaId: 'grafite-do-morro', size: 'M', quantity: 3 }]);
+    await setStockQuantity('olodum', 'M', 4);
+    const res1 = await reserveStock([{ alaId: 'olodum', size: 'M', quantity: 3 }]);
     expect(res1.ok).toBe(true);
     expect(res1.reservationId).toBeTruthy();
     expect(zset.get('ni:inventory:res_exp')?.has(res1.reservationId!)).toBe(true);
-    expect((await checkStock('grafite-do-morro', 'M', 1)).available).toBe(1);
+    expect((await checkStock('olodum', 'M', 1)).available).toBe(1);
 
     // Avança o relógio além dos 30 minutos (1801s): checkStock purga a reserva expirada e recompõe available para 4
     nowSpy.mockReturnValue(baseNowMs + 1801 * 1000);
-    const afterExpiry = await checkStock('grafite-do-morro', 'M', 4);
+    const afterExpiry = await checkStock('olodum', 'M', 4);
     expect(afterExpiry.ok).toBe(true);
     expect(afterExpiry.available).toBe(4);
     expect(zset.get('ni:inventory:res_exp')?.size).toBe(0);
 
     // Novo comprador reserva 2 unidades após expiração da primeira
-    const res2 = await reserveStock([{ alaId: 'grafite-do-morro', size: 'M', quantity: 2 }]);
+    const res2 = await reserveStock([{ alaId: 'olodum', size: 'M', quantity: 2 }]);
     expect(res2.ok).toBe(true);
-    expect((await checkStock('grafite-do-morro', 'M', 1)).available).toBe(2);
+    expect((await checkStock('olodum', 'M', 1)).available).toBe(2);
 
     // Pagamento tardio da reserva expirada res1 (3 unidades): deduz quantity (4 -> 1) SEM decrementar reserved (continua 2 da res2!)
     const lateConfirm = await confirmReservation(res1.reservationId!);
     expect(lateConfirm.ok).toBe(true);
-    const rawStockAfterLate = JSON.parse(kv.get('ni:inventory:grafite-do-morro:M')!) as {
+    const rawStockAfterLate = JSON.parse(kv.get('ni:inventory:olodum:M')!) as {
       quantity: number;
       reserved: number;
     };
@@ -1027,7 +1027,7 @@ describe('checkout create, status, and webhook security', () => {
     // Estorno idempotente da reserva confirmada res1 devolve 3 unidades apenas uma vez (1 -> 4)
     expect((await restockConfirmedReservation(res1.reservationId!)).ok).toBe(true);
     expect((await restockConfirmedReservation(res1.reservationId!)).ok).toBe(true);
-    const rawStockAfterRestock = JSON.parse(kv.get('ni:inventory:grafite-do-morro:M')!) as {
+    const rawStockAfterRestock = JSON.parse(kv.get('ni:inventory:olodum:M')!) as {
       quantity: number;
       reserved: number;
     };

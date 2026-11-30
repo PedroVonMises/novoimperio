@@ -183,10 +183,10 @@ test('modal RSVP da quadra: as três etapas com e-mail geram o protocolo QUADRA-
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /Acompanhar Ensaio da Bateria/ }).click();
+  await page.getByRole('button', { name: /Agendar Visita à Quadra/ }).click();
 
   const modal = page.getByRole('dialog');
-  await expect(modal.getByText(/QUADRA EM CARATOÍRA · ETAPA 1 DE 3/)).toBeVisible();
+  await expect(modal.getByText(/ETAPA 1 DE 3/)).toBeVisible();
   await modal.getByRole('button', { name: /Ensaio Geral da Família Imperiana/ }).click();
   await modal.getByRole('button', { name: /Avançar Etapa/ }).click();
 

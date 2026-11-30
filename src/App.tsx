@@ -4,7 +4,7 @@ import { SiteFooter } from './components/layout/SiteFooter';
 import { HeroSection } from './components/sections/HeroSection';
 import { Enredo2027Section, type GalleryInspectItem } from './components/sections/Enredo2027Section';
 import { AlasShowcaseSection } from './components/sections/AlasShowcaseSection';
-import { OrquestraSection } from './components/sections/OrquestraSection';
+import { FAQSection } from './components/sections/FAQSection';
 import { HistoryTimelineSection } from './components/sections/HistoryTimelineSection';
 import { QuadraCommunitySection } from './components/sections/QuadraCommunitySection';
 import { EditorialNewsSection } from './components/sections/EditorialNewsSection';
@@ -41,7 +41,7 @@ function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
     image: ala.image,
     documentaryImage: ala.documentaryImage,
     description: `${ala.description} Acabamento: ${ala.materials}`,
-    detailNote: ala.sizeGuide,
+    detailNote: ala.code,
     alaId: ala.id,
   };
 }
@@ -196,11 +196,11 @@ function AppContent() {
           onReserveAla={(alaId) => openCheckout(alaId)}
         />
 
-        <OrquestraSection onOpenRsvp={() => setRsvpOpen(true)} />
-
         <HistoryTimelineSection />
 
         <QuadraCommunitySection onInspectPhoto={handleInspectSingle} />
+
+        <FAQSection />
 
         <EditorialNewsSection onSelectArticle={setActiveArticle} />
       </main>

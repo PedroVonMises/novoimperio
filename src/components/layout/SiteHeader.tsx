@@ -26,10 +26,10 @@ interface SiteHeaderProps {
 const NAV_LINKS = [
   { href: '#enredo-2027', label: 'Enredo 2027' },
   { href: '#alas', label: 'Fantasias' },
-  { href: '#bateria', label: 'Orquestra' },
   { href: '#historia', label: 'História' },
   { href: '#quadra', label: 'Quadra' },
-  { href: '#noticias', label: 'Destaques' },
+  { href: '#faq', label: 'Perguntas Frequentes' },
+  { href: '#noticias', label: 'Destaque' },
 ] as const;
 
 export function SiteHeader({

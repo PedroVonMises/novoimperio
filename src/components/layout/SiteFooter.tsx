@@ -1,8 +1,9 @@
 import { ExternalLink } from 'lucide-react';
+import { m, useReducedMotion } from 'motion/react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
-import { PLACEHOLDER_CONTACTS, PLACEHOLDER_WHATSAPP } from '../../data/placeholders';
+import { PLACEHOLDER_CONTACTS } from '../../data/placeholders';
 import { useTheme } from '../../hooks/useThemeMode';
 
 interface SiteFooterProps {
@@ -12,6 +13,21 @@ interface SiteFooterProps {
 
 export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) {
   const { theme } = useTheme();
+  const shouldReduce = useReducedMotion();
+  const heartMotion = shouldReduce
+    ? { initial: { scale: 1, opacity: 1 }, animate: { scale: 1, opacity: 1 } }
+    : {
+        initial: { scale: 1, opacity: 1 },
+        animate: { scale: [1, 1.25, 1], opacity: [1, 0.5, 1] },
+        transition: { duration: 1.4, repeat: Infinity },
+      };
+  const heartMotionBlue = shouldReduce
+    ? { initial: { scale: 1, opacity: 1 }, animate: { scale: 1, opacity: 1 } }
+    : {
+        initial: { scale: 1, opacity: 1 },
+        animate: { scale: [1, 1.25, 1], opacity: [1, 0.5, 1] },
+        transition: { duration: 1.1, repeat: Infinity, delay: 0.5 },
+      };
   return (
     <footer data-polarity={theme} className="site-footer">
       <img
@@ -41,7 +57,7 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
             <p className="site-footer__heading">Navegação</p>
             <a href="#enredo-2027" className="site-footer__link">Enredo 2027</a>
             <a href="#alas" className="site-footer__link">Fantasias & Alas</a>
-            <a href="#bateria" className="site-footer__link">Orquestra (O.C.P.)</a>
+            <a href="#faq" className="site-footer__link">Perguntas Frequentes</a>
             <a href="#historia" className="site-footer__link">História & 7 Estrelas</a>
             <a href="#quadra" className="site-footer__link">Quadra em Caratoíra</a>
           </div>
@@ -58,15 +74,13 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
               Instagram {SCHOOL_IDENTITY.instagramHandle}
               <ExternalLink size={15} aria-hidden="true" />
             </a>
-            <p className="muted" style={{ fontSize: '0.875rem' }} data-assumed="true">
-              WhatsApp oficial: {PLACEHOLDER_WHATSAPP.displayPhone} · {PLACEHOLDER_WHATSAPP.serviceHours}
-            </p>
+            
           </div>
 
           <div className="site-footer__col">
             <p className="site-footer__heading">Carnaval 2027</p>
             <p className="muted" style={{ fontSize: '0.875rem' }}>
-              Garanta sua fantasia dos 70 anos via Pix, Cartão ou Boleto, ou confirme presença nos
+              Garanta sua fantasia dos 70 anos via Pix, Cartão ou Dinheiro, ou confirme presença nos
               ensaios em Caratoíra.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
@@ -84,8 +98,24 @@ export function SiteFooter({ onOpenRegistration, onOpenRsvp }: SiteFooterProps) 
           <span>
             © 2026-2027 {SCHOOL_IDENTITY.fullName} · Vitória-ES.
           </span>
-          <span>
-            Acervo visual: Arte Oficial Carnaval 2027, Registros da Quadra em Caratoíra & Estúdio Editorial.
+          <span className="site-footer__credit">
+            Desenvolvido para Capixabas, por um Capixaba.{' '}
+            <m.span
+              data-testid="footer-heart-pink"
+              aria-label="coração rosa"
+              style={{ display: 'inline-block', marginLeft: '4px' }}
+              {...heartMotion}
+            >
+              🩷
+            </m.span>{' '}
+            <m.span
+              data-testid="footer-heart-blue"
+              aria-label="coração azul"
+              style={{ display: 'inline-block', marginLeft: '4px' }}
+              {...heartMotionBlue}
+            >
+              💙
+            </m.span>
           </span>
         </div>
       </div>

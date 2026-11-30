@@ -103,18 +103,18 @@ const QUADRA_PHOTOS: readonly GalleryInspectItem[] = [
     description:
       'Registro direto da apresentação de protótipos na quadra da Novo Império, exibindo o acabamento real em paetê rosa, azul real, branco e dourado com o brasão ao centro.',
     detailNote: 'Da quadra à avenida: construção manual feita para a comunidade.',
-    alaId: 'corte-imperiana-70',
+    alaId: 'construindo-pontes',
   },
   {
     id: 'doc-morro-ocp-quadra',
     code: 'REGISTRO REAL · O.C.P.',
-    title: 'Ala Grafite do Morro sob o Estandarte da Orquestra',
+    title: 'Ala Olodum sob o Estandarte da Orquestra',
     subtitle: 'Estandarte histórico 78·80·85·87·88 · Caratoíra',
     image: '/assets/official/quadra-doc-morro-ocp.webp',
     description:
       'Protótipo da ala Grafite do Morro fotografado ao vivo na quadra de Caratoíra, sob o pavilhão tradicional da Orquestra Capixaba de Percussão e cercado pela Família Imperiana.',
     detailNote: 'Energia autêntica da comunidade na apresentação para o Carnaval 2027.',
-    alaId: 'grafite-do-morro',
+    alaId: 'olodum',
   },
 ];
 
