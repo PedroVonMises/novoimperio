@@ -506,7 +506,7 @@ export async function reserveStock(
 
 /**
  * Confirms a reservation (converts reserved -> sold, decreases total quantity atomically).
- * Supports late Boleto/Pix payments when the reservation already expired (deducts quantity
+ * Supports late Pix/Card payments when the reservation already expired (deducts quantity
  * without double-decrementing reserved).
  */
 export async function confirmReservation(reservationId: string): Promise<ReleaseResult> {

@@ -104,9 +104,9 @@ test('checkout cartão em demonstração: confirma pagamento e exibe comprovante
   await modal.getByLabel(/whatsapp com ddd/i).fill('27999990000');
   await modal.getByRole('button', { name: /Avançar para Pagamento/ }).click();
 
-  await modal.getByRole('radio', { name: /Cartão de Crédito \(1× a 3×\)/ }).click();
+  await modal.getByRole('radio', { name: /Cartão de Crédito\/Débito \(1× a 3×\)/ }).click();
   await modal.getByRole('button', { name: /Gerar Pagamento/ }).click();
-  await expect(modal.getByText(/Cobrança segura no Cartão/)).toBeVisible();
+  await expect(modal.getByText(/Cobrança segura no Cartão de Crédito\/Débito/)).toBeVisible();
   await modal
     .getByRole('button', { name: /Confirmar Pagamento no Cartão \(Demonstração\)/ })
     .click();
@@ -222,4 +222,48 @@ test('modal RSVP da quadra: as três etapas com e-mail geram o protocolo QUADRA-
   await expect(modal.getByText(/CÓDIGO QUADRA-\d{3}/)).toBeVisible();
   await expect(modal.getByRole('button', { name: /Concluir Agendamento/ })).toBeVisible();
   await expect(modal.getByText(/Enviar Confirmação no WhatsApp/i)).toHaveCount(0);
+});
+
+test('reserva em Dinheiro (na retirada): gera comprovante de reserva sem passar por gateway', async ({
+  page,
+}) => {
+  await page.route('**/api/checkout/create', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        orderId: 'order_cash_NI2027-CASH4201',
+        protocol: 'NI2027-CASH4201',
+        statusToken: 'tok_cash_e2e_123',
+        provider: 'quadra',
+        method: 'CASH',
+        amountBrl: 180,
+        status: 'RESERVED',
+        expiresInMinutes: 0,
+      }),
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
+  await page.getByRole('button', { name: COMPRAR }).first().click();
+  const comprarFantasiaBtn = page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first();
+  await expect(comprarFantasiaBtn).toBeVisible();
+  await comprarFantasiaBtn.scrollIntoViewIfNeeded();
+  await comprarFantasiaBtn.click({ force: true });
+
+  const modal = page.getByRole('dialog');
+  await modal.getByRole('button', { name: /Avançar para Dados/ }).click();
+  await modal.getByLabel(/seu nome completo/i).fill('Maria da Silva');
+  await modal.getByLabel(/cpf \(apenas números\)/i).fill('11144477735');
+  await modal.getByLabel(/whatsapp com ddd/i).fill('27999990000');
+  await modal.getByRole('button', { name: /Avançar para Pagamento/ }).click();
+
+  await modal.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ }).click();
+  await modal.getByRole('button', { name: /Confirmar Reserva \(Dinheiro\)/ }).click();
+
+  await expect(modal.getByText(/Reserva Confirmada!/)).toBeVisible();
+  await expect(modal.getByText(/NI2027-CASH\d{4}/)).toBeVisible();
+  await expect(modal.getByText(/Valor a pagar em dinheiro na retirada/i)).toBeVisible();
+  await expect(modal.locator('.withdrawal-voucher__qr-wrap svg')).toBeVisible();
 });

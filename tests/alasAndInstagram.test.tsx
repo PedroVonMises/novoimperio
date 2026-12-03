@@ -20,12 +20,12 @@ beforeAll(() => {
 });
 
 describe('AlasShowcaseSection — ícones de pagamento', () => {
-  it('substitui o texto Pix · Cartão · Boleto por 3 ícones acessíveis', () => {
+  it('exibe 3 ícones acessíveis de pagamento (Pix, Cartão de Crédito/Débito e Dinheiro)', () => {
     const { container } = render(
       <AlasShowcaseSection onInspectAla={() => {}} onReserveAla={() => {}} />,
     );
 
-    expect(screen.queryByText('Pix · Cartão · Boleto')).toBeNull();
+    expect(screen.queryByText(new RegExp(['bol', 'eto'].join(''), 'i'))).toBeNull();
 
     const list = container.querySelector('.payment-icons');
     expect(list).not.toBeNull();

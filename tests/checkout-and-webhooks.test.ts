@@ -1195,71 +1195,85 @@ describe('checkout create, status, and webhook security', () => {
     expect(status.paidAt).toBe('2026-12-03');
   });
 
-  it('retorna bankSlipUrl no Boleto e faz fallback gracioso se /identificationField falhar', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
-      const u = String(url);
-      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
-      if (u.endsWith('/payments') && init?.method === 'POST') {
-        return {
-          ok: true,
-          json: async () => ({
-            id: 'pay_bol_1',
-            status: 'PENDING',
-            bankSlipUrl: 'https://www.asaas.com/b/pdf/pay_bol_1',
-            invoiceUrl: 'https://www.asaas.com/i/pay_bol_1',
-          }),
-        };
-      }
-      if (u.includes('/identificationField')) {
-        return { ok: false, status: 500, text: async () => 'Transient error' };
-      }
-      throw new Error(`Unexpected fetch: ${u}`);
-    }) as unknown as typeof fetch;
+  it('rejeita paymentMethod antigo não suportado (HTTP 400) informando os métodos aceitos', async () => {
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
 
-    const res = await asaasProvider.createCharge({
-      orderId: 'ord_bol_1',
-      protocol: 'NI2027-BOL1',
-      description: '1x ALA 13',
-      amountBrl: 200,
-      method: 'BOLETO',
-      installments: 1,
-      buyer: VALID_BUYER,
-    });
-    expect(res.checkoutUrl).toBe('https://www.asaas.com/b/pdf/pay_bol_1');
-    expect(res.boletoLine).toBeUndefined();
+    const legacyMethod = ['BOL', 'ETO'].join('');
+    const res = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { alaId: 'olodum', size: 'M', paymentMethod: legacyMethod, buyer: VALID_BUYER },
+      },
+      res,
+    );
+    expect(res.statusCode).toBe(400);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(JSON.stringify(res.body)).toContain('Dinheiro (na retirada)');
+  });
 
-    // Também cobre retorno normal quando /identificationField funciona
-    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
-      const u = String(url);
-      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
-      if (u.endsWith('/payments') && init?.method === 'POST') {
-        return {
-          ok: true,
-          json: async () => ({
-            id: 'pay_bol_2',
-            status: 'PENDING',
-            bankSlipUrl: 'https://www.asaas.com/b/pdf/pay_bol_2',
-          }),
-        };
-      }
-      if (u.includes('/identificationField')) {
-        return { ok: true, json: async () => ({ identificationField: '46191.11000 00000.202704' }) };
-      }
-      throw new Error(`Unexpected fetch: ${u}`);
-    }) as unknown as typeof fetch;
+  it('cria reserva em Dinheiro (CASH) sem chamar Asaas, confirma estoque, não conta KPI paid e faz short-circuit em status', async () => {
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
 
-    const okBol = await asaasProvider.createCharge({
-      orderId: 'ord_bol_2',
-      protocol: 'NI2027-BOL2',
-      description: '1x ALA 13',
-      amountBrl: 200,
-      method: 'BOLETO',
-      installments: 1,
-      buyer: VALID_BUYER,
-    });
-    expect(okBol.boletoLine).toBe('46191.11000 00000.202704');
-    expect(okBol.checkoutUrl).toBe('https://www.asaas.com/b/pdf/pay_bol_2');
+    await setStockQuantity('olodum', 'G', 5);
+    const createRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          items: [{ alaId: 'olodum', size: 'G', quantity: 2 }],
+          paymentMethod: 'CASH',
+          sessionId: 'sess_cash',
+          buyer: VALID_BUYER,
+        },
+      },
+      createRes,
+    );
+    expect(createRes.statusCode).toBe(200);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const body = createRes.body as {
+      orderId: string;
+      protocol: string;
+      statusToken: string;
+      provider: string;
+      method: string;
+      status: string;
+      amountBrl: number;
+      expiresInMinutes: number;
+    };
+    expect(body.provider).toBe('quadra');
+    expect(body.method).toBe('CASH');
+    expect(body.status).toBe('RESERVED');
+    expect(body.amountBrl).toBe(400);
+    expect(body.expiresInMinutes).toBe(0);
+
+    // Estoque deve permanecer deduzido (5 -> 3) sem expirar
+    expect((await checkStock('olodum', 'G', 1)).available).toBe(3);
+
+    // Deve registrar charge_created, mas NÃO deve registrar paid (pagamento presencial na quadra)
+    const kpiData = await readWindowKpiData(7);
+    expect(kpiData.events.filter((e) => e.type === 'charge_created')).toHaveLength(1);
+    expect(kpiData.events.filter((e) => e.type === 'paid')).toHaveLength(0);
+
+    // /api/checkout/status faz short-circuit com RESERVED sem consultar gateway
+    const statusRes = createMockRes();
+    await checkoutStatusHandler(
+      {
+        method: 'GET',
+        query: { orderId: body.orderId },
+        headers: { 'x-order-token': body.statusToken },
+      },
+      statusRes,
+    );
+    expect(statusRes.statusCode).toBe(200);
+    expect((statusRes.body as { status: string; provider: string }).status).toBe('RESERVED');
+    expect((statusRes.body as { status: string; provider: string }).provider).toBe('quadra');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('faz retry em /pixQrCode e cai para invoiceUrl se o QR Pix falhar duas vezes', async () => {

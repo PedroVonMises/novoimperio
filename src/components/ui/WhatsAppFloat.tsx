@@ -58,7 +58,7 @@ export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloa
         : 'Olá, Família Imperiana! Estou no site oficial da Novo Império e preciso de ajuda para escolher e comprar minha fantasia para o Carnaval 2027.',
     },
     {
-      label: 'Preciso de ajuda para pagar no Pix, Cartão ou Boleto',
+      label: 'Preciso de ajuda para pagar no Pix, Cartão ou Dinheiro',
       message:
         'Olá, diretoria da Novo Império! Estou no site oficial e gostaria de orientação para finalizar o pagamento da minha fantasia 2027.',
     },

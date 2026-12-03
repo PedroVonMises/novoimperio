@@ -31,7 +31,7 @@ export const infinitePayProvider: PaymentProvider = {
 
   async createCharge(input: CreateChargeInput): Promise<CreateChargeOutput> {
     const handle = getEnv('INFINITEPAY_HANDLE');
-    const siteUrl = (getEnv('PUBLIC_SITE_URL') || 'https://novoimperio.org.br').replace(/\/+$/, '');
+    const siteUrl = (getEnv('PUBLIC_SITE_URL') || 'https://novoimperio.org').replace(/\/+$/, '');
     
 
     if (!handle) {

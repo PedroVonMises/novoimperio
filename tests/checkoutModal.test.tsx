@@ -64,7 +64,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByText(/2\. Seus Dados para Retirada/)).toBeInTheDocument();
   });
 
-  it('renderiza Pix, cartão (até 3×) e boleto com vencimento de 3 dias corridos', () => {
+  it('renderiza Pix, Cartão de Crédito/Débito (até 3×) e Dinheiro (na retirada), sem opção antiga', () => {
     render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
     fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
@@ -80,9 +80,9 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
 
     expect(screen.getByText(/3\. Escolha Como Prefere Pagar/)).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Pix: Aprovação na hora/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Cartão de Crédito \(1× a 3×\)/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Boleto Bancário/ })).toBeInTheDocument();
-    expect(screen.getByText(/Vencimento em até 3 dias corridos/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito \(1× a 3×\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ })).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(['bol', 'eto'].join(''), 'i'))).toBeNull();
   });
 
   it('gerar Pix em modo demo avança para a etapa 4 com QR code escaneável do protocolo', async () => {
@@ -125,12 +125,12 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
 
-    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito \(1× a 3×\)/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito \(1× a 3×\)/ }));
     fireEvent.click(screen.getByRole('button', { name: /Gerar Pagamento/ }));
 
     // O charge de demonstração é criado de forma assíncrona (fallback sem /api)
     await waitFor(() =>
-      expect(screen.getByText(/Cobrança segura no Cartão/)).toBeInTheDocument(),
+      expect(screen.getByText(/Cobrança segura no Cartão de Crédito\/Débito/)).toBeInTheDocument(),
     );
 
     fireEvent.click(
@@ -256,7 +256,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     );
   });
 
-  it('renderiza linha digitável e link PDF no Boleto Asaas', async () => {
+  it('confirma reserva em Dinheiro (na retirada) exibindo comprovante de reserva com QR escaneável', async () => {
     globalThis.fetch = vi.fn(async (url: string | URL) => {
       const u = String(url);
       if (u.includes('/api/checkout/create')) {
@@ -264,16 +264,14 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
           ok: true,
           status: 200,
           json: async () => ({
-            orderId: 'order_asaas_bol_1',
-            protocol: 'NI2027-BOL99',
-            statusToken: 'tok_bol_123',
-            provider: 'asaas',
-            method: 'BOLETO',
+            orderId: 'order_cash_99',
+            protocol: 'NI2027-CASH99',
+            statusToken: 'tok_cash_123',
+            provider: 'quadra',
+            method: 'CASH',
             amountBrl: 200,
-            status: 'PENDING',
-            boletoLine: '46191.11000 00000.202704 00000.123456 1 99990000020000',
-            checkoutUrl: 'https://www.asaas.com/b/pdf/pay_bol_99',
-            expiresInMinutes: 30,
+            status: 'RESERVED',
+            expiresInMinutes: 0,
           }),
         };
       }
@@ -293,13 +291,12 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
 
-    fireEvent.click(screen.getByRole('radio', { name: /Boleto Bancário/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Gerar Boleto/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar Reserva \(Dinheiro\)/ }));
 
-    await waitFor(() =>
-      expect(screen.getByText(/46191\.11000 00000\.202704 00000\.123456 1 99990000020000/)).toBeInTheDocument(),
-    );
-    const pdfLink = screen.getByRole('link', { name: /Abrir \/ Imprimir Boleto \(PDF\)/i });
-    expect(pdfLink).toHaveAttribute('href', 'https://www.asaas.com/b/pdf/pay_bol_99');
+    await waitFor(() => expect(screen.getByText(/Reserva Confirmada!/)).toBeInTheDocument());
+    expect(screen.getByText(/Valor a pagar em dinheiro na retirada/i)).toBeInTheDocument();
+    expect(screen.getByText(/NI2027-CASH99/)).toBeInTheDocument();
+    expect(document.querySelector('svg')).not.toBeNull();
   });
 });

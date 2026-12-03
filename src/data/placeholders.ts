@@ -26,7 +26,7 @@ export const PLACEHOLDER_WHATSAPP = {
   serviceHours: 'Atendimento: Segunda a Sábado, das 9h às 20h',
   officialReceiverName: 'A.C.S.E.G.R.E.S. NOVO IMPÉRIO',
   cnpjDisplay: '27.418.102/0001-88',
-  gatewayLabel: 'Asaas Pagamentos (Pix · Cartão · Boleto)',
+  gatewayLabel: 'Asaas Pagamentos (Pix · Cartão de Crédito/Débito)',
 } as const;
 
 export const PLACEHOLDER_QUADRA_EVENTS: readonly QuadraEventOption[] = [

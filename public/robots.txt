@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://novoimperio.org.br/sitemap.xml
+Sitemap: https://novoimperio.org/sitemap.xml

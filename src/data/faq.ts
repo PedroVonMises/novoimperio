@@ -20,7 +20,8 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: 'formas-pagamento',
     question: 'Quais formas de pagamento são aceitas?',
-    answer: 'Pix (aprovação imediata), Cartão de Crédito (até 3x sem juros) e Dinheiro (retirada na Quadra).',
+    answer:
+      'Pix (aprovação imediata), Cartão de Crédito/Débito (até 3x sem juros) e Dinheiro (reserva pelo site com pagamento na retirada na Quadra).',
   },
   {
     id: 'prazo-entrega',

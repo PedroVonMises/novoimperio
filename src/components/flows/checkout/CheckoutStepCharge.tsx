@@ -36,7 +36,7 @@ export function CheckoutStepCharge({
   onShareForOtherPayer,
   onSimulatePaid,
 }: CheckoutStepChargeProps) {
-  if (charge.status === 'PAID') {
+  if (charge.status === 'PAID' || charge.status === 'RESERVED' || charge.method === 'CASH') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <WithdrawalVoucher
@@ -47,6 +47,7 @@ export function CheckoutStepCharge({
           buyerWhatsapp={buyerWhatsapp}
           items={resolvedItems}
           referralCode={referralCode}
+          mode={charge.status === 'PAID' ? 'paid' : 'cash_reservation'}
         />
       </div>
     );
@@ -147,72 +148,30 @@ export function CheckoutStepCharge({
         </div>
       )}
 
-      {charge.method === 'BOLETO' && charge.boletoLine && (
+      {charge.method === 'PIX' && !charge.pixPayload && charge.checkoutUrl && (
         <div className="pix-qr-box">
           <p style={{ fontWeight: 700, textAlign: 'center' }}>
-            Linha digitável do Boleto Bancário:
+            Cobrança segura via {charge.provider === 'infinitepay' ? 'InfinitePay' : 'gateway oficial'} pronta para pagamento no Pix.
           </p>
-          <code
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.875rem',
-              wordBreak: 'break-all',
-              padding: '10px',
-              backgroundColor: 'var(--ni-alabaster)',
-              borderRadius: '4px',
-            }}
-          >
-            {charge.boletoLine}
-          </code>
-          <ActionButton
-            intent="confirm"
+          <a
+            href={charge.checkoutUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ni-btn ni-btn--confirm"
             style={{ width: '100%', minHeight: '56px' }}
-            onClick={() => onCopyCode(charge.boletoLine!)}
           >
-            <Copy size={18} aria-hidden="true" />
-            {copiedCode ? 'Código do Boleto Copiado!' : 'Copiar Código do Boleto'}
-          </ActionButton>
-          {charge.checkoutUrl && (
-            <a
-              href={charge.checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ni-btn ni-btn--proceed"
-              style={{ width: '100%' }}
-            >
-              Abrir / Imprimir Boleto (PDF)
-            </a>
-          )}
+            Abrir Tela Segura de Pagamento (Pix)
+          </a>
+          <p className="muted" style={{ fontSize: '0.875rem', textAlign: 'center' }}>
+            Ao concluir o pagamento e voltar para esta página, seu comprovante de retirada será atualizado automaticamente.
+          </p>
         </div>
       )}
-
-      {((charge.method === 'PIX' && !charge.pixPayload) ||
-        (charge.method === 'BOLETO' && !charge.boletoLine)) &&
-        charge.checkoutUrl && (
-          <div className="pix-qr-box">
-            <p style={{ fontWeight: 700, textAlign: 'center' }}>
-              Cobrança segura via {charge.provider === 'infinitepay' ? 'InfinitePay' : 'gateway oficial'} pronta para pagamento no{' '}
-              {charge.method === 'PIX' ? 'Pix' : 'Boleto'}.
-            </p>
-            <a
-              href={charge.checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ni-btn ni-btn--confirm"
-              style={{ width: '100%', minHeight: '56px' }}
-            >
-              Abrir Tela Segura de Pagamento ({charge.method === 'PIX' ? 'Pix' : 'Boleto'})
-            </a>
-            <p className="muted" style={{ fontSize: '0.875rem', textAlign: 'center' }}>
-              Ao concluir o pagamento e voltar para esta página, seu comprovante de retirada será atualizado automaticamente.
-            </p>
-          </div>
-        )}
 
       {charge.method === 'CREDIT_CARD' && (
         <div className="pix-qr-box">
           <p style={{ fontWeight: 700, textAlign: 'center' }}>
-            Cobrança segura no Cartão ({installments}× de{' '}
+            Cobrança segura no Cartão de Crédito/Débito ({installments}× de{' '}
             {formatBrl(charge.amountBrl / installments)}) preparada via{' '}
             {charge.provider === 'infinitepay' ? 'InfinitePay' : 'Asaas'}.
           </p>

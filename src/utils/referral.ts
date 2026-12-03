@@ -263,7 +263,7 @@ export function trackCheckoutEvent(
 // ============================================================================
 
 const CHECKOUT_SESSION_PREFIX = 'ni_checkout_';
-const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes (covers Pix/Boleto redirect)
+const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes (covers Pix/Card redirect)
 
 export interface StoredCheckoutItem {
   alaId: string;
@@ -275,8 +275,8 @@ export interface StoredCheckoutData {
   orderId: string;
   protocol: string;
   statusToken: string;
-  provider?: 'asaas' | 'infinitepay' | 'demo';
-  method: 'PIX' | 'CREDIT_CARD' | 'BOLETO';
+  provider?: 'asaas' | 'infinitepay' | 'quadra' | 'demo';
+  method: 'PIX' | 'CREDIT_CARD' | 'CASH';
   amountBrl: number;
   installments?: number;
   buyerName?: string;
@@ -285,14 +285,13 @@ export interface StoredCheckoutData {
   items?: StoredCheckoutItem[];
   pixPayload?: string;
   pixQrCodeBase64?: string;
-  boletoLine?: string;
   checkoutUrl?: string;
   timestamp: number;
 }
 
 /**
  * Stores checkout data in sessionStorage keyed by protocol.
- * Called when checkout/create succeeds so ?pedido= redirects can recover Pix/Boleto/Cartão state.
+ * Called when checkout/create succeeds so ?pedido= redirects can recover Pix/Cartão/Reserva state.
  */
 export function storeCheckoutSession(data: StoredCheckoutData): void {
   if (typeof window === 'undefined') return;

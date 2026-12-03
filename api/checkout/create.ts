@@ -24,7 +24,7 @@ import {
   validateBrazilianCpf,
 } from '../_lib/catalog.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
-import type { PaymentMethod } from '../_lib/gateways/types.js';
+import type { CreateChargeOutput, PaymentMethod } from '../_lib/gateways/types.js';
 import {
   clientIp,
   failInternal,
@@ -97,10 +97,24 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       ? body.buyer.email.trim()
       : undefined;
 
+  const rawMethod = body.paymentMethod;
+  if (
+    rawMethod !== undefined &&
+    rawMethod !== null &&
+    rawMethod !== '' &&
+    rawMethod !== 'PIX' &&
+    rawMethod !== 'CREDIT_CARD' &&
+    rawMethod !== 'CASH'
+  ) {
+    res.status(400).json({
+      error:
+        'Metodo de pagamento nao suportado. Escolha Pix, Cartao de Credito/Debito ou Dinheiro (na retirada).',
+    });
+    return;
+  }
+
   const method: PaymentMethod =
-    body.paymentMethod === 'CREDIT_CARD' || body.paymentMethod === 'BOLETO'
-      ? body.paymentMethod
-      : 'PIX';
+    rawMethod === 'CREDIT_CARD' || rawMethod === 'CASH' ? rawMethod : 'PIX';
 
   let idempotencyKey: string | undefined;
   let lockAcquired = false;
@@ -208,65 +222,128 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     }
     reservationId = reservation.reservationId;
 
-    const provider = getPaymentProvider();
     const protocol = generateProtocol();
     const statusToken = generateStatusToken();
     const orderId = buildOrderId(protocol, referralCode);
     const description = formatOrderDescription(items, referralCode);
     const now = new Date().toISOString();
 
-    // TRANSACTIONAL CHECKOUT: persist PENDING order record BEFORE charging the gateway
-    const initialOrderRecord = {
-      orderId,
-      protocol,
-      statusToken,
-      provider: provider.name,
-      providerChargeId: '',
-      method,
-      status: 'PENDING' as const,
-      amountBrl,
-      items,
-      referralCode,
-      sessionId,
-      leadHash,
-      description,
-      createdAt: now,
-      reservationId,
-      updatedAt: now,
-    };
+    let charge: CreateChargeOutput;
 
-    await saveOrderRecord(initialOrderRecord);
-    persistedOrderId = orderId;
+    if (method === 'CASH') {
+      const cashChargeId = `cash_${protocol}`;
+      const cashOrderRecord = {
+        orderId,
+        protocol,
+        statusToken,
+        provider: 'quadra' as const,
+        providerChargeId: cashChargeId,
+        method,
+        status: 'RESERVED' as const,
+        amountBrl,
+        items,
+        referralCode,
+        sessionId,
+        leadHash,
+        description,
+        createdAt: now,
+        reservationId,
+        updatedAt: now,
+      };
 
-    const charge = await provider.createCharge({
-      orderId,
-      protocol,
-      description,
-      amountBrl,
-      method,
-      installments,
-      buyer: {
-        name: buyerName,
-        cpf: buyerCpf,
-        whatsapp: buyerWhatsapp,
-        email: buyerEmail,
-      },
-    });
-    chargeSucceeded = true;
+      await saveOrderRecord(cashOrderRecord);
+      persistedOrderId = orderId;
 
-    const updatedAt = new Date().toISOString();
-    const paidAt = charge.status === 'PAID' ? updatedAt : undefined;
-    const updatedOrder = {
-      ...initialOrderRecord,
-      provider: charge.provider,
-      providerChargeId: charge.providerChargeId,
-      status: charge.status,
-      amountBrl: charge.amountBrl,
-      paidAt,
-      updatedAt,
-    };
+      const confirmed = await confirmReservation(reservationId);
+      if (!confirmed.ok) {
+        throw new Error(confirmed.error || 'Falha ao confirmar reserva em dinheiro.');
+      }
+      chargeSucceeded = true;
 
-    await saveOrderRecord(updatedOrder);
+      charge = {
+        orderId,
+        protocol,
+        provider: 'quadra',
+        providerChargeId: cashChargeId,
+        method: 'CASH',
+        amountBrl,
+        status: 'RESERVED',
+        expiresInMinutes: 0,
+      };
+    } else {
+      const provider = getPaymentProvider();
+
+      // TRANSACTIONAL CHECKOUT: persist PENDING order record BEFORE charging the gateway
+      const initialOrderRecord = {
+        orderId,
+        protocol,
+        statusToken,
+        provider: provider.name,
+        providerChargeId: '',
+        method,
+        status: 'PENDING' as const,
+        amountBrl,
+        items,
+        referralCode,
+        sessionId,
+        leadHash,
+        description,
+        createdAt: now,
+        reservationId,
+        updatedAt: now,
+      };
+
+      await saveOrderRecord(initialOrderRecord);
+      persistedOrderId = orderId;
+
+      charge = await provider.createCharge({
+        orderId,
+        protocol,
+        description,
+        amountBrl,
+        method,
+        installments,
+        buyer: {
+          name: buyerName,
+          cpf: buyerCpf,
+          whatsapp: buyerWhatsapp,
+          email: buyerEmail,
+        },
+      });
+      chargeSucceeded = true;
+
+      const updatedAt = new Date().toISOString();
+      const paidAt = charge.status === 'PAID' ? updatedAt : undefined;
+      const updatedOrder = {
+        ...initialOrderRecord,
+        provider: charge.provider,
+        providerChargeId: charge.providerChargeId,
+        status: charge.status,
+        amountBrl: charge.amountBrl,
+        paidAt,
+        updatedAt,
+      };
+
+      await saveOrderRecord(updatedOrder);
+
+      // If gateway settled synchronously (e.g. instant capture), record paid KPI and confirm stock
+      if (charge.status === 'PAID') {
+        await appendKpiEvent({
+          type: 'paid',
+          timestamp: paidAt ?? updatedAt,
+          sessionId,
+          leadHash,
+          orderId: charge.orderId,
+          paymentMethod: method,
+          quantity: totalQuantity,
+          amountBrl: charge.amountBrl,
+          referralCode,
+        });
+        await confirmReservation(reservationId).catch((e) =>
+          console.error('[checkout/create] Failed to confirm reservation:', e),
+        );
+      }
+    }
 
     await appendKpiEvent({
       type: 'charge_created',
@@ -279,24 +356,6 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       amountBrl: charge.amountBrl,
       referralCode,
     });
-
-    // If gateway settled synchronously (e.g. instant capture), record paid KPI and confirm stock
-    if (charge.status === 'PAID') {
-      await appendKpiEvent({
-        type: 'paid',
-        timestamp: paidAt ?? updatedAt,
-        sessionId,
-        leadHash,
-        orderId: charge.orderId,
-        paymentMethod: method,
-        quantity: totalQuantity,
-        amountBrl: charge.amountBrl,
-        referralCode,
-      });
-      await confirmReservation(reservationId).catch((e) =>
-        console.error('[checkout/create] Failed to confirm reservation:', e),
-      );
-    }
 
     const responsePayload: Record<string, unknown> = {
       ...charge,

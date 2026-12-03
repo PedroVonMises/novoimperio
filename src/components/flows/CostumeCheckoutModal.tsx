@@ -55,7 +55,9 @@ export function CostumeCheckoutModal({
               {step === 4
                 ? charge?.status === 'PAID'
                   ? 'PEDIDO CONFIRMADO · CARNAVAL 2027'
-                  : 'FINALIZAR PAGAMENTO SEGURO'
+                  : charge?.status === 'RESERVED'
+                    ? 'RESERVA CONFIRMADA · PAGAMENTO NA QUADRA'
+                    : 'FINALIZAR PAGAMENTO SEGURO'
                 : `COMPRA DE FANTASIA · ETAPA ${step} DE 3`}
             </p>
             <h2 id="checkout-modal-title" className="t-h3" style={{ marginTop: '4px' }}>
@@ -65,7 +67,9 @@ export function CostumeCheckoutModal({
               {step === 4 &&
                 (charge?.status === 'PAID'
                   ? 'Pagamento Confirmado!'
-                  : 'Conclua seu Pagamento com Calma')}
+                  : charge?.status === 'RESERVED'
+                    ? 'Reserva Confirmada!'
+                    : 'Conclua seu Pagamento com Calma')}
             </h2>
           </div>
 
@@ -242,8 +246,14 @@ export function CostumeCheckoutModal({
                   onClick={checkout.handleCreateCharge}
                 >
                   {checkout.isSubmitting
-                    ? 'Gerando pagamento seguro...'
-                    : `Gerar ${checkout.paymentMethod === 'PIX' ? 'Pix' : checkout.paymentMethod === 'BOLETO' ? 'Boleto' : 'Pagamento'}`}
+                    ? checkout.paymentMethod === 'CASH'
+                      ? 'Confirmando reserva...'
+                      : 'Gerando pagamento seguro...'
+                    : checkout.paymentMethod === 'PIX'
+                      ? 'Gerar Pix'
+                      : checkout.paymentMethod === 'CASH'
+                        ? 'Confirmar Reserva (Dinheiro)'
+                        : 'Gerar Pagamento'}
                 </ActionButton>
               )}
             </>
