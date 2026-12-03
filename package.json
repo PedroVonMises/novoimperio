@@ -7,6 +7,7 @@
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.api.json",
     "check:prod": "node scripts/check-placeholders.mjs --strict",
+    "check:asaas": "node scripts/verify-asaas.mjs",
     "test": "vitest run",
     "build": "node scripts/check-placeholders.mjs && tsc -p tsconfig.json && tsc -p tsconfig.api.json && vite build",
     "preview": "vite preview"

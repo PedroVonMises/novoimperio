@@ -116,7 +116,7 @@ novoimperio/
 │   └── check-placeholders.mjs  # Validador de bloqueio de dados provisórios antes do deploy
 │
 ├── shared/                     # Código compartilhado puro (sem dependências de Node ou DOM)
-│   └── costumeCatalog.ts       # Fonte única da verdade de preços, tamanhos e cotas (11 alas, todas R$ 200,00)
+│   └── costumeCatalog.ts       # Fonte única da verdade de preços, tamanhos e cotas (12 alas: 11 a R$ 200,00 + Amigos do Império a R$ 180,00)
 │
 ├── public/                     # Ativos estáticos públicos
 │   ├── robots.txt              # Diretivas para motores de busca (Allow: /, Disallow: /api/, sitemap)
@@ -171,7 +171,7 @@ novoimperio/
 │   │       └── WhatsAppFloat.tsx          # Botão flutuante acessível com painel anti-golpe
 │   │
 │   ├── data/                   # Estruturas de dados estáticas e de conteúdo
-│   │   ├── alas.ts             # Dados visuais, fotos, descrições e detalhes das 11 alas
+│   │   ├── alas.ts             # Dados visuais, fotos, descrições e detalhes das 12 alas
 │   │   ├── faq.ts              # FAQ_ITEMS (10 perguntas: compra, pagamento, retirada, ensaios, contato)
 │   │   ├── heritage.ts         # Letra do samba, compositores verificados e histórico oficial
 │   │   ├── news.ts             # 6 matérias editoriais (3 originais + 3 de imprensa)
@@ -298,7 +298,7 @@ A SPA organiza a narrativa da escola através dos seguintes blocos estruturados:
 1. `SiteHeader`: Navegação fixa com indicador de contagem de dias, alternador de acessibilidade e links diretos.
 2. `HeroSection`: Impacto visual com fotografia cinematográfica da Ala 13 - Olodum (`/assets/cinema/ala13.jpeg`), com as camadas de brilho/scrim e animações preservadas, contagem regressiva para 30/01/2027 e CTA principal para as fantasias.
 3. `Enredo2027Section`: Apresentação cultural do enredo "O Império da Arte Desce o Morro", com sinopse assinada e galeria de referências artísticas.
-4. `AlasShowcaseSection`: Catálogo comercial das 11 alas de 2027 (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18, todas a R$ 200,00) com filtro "Apenas fantasias disponíveis", ordenação crescente/decrescente pelo número da ala, indicativo de lote e acionamento do checkout. Cards sem estoque exibem badge **ESGOTADO** e desabilitam o botão de compra; a Ala 16 - Funk e Rap é a primeira aplicação (estoque zero em todos os tamanhos).
+4. `AlasShowcaseSection`: Catálogo comercial das 12 alas de 2027 (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18 a R$ 200,00, mais a ala especial Amigos do Império — 70 Anos a R$ 180,00 com galeria multi-imagem) com filtro "Apenas fantasias disponíveis", ordenação crescente/decrescente pelo número da ala, indicativo de lote e acionamento do checkout. Cards sem estoque exibem badge **ESGOTADO** e desabilitam o botão de compra; a Ala 16 - Funk e Rap é a primeira aplicação (estoque zero em todos os tamanhos).
 5. `FAQSection`: Perguntas frequentes em accordion acessível, com dados em `src/data/faq.ts` (10 perguntas sobre a escola, compra, formas de pagamento, retirada, tamanhos, cancelamento, ensaios, quadra, voluntariado e contato), inspiradas em dúvidas do Instagram oficial `@novoimperio`. Substitui a antiga `OrquestraSection` na página; o componente `SambaAudioPlayer` segue disponível em `src/components/ui/`.
 6. `HistoryTimelineSection`: Retrospectiva dos 70 anos de fundação (1956–2026/2027), marcos da comunidade de Caratoíra e títulos conquistados.
 7. `QuadraCommunitySection`: Calendário de ensaios, endereço da quadra e agendamento de visita comunitária.
@@ -309,7 +309,7 @@ A SPA organiza a narrativa da escola através dos seguintes blocos estruturados:
 
 O fluxo de aquisição de fantasias é gerenciado pelo hook `useCostumeCheckout` e estruturado em 4 componentes desacoplados:
 - **Etapa 1 — Carrinho (`CheckoutStepCart.tsx`):**
-  - Adição de fantasias das 11 alas do catálogo (máximo de 10 por pedido, conforme `MAX_COSTUMES_PER_ORDER`), todas a R$ 200,00. A Ala 16 (Funk e Rap) tem `stockBySize` zerado e aparece como esgotada: o botão de compra é desabilitado e a API recusa a reserva (fail-closed).
+  - Adição de fantasias das 12 alas do catálogo (11 alas a R$ 200,00 e Amigos do Império a R$ 180,00; máximo de 10 por pedido, conforme `MAX_COSTUMES_PER_ORDER`). A Ala 16 (Funk e Rap) tem `stockBySize` zerado e aparece como esgotada: o botão de compra é desabilitado e a API recusa a reserva (fail-closed).
   - Seleção individual de tamanho (`P`, `M`, `G`, `GG`, `EXG`) e guia de medidas por ala.
   - Nome do participante para cada fantasia para emissão correta do voucher.
 - **Etapa 2 — Dados do Comprador (`CheckoutStepBuyer.tsx`):**
@@ -319,7 +319,7 @@ O fluxo de aquisição de fantasias é gerenciado pelo hook `useCostumeCheckout`
   - Exibição de banner anti-golpe alertando que o recebedor oficial é a A.C.S.E.G.R.E.S. Novo Império.
 - **Etapa 4 — Cobrança e Conclusão (`CheckoutStepCharge.tsx`):**
   - Exibição de QR Code Pix (código copia e cola com botão de cópia com um clique) ou linha digitável de boleto.
-  - Polling reativo consultando `/api/checkout/status` a cada 4 segundos.
+  - Polling reativo consultando `/api/checkout/status` a cada 5 segundos (via cabeçalho `x-order-token`).
   - Assim que a API confirma o status `PAID`, dispara efeito comemorativo de confetes (`celebrate.ts`) e renderiza o `WithdrawalVoucher.tsx`.
 - **Comprovante de Retirada (`WithdrawalVoucher.tsx`):**
   - Apresenta o protocolo oficial `NI2027-XXXXXX-XXXX`, dados das fantasias adquiridas, instruções de retirada na quadra (Caratoíra, Vitória-ES) e aviso sobre apresentação de documento original com foto.
@@ -382,14 +382,14 @@ A camada de backend opera sob a infraestrutura serverless da Vercel (`Node.js ES
     "amountBrl": 200,
     "status": "PENDING",
     "pixPayload": "00020126...",
-    "pixQrCodeBase64": "data:image/png;base64,...",
+    "pixQrCodeBase64": "iVBORw0KGgo... (base64 bruto prefixado no frontend pelo CheckoutStepCharge)",
     "expiresInMinutes": 30
   }
   ```
 
 #### 2. `GET /api/checkout/status`
 - **Função:** Consulta o estado de um pedido existente para atualização do checkout no frontend.
-- **Autenticação:** Exige obrigatoriamente `orderId` (ou `paymentId`) e o token secreto `token` (via query string ou cabeçalho `x-order-token`). O token é comparado com `safeEqual` contra o `statusToken` gerado na criação.
+- **Autenticação:** Exige obrigatoriamente `orderId` (ou `paymentId`) e o token secreto via cabeçalho `x-order-token` ou `Authorization: Bearer <token>` (nunca na query string da URL, evitando vazamento em logs/Referer). O token é comparado com `safeEqual` contra o `statusToken` gerado na criação.
 - **Resposta (200 OK):**
   ```json
   {
@@ -514,6 +514,9 @@ npm test
 
 # Executa o guard de validação rigorosa de placeholders de produção
 npm run check:prod
+
+# Diagnóstico somente leitura das credenciais, CNPJ, Pix e webhook Asaas v3
+npm run check:asaas
 
 # Pipeline completo de build de produção (guard + typecheck + vite build)
 npm run build

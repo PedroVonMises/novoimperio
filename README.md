@@ -9,7 +9,7 @@ Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE
 ## Destaques da Arquitetura
 
 - **Identidade Editorial & Sistema Semântico:** Base 85–90% monocromática (`#121212` e `#F3F2F7`) com contrato semântico rígido (**Azul `#1769B2`/`#3196CE`** para confirmar/avançar; **Rosa `#FF69B4`** estritamente para cancelar/voltar/fechar) validado para contraste WCAG AA/AAA.
-- **Vitrine de Alas com Filtro, Ordem e Sold-Out:** 11 alas com filtro "Apenas fantasias disponíveis" e ordenação por número da ala (crescente/decrescente); cards esgotados exibem badge **ESGOTADO** e botão de compra desabilitado. A Ala 16 - **Funk e Rap** está esgotada (estoque zero em todos os tamanhos) como primeira aplicação do visual.
+- **Vitrine de Alas com Filtro, Ordem e Sold-Out:** 12 alas (11 alas a R$ 200,00 e a ala especial **Amigos do Império — 70 Anos** a R$ 180,00 com galeria multi-imagem) com filtro "Apenas fantasias disponíveis" e ordenação por número da ala (crescente/decrescente); cards esgotados exibem badge **ESGOTADO** e botão de compra desabilitado. A Ala 16 - **Funk e Rap** está esgotada (estoque zero em todos os tamanhos) como primeira aplicação do visual.
 - **FAQ no lugar da antiga seção de Orquestra:** seção de perguntas frequentes com accordion acessível (`src/data/faq.ts`, 10 perguntas sobre compra, pagamento, retirada, tamanhos, ensaios e contato), baseada em dúvidas recorrentes e no Instagram oficial `@novoimperio`.
 - **Carousel de Destaques com 6 matérias:** as 3 notícias originais mais 3 reportagens de imprensa (título 2022, quadra Polha e Arrastão oficial), paginadas em blocos de 3 com setas "anterior"/"próxima".
 - **Acessibilidade 60+ (Senior-Inclusive UX):**
@@ -25,7 +25,7 @@ Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE
 - **Camada Serverless & Fonte Única da Verdade:**
   - Fonte única e autoritativa de preços e cotas em `shared/costumeCatalog.ts`, compartilhada puramente entre o frontend e a API.
   - 6 rotas serverless em `api/` (Vercel Functions): `/api/checkout/create`, `/api/checkout/status`, `/api/webhooks/payment`, `/api/analytics/event`, `/api/analytics/summary` e `/api/analytics/cron-snapshot`.
-  - Adaptador primário **Asaas v3**, com CNPJ da agremiação `27.418.102/0001-88` (compatível com o enquadramento `399-9` de associações culturais), e adaptador alternativo **InfinitePay**. O passo a passo para a diretoria obter as chaves está em [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md). Catálogo vigente: 11 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18), todas a R$ 200,00 com preço confirmado (`isPlaceholderPrice: false`). A abertura (`HeroSection`) usa `ala13.jpeg` com os efeitos visuais preservados.
+  - Adaptador primário **Asaas v3**, com CNPJ da agremiação `27.418.102/0001-88` (compatível com o enquadramento `399-9` de associações culturais), e adaptador alternativo **InfinitePay**. O passo a passo para a diretoria obter as chaves está em [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md). Catálogo vigente: 12 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18 a R$ 200,00, mais `Amigos do Império` a R$ 180,00), todas com preço confirmado (`isPlaceholderPrice: false`). A abertura (`HeroSection`) usa `ala13.jpeg` com os efeitos visuais preservados.
   - Persistência durável de pedidos (180 dias), controle de concorrência com locks e idempotência (24h), rate limiting e métricas diárias de conversão suportadas por **Upstash Redis** (com fallback local `/tmp` em desenvolvimento).
 
 ---
@@ -48,10 +48,13 @@ npm test
 # 5. Validação rigorosa de placeholders e dados provisórios
 npm run check:prod
 
-# 6. Pipeline completo de build de produção
+# 6. Diagnóstico somente leitura da integração Asaas v3 (lê .env sem expor segredos)
+npm run check:asaas
+
+# 7. Pipeline completo de build de produção
 npm run build
 
-# 7. Visualização local do build gerado em dist/
+# 8. Visualização local do build gerado em dist/
 npm run preview
 ```
 

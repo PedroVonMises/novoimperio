@@ -52,8 +52,32 @@ export function CheckoutStepCharge({
     );
   }
 
+  if (charge.status === 'CANCELLED') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="ni-error" role="alert">
+          Esta cobrança foi cancelada ou estornada. Caso ainda deseje garantir sua fantasia, feche
+          esta janela e gere um novo pagamento ou fale no WhatsApp oficial.
+        </div>
+      </div>
+    );
+  }
+
+  const pixQrImageSrc = charge.pixQrCodeBase64
+    ? charge.pixQrCodeBase64.startsWith('data:image/')
+      ? charge.pixQrCodeBase64
+      : `data:image/png;base64,${charge.pixQrCodeBase64}`
+    : undefined;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {charge.status === 'OVERDUE' && (
+        <div className="ni-error" role="alert">
+          Esta cobrança passou da data de vencimento. Gere um novo pagamento ou fale com nossa
+          diretoria no WhatsApp oficial.
+        </div>
+      )}
+
       <div className="cnpj-verify-box">
         <p className="cnpj-verify-box__title">
           <ShieldCheck size={20} aria-hidden="true" />
@@ -75,9 +99,9 @@ export function CheckoutStepCharge({
 
       {charge.method === 'PIX' && charge.pixPayload && (
         <div className="pix-qr-box">
-          {charge.pixQrCodeBase64 ? (
+          {pixQrImageSrc ? (
             <img
-              src={`data:image/png;base64,${charge.pixQrCodeBase64}`}
+              src={pixQrImageSrc}
               width={196}
               height={196}
               alt="Código QR Pix oficial para pagamento da fantasia Novo Império"
@@ -148,6 +172,17 @@ export function CheckoutStepCharge({
             <Copy size={18} aria-hidden="true" />
             {copiedCode ? 'Código do Boleto Copiado!' : 'Copiar Código do Boleto'}
           </ActionButton>
+          {charge.checkoutUrl && (
+            <a
+              href={charge.checkoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ni-btn ni-btn--proceed"
+              style={{ width: '100%' }}
+            >
+              Abrir / Imprimir Boleto (PDF)
+            </a>
+          )}
         </div>
       )}
 

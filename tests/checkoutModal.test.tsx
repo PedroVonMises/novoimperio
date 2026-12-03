@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { CostumeCheckoutModal } from '../src/components/flows/CostumeCheckoutModal';
 
@@ -8,10 +8,18 @@ vi.mock('../src/utils/celebrate', () => ({
   fireImperialConfetti: vi.fn(),
 }));
 
+const originalFetch = globalThis.fetch;
+
 beforeEach(() => {
   document.body.innerHTML = '';
   window.localStorage.clear();
   window.sessionStorage.clear();
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
@@ -160,5 +168,138 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(document.activeElement).toBe(nameInput);
     expect(nameInput.value).toBe('Ana Maria');
     expect(document.querySelector('.discard-guard')).toBeNull();
+  });
+
+  it('renderiza QR base64 da Asaas no Pix e transiciona para comprovante ou aviso de cancelamento via polling', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let polledStatus = 'PAID';
+
+    globalThis.fetch = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.includes('/api/checkout/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orderId: 'order_asaas_pix_1',
+            protocol: 'NI2027-ASAAS1',
+            statusToken: 'tok_status_123',
+            provider: 'asaas',
+            method: 'PIX',
+            amountBrl: 200,
+            status: 'PENDING',
+            pixPayload: '000201PIXASAAS',
+            pixQrCodeBase64: 'iVBORw0KGgoAAAANSUhEUg==',
+            expiresInMinutes: 30,
+          }),
+        };
+      }
+      if (u.includes('/api/checkout/status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: polledStatus, paidAt: '2026-12-03' }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }) as unknown as typeof fetch;
+
+    render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Pix/ }));
+
+    const qrImg = await screen.findByAltText(/Código QR Pix oficial/i);
+    expect(qrImg).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5100);
+    });
+
+    await waitFor(() =>
+      expect(screen.getByText(/Pagamento Confirmado!/)).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/NI2027-ASAAS1/)).toBeInTheDocument();
+
+    // Segundo fluxo verificando polling -> CANCELLED
+    polledStatus = 'CANCELLED';
+    const onClose2 = vi.fn();
+    render(<CostumeCheckoutModal isOpen onClose={onClose2} />);
+    const advanceButtons = screen.getAllByRole('button', { name: /Avançar para Dados/ });
+    fireEvent.click(advanceButtons[advanceButtons.length - 1]);
+    const nameInputs = screen.getAllByLabelText(/seu nome completo/i);
+    fireEvent.change(nameInputs[nameInputs.length - 1], { target: { value: 'João Souza' } });
+    const cpfInputs = screen.getAllByLabelText(/cpf \(apenas números\)/i);
+    fireEvent.change(cpfInputs[cpfInputs.length - 1], { target: { value: '11144477735' } });
+    const waInputs = screen.getAllByLabelText(/whatsapp com ddd/i);
+    fireEvent.change(waInputs[waInputs.length - 1], { target: { value: '27999990000' } });
+    const toPayBtns = screen.getAllByRole('button', { name: /Avançar para Pagamento/ });
+    fireEvent.click(toPayBtns[toPayBtns.length - 1]);
+    const genPixBtns = screen.getAllByRole('button', { name: /Gerar Pix/ });
+    fireEvent.click(genPixBtns[genPixBtns.length - 1]);
+
+    await waitFor(() => expect(screen.getAllByAltText(/Código QR Pix oficial/i)).toHaveLength(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5100);
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/Esta cobrança foi cancelada ou estornada/i)).toBeInTheDocument(),
+    );
+  });
+
+  it('renderiza linha digitável e link PDF no Boleto Asaas', async () => {
+    globalThis.fetch = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.includes('/api/checkout/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orderId: 'order_asaas_bol_1',
+            protocol: 'NI2027-BOL99',
+            statusToken: 'tok_bol_123',
+            provider: 'asaas',
+            method: 'BOLETO',
+            amountBrl: 200,
+            status: 'PENDING',
+            boletoLine: '46191.11000 00000.202704 00000.123456 1 99990000020000',
+            checkoutUrl: 'https://www.asaas.com/b/pdf/pay_bol_99',
+            expiresInMinutes: 30,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }) as unknown as typeof fetch;
+
+    render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+
+    fireEvent.click(screen.getByRole('radio', { name: /Boleto Bancário/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Boleto/ }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/46191\.11000 00000\.202704 00000\.123456 1 99990000020000/)).toBeInTheDocument(),
+    );
+    const pdfLink = screen.getByRole('link', { name: /Abrir \/ Imprimir Boleto \(PDF\)/i });
+    expect(pdfLink).toHaveAttribute('href', 'https://www.asaas.com/b/pdf/pay_bol_99');
   });
 });
