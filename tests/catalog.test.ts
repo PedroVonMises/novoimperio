@@ -119,4 +119,26 @@ describe('shared catalog & cart resolution', () => {
     expect(multi.value).toBeUndefined();
     expect(multi.installmentValue).toBeUndefined();
   });
+
+  it('includes Amigos do Império at R$ 180 with 3 gallery images and server-side checkout resolution', () => {
+    const ala = ALAS_2027.find((item) => item.id === 'amigos-do-imperio');
+    expect(ala).toBeDefined();
+    expect(ala?.priceBrl).toBe(180);
+    expect(ala?.isPlaceholderPrice).toBe(false);
+    expect(ala?.gallery?.map((g) => g.src)).toEqual([
+      '/assets/cinema/alaamigosilustra.jpeg',
+      '/assets/cinema/alaamigosfrente.jpeg',
+      '/assets/cinema/alaamigosverso.jpeg',
+    ]);
+
+    const res = resolveCheckoutCart({
+      alaId: 'amigos-do-imperio',
+      size: 'G',
+      quantity: 2,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.cart.amountBrl).toBe(360);
+    expect(res.cart.totalQuantity).toBe(2);
+  });
 });

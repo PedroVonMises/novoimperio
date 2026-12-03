@@ -96,4 +96,61 @@ describe('CostumeLightbox (galeria de inspeção das fantasias)', () => {
     fireEvent.click(studioTab);
     expect(screen.getByAltText('Baianas - Guardiãs da Arte - R$120,00')).toBeInTheDocument();
   });
+
+  it('alterna entre múltiplas imagens da galeria (Ilustração, Frente, Verso)', () => {
+    const galleryItems: readonly GalleryInspectItem[] = [
+      {
+        id: 'amigos-do-imperio',
+        code: 'ALA AMIGOS · COMERCIAIS',
+        title: 'Amigos do Império - R$ 180,00',
+        subtitle: 'Ala Especial · 70 Anos',
+        image: '/assets/cinema/alaamigosilustra.jpeg',
+        gallery: [
+          {
+            label: 'Ilustração',
+            src: '/assets/cinema/alaamigosilustra.jpeg',
+            alt: 'Ilustração Amigos do Império',
+          },
+          {
+            label: 'Frente',
+            src: '/assets/cinema/alaamigosfrente.jpeg',
+            alt: 'Frente Amigos do Império',
+          },
+          {
+            label: 'Verso',
+            src: '/assets/cinema/alaamigosverso.jpeg',
+            alt: 'Verso Amigos do Império',
+          },
+        ],
+        description: 'Ala especial 70 anos.',
+        detailNote: 'ALA AMIGOS',
+        alaId: 'amigos-do-imperio',
+      },
+    ];
+
+    render(
+      <CostumeLightbox
+        items={galleryItems}
+        currentIndex={0}
+        onChangeIndex={vi.fn()}
+        onClose={vi.fn()}
+        onReserveAla={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByAltText('Ilustração Amigos do Império')).toHaveAttribute(
+      'src',
+      '/assets/cinema/alaamigosilustra.jpeg',
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Frente' }));
+    expect(screen.getByAltText('Frente Amigos do Império')).toHaveAttribute(
+      'src',
+      '/assets/cinema/alaamigosfrente.jpeg',
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Verso' }));
+    expect(screen.getByAltText('Verso Amigos do Império')).toHaveAttribute(
+      'src',
+      '/assets/cinema/alaamigosverso.jpeg',
+    );
+  });
 });

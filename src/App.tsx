@@ -41,6 +41,7 @@ function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
     subtitle: `${ala.chapter} · ${ala.pixAdvantage}`,
     image: ala.image,
     documentaryImage: ala.documentaryImage,
+    gallery: ala.gallery,
     description: `${ala.description} Acabamento: ${ala.materials}`,
     detailNote: ala.code,
     alaId: ala.id,

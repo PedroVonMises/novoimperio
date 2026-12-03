@@ -65,6 +65,7 @@ export function AlasShowcaseSection({
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'none' | 'asc' | 'desc'>('none');
   const [cardViews, setCardViews] = useState<Record<string, 'studio' | 'quadra'>>({});
+  const [cardGalleryIndex, setCardGalleryIndex] = useState<Record<string, number>>({});
   const [gridRef] = useAutoAnimate<HTMLDivElement>({ duration: 240 });
 
   const prefersReducedMotion = useReducedMotion();
@@ -210,10 +211,26 @@ export function AlasShowcaseSection({
 
       <div ref={gridRef} className="grid-3">
         {filteredAlas.map((ala, idx) => {
-          const hasDocumentary = Boolean(ala.documentaryImage);
+          const gallery = ala.gallery && ala.gallery.length > 1 ? ala.gallery : undefined;
+          const activeGalleryIdx = gallery ? (cardGalleryIndex[ala.id] ?? 0) : 0;
+          const activeGalleryItem = gallery?.[activeGalleryIdx];
+          const hasDocumentary = !gallery && Boolean(ala.documentaryImage);
           const activeView = hasDocumentary ? (cardViews[ala.id] ?? 'studio') : 'studio';
-          const displayedImage =
-            activeView === 'quadra' && ala.documentaryImage ? ala.documentaryImage : ala.image;
+          const displayedImage = activeGalleryItem
+            ? activeGalleryItem.src
+            : activeView === 'quadra' && ala.documentaryImage
+              ? ala.documentaryImage
+              : ala.image;
+          const displayedAlt = activeGalleryItem?.alt
+            ? activeGalleryItem.alt
+            : activeView === 'quadra'
+              ? `Registro real na quadra da ala ${ala.title} (${ala.code}) da A.C.S.E.G.R.E.S. Novo Império`
+              : `Fantasia ${ala.title} (${ala.code}) da A.C.S.E.G.R.E.S. Novo Império para o Carnaval 2027`;
+          const displayedObjectPosition = activeGalleryItem?.objectPosition
+            ? activeGalleryItem.objectPosition
+            : activeView === 'quadra'
+              ? '50% 25%'
+              : ala.objectPosition;
           const lowStockNote = getLowStockNote(ala);
           const soldOut = getTotalRemaining(ala) <= 0;
 
@@ -234,18 +251,18 @@ export function AlasShowcaseSection({
               >
                 <img
                   src={displayedImage}
-                  srcSet={`${displayedImage.replace('.webp', '-sm.webp')} 580w, ${displayedImage} 840w`}
-                  sizes="(max-width: 599px) 92vw, (max-width: 900px) 46vw, 30vw"
-                  alt={
-                    activeView === 'quadra'
-                      ? `Registro real na quadra da ala ${ala.title} (${ala.code}) da A.C.S.E.G.R.E.S. Novo Império`
-                      : `Fantasia ${ala.title} (${ala.code}) da A.C.S.E.G.R.E.S. Novo Império para o Carnaval 2027`
+                  srcSet={
+                    displayedImage.endsWith('.webp')
+                      ? `${displayedImage.replace('.webp', '-sm.webp')} 580w, ${displayedImage} 840w`
+                      : undefined
                   }
+                  sizes="(max-width: 599px) 92vw, (max-width: 900px) 46vw, 30vw"
+                  alt={displayedAlt}
                   width={840}
                   height={1120}
                   loading="lazy"
                   decoding="async"
-                  style={{ objectPosition: activeView === 'quadra' ? '50% 25%' : ala.objectPosition }}
+                  style={{ objectPosition: displayedObjectPosition }}
                 />
                 <div className="ala-card__scrim" aria-hidden="true" />
               </div>
@@ -262,6 +279,28 @@ export function AlasShowcaseSection({
                     {ala.title}
                   </h3>
                 </div>
+
+                {gallery && (
+                  <div
+                    className="ala-view-toggle"
+                    role="group"
+                    aria-label={`Alternar foto da ${ala.title}`}
+                  >
+                    {gallery.map((photo, photoIdx) => (
+                      <button
+                        key={photo.src}
+                        type="button"
+                        className="ala-view-toggle__btn"
+                        aria-pressed={activeGalleryIdx === photoIdx}
+                        onClick={() =>
+                          setCardGalleryIndex((prev) => ({ ...prev, [ala.id]: photoIdx }))
+                        }
+                      >
+                        {photo.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {hasDocumentary && (
                   <div

@@ -3,6 +3,7 @@ import { Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
+import type { AlaGalleryImage } from '../../data/alas';
 import { ENREDO_2027 } from '../../data/heritage';
 import { SAMBA_ENREDO_2027, SAMBA_ACK_TIME } from '../../data/samba-enredo';
 import '../../styles/samba-player.css';
@@ -14,6 +15,7 @@ export interface GalleryInspectItem {
   subtitle: string;
   image: string;
   documentaryImage?: string;
+  gallery?: readonly AlaGalleryImage[];
   description: string;
   detailNote: string;
   alaId?: string;

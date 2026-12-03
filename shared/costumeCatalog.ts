@@ -110,6 +110,14 @@ export const COSTUME_CATALOG_PRICING = {
     isPlaceholderPrice: false,
     stockBySize: STOCK_DEFAULT,
   },
+  'amigos-do-imperio': {
+    id: 'amigos-do-imperio',
+    code: 'ALA AMIGOS',
+    title: 'Amigos do Império',
+    priceBrl: 180,
+    isPlaceholderPrice: false,
+    stockBySize: STOCK_DEFAULT,
+  },
 } as const satisfies Record<string, CostumePricingEntry>;
 
 export type CostumeAlaId = keyof typeof COSTUME_CATALOG_PRICING;

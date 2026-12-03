@@ -11,6 +11,13 @@ export { COSTUME_SIZES };
 
 export const LOW_STOCK_THRESHOLD = 7;
 
+export interface AlaGalleryImage {
+  readonly label: string;
+  readonly src: string;
+  readonly alt?: string;
+  readonly objectPosition?: string;
+}
+
 export interface AlaItem {
   readonly id: string;
   readonly code: string;
@@ -25,6 +32,7 @@ export interface AlaItem {
   readonly image: string;
   readonly objectPosition: string;
   readonly documentaryImage?: string;
+  readonly gallery?: readonly AlaGalleryImage[];
   readonly description: string;
   readonly materials: string;
   readonly quotaNote: string;
@@ -193,6 +201,41 @@ export const ALAS_2027: readonly AlaItem[] = [
       'O folião imperiano: a alma da escola que desfila com alegria e orgulho.',
     materials: 'Fantasia comunitária de referência — adereços de folião.',
     quotaNote: 'Taxa comunitária de referência — Valor final confirmado pela diretoria',
+    isPlaceholderQuota: false,
+  },
+  {
+    ...COSTUME_CATALOG_PRICING['amigos-do-imperio'],
+    category: 'Comerciais',
+    chapter: 'Ala Especial · 70 Anos',
+    pixAdvantage: PIX_ADVANTAGE,
+    availableSizes: COSTUME_SIZES,
+    image: '/assets/cinema/alaamigosilustra.jpeg',
+    objectPosition: '50% 18%',
+    gallery: [
+      {
+        label: 'Ilustração',
+        src: '/assets/cinema/alaamigosilustra.jpeg',
+        alt: 'Ilustração oficial da Ala Amigos do Império (70 Anos) assinada por Cahê Rodrigues',
+        objectPosition: '50% 18%',
+      },
+      {
+        label: 'Frente',
+        src: '/assets/cinema/alaamigosfrente.jpeg',
+        alt: 'Frente da camisa oficial Ala Amigos do Império — 70 Anos Novo Império',
+        objectPosition: '50% 15%',
+      },
+      {
+        label: 'Verso',
+        src: '/assets/cinema/alaamigosverso.jpeg',
+        alt: 'Verso da camisa oficial Ala Amigos do Império — A.C.S.E.G.R.E.S. Novo Império',
+        objectPosition: '50% 15%',
+      },
+    ],
+    description:
+      'Ala especial comemorativa dos 70 anos da Novo Império, com camisa oficial frente e verso assinada por Cahê Rodrigues.',
+    materials:
+      'Camisa comemorativa 70 Anos frente e verso — estampa oficial azul e rosa com brasão da escola.',
+    quotaNote: 'Ala especial comemorativa 70 Anos — Valor confirmado pela diretoria',
     isPlaceholderQuota: false,
   },
 ];

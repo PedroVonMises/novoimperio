@@ -30,9 +30,11 @@ export function CostumeLightbox({
   const isOpen = currentIndex >= 0 && currentIndex < items.length;
   const dialogRef = useDialogFocusTrap(isOpen, onClose);
   const [photoTab, setPhotoTab] = useState<'studio' | 'quadra'>('studio');
+  const [galleryIndex, setGalleryIndex] = useState<number>(0);
 
   useEffect(() => {
     setPhotoTab('studio');
+    setGalleryIndex(0);
   }, [currentIndex]);
 
   useEffect(() => {
@@ -53,13 +55,19 @@ export function CostumeLightbox({
   if (!isOpen) return null;
   const item = items[currentIndex];
   const hasMultiple = items.length > 1;
+  const gallery = item.gallery && item.gallery.length > 1 ? item.gallery : undefined;
+  const activeGalleryPhoto = gallery?.[galleryIndex] ?? gallery?.[0];
   const documentaryImage = (item as GalleryInspectItem & { documentaryImage?: string })
     .documentaryImage;
-  const hasDocumentary = Boolean(documentaryImage);
-  const activeStageImage =
-    photoTab === 'quadra' && documentaryImage ? documentaryImage : item.image;
-  const activeStageAlt =
-    photoTab === 'quadra' && documentaryImage
+  const hasDocumentary = !gallery && Boolean(documentaryImage);
+  const activeStageImage = activeGalleryPhoto
+    ? activeGalleryPhoto.src
+    : photoTab === 'quadra' && documentaryImage
+      ? documentaryImage
+      : item.image;
+  const activeStageAlt = activeGalleryPhoto
+    ? (activeGalleryPhoto.alt ?? `${item.title} - ${activeGalleryPhoto.label}`)
+    : photoTab === 'quadra' && documentaryImage
       ? `${item.title} - Registro Real na Quadra`
       : item.title;
   const matchedAla = item.alaId ? ALAS_2027.find((ala) => ala.id === item.alaId) : undefined;
@@ -100,6 +108,27 @@ export function CostumeLightbox({
                 <span>Fechar</span>
               </ActionButton>
             </div>
+
+            {gallery && (
+              <div
+                className="lightbox-photo-tabs"
+                role="tablist"
+                aria-label="Alternar foto da fantasia"
+              >
+                {gallery.map((photo, idx) => (
+                  <button
+                    key={photo.src}
+                    type="button"
+                    role="tab"
+                    aria-selected={galleryIndex === idx}
+                    className="lightbox-photo-tabs__btn"
+                    onClick={() => setGalleryIndex(idx)}
+                  >
+                    {photo.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {hasDocumentary && (
               <div

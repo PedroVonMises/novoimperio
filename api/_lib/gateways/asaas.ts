@@ -34,6 +34,8 @@ async function asaasRequest<T>(path: string, init: RequestInit = {}): Promise<T>
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'novo-imperio-oficial/1.0',
       access_token: getAsaasApiKey(),
       ...(init.headers ?? {}),
     },
