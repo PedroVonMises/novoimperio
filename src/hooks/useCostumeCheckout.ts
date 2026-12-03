@@ -24,6 +24,8 @@ export interface CartItemEntry {
   participantName: string;
 }
 
+export type CheckoutChargeStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+
 export interface CheckoutChargeResult {
   orderId: string;
   protocol: string;
@@ -31,13 +33,20 @@ export interface CheckoutChargeResult {
   provider: 'asaas' | 'infinitepay' | 'demo';
   method: PaymentMethod;
   amountBrl: number;
-  status: 'PENDING' | 'PAID';
+  status: CheckoutChargeStatus;
   pixPayload?: string;
   pixQrCodeBase64?: string;
   boletoLine?: string;
   checkoutUrl?: string;
   expiresInMinutes: number;
   paidAt?: string;
+}
+
+function normalizeChargeStatus(raw?: string): CheckoutChargeStatus {
+  if (raw === 'PAID' || raw === 'OVERDUE' || raw === 'CANCELLED') {
+    return raw;
+  }
+  return 'PENDING';
 }
 
 function createUid(prefix: string): string {
@@ -174,16 +183,16 @@ export function useCostumeCheckout(
         method?: PaymentMethod;
         amountBrl?: number;
       };
-      const isPaid = data.status === 'PAID';
+      const nextStatus = normalizeChargeStatus(data.status);
       setCharge({
         ...restoredBase,
         provider: data.provider ?? restoredBase.provider,
         method: data.method ?? restoredBase.method,
         amountBrl: typeof data.amountBrl === 'number' ? data.amountBrl : restoredBase.amountBrl,
-        status: isPaid ? 'PAID' : 'PENDING',
+        status: nextStatus,
         paidAt: data.paidAt,
       });
-      if (isPaid) {
+      if (nextStatus === 'PAID') {
         fireImperialConfetti();
       }
       return true;
@@ -234,14 +243,14 @@ export function useCostumeCheckout(
     });
   }, [isOpen, initialAlaId, initialProtocol, restoreFromRedirect]);
 
-  // Poll live gateway status every 5s while waiting on a non-demo PENDING charge (authenticated via x-order-token)
+  // Poll live gateway status every 5s while waiting on a non-demo PENDING/OVERDUE charge (authenticated via x-order-token)
   useEffect(() => {
     if (
       !isOpen ||
       step !== 4 ||
       !charge ||
       charge.provider === 'demo' ||
-      charge.status !== 'PENDING' ||
+      (charge.status !== 'PENDING' && charge.status !== 'OVERDUE') ||
       !charge.statusToken
     ) {
       return;
@@ -260,10 +269,20 @@ export function useCostumeCheckout(
           },
         );
         if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { status?: string };
-        if (!cancelled && data.status === 'PAID') {
-          setCharge((prev) => (prev ? { ...prev, status: 'PAID' } : prev));
-          fireImperialConfetti();
+        const data = (await res.json()) as { status?: string; paidAt?: string };
+        if (cancelled) return;
+        const nextStatus = normalizeChargeStatus(data.status);
+        if (nextStatus === 'PAID' || nextStatus === 'OVERDUE' || nextStatus === 'CANCELLED') {
+          setCharge((prev) =>
+            prev
+              ? prev.status === nextStatus
+                ? prev
+                : { ...prev, status: nextStatus, paidAt: data.paidAt ?? prev.paidAt }
+              : prev,
+          );
+          if (nextStatus === 'PAID') {
+            fireImperialConfetti();
+          }
         }
       } catch {
         // Ignore transient network failures during background polling

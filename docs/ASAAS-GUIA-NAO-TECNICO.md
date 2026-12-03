@@ -79,9 +79,26 @@ Essas configurações também ficam na Vercel e não são alteradas por este gui
 
 ## Como saber que deu certo
 
-- O time técnico roda `npm run check:prod`. O comando pode continuar bloqueando dados pendentes da diretoria (contato, e-mail, endereço da quadra), mas **não** deve reclamar das chaves Asaas.
+- O time técnico roda `npm run check:asaas`: diagnóstico **somente leitura** (`GET`) que valida as variáveis locais do `.env`, confere se `ASAAS_API_KEY` pertence ao ambiente (`sandbox` ou `production`), confirma conta `APPROVED`, CNPJ `27.418.102/0001-88`, chave Pix `ACTIVE` e a configuração do webhook sem expor segredos no terminal nem criar cobranças reais.
+- O time técnico também roda `npm run check:prod`. O comando pode continuar bloqueando dados pendentes da diretoria (contato, e-mail, endereço da quadra), mas **não** deve reclamar das chaves Asaas.
 - Em sandbox, faça um pedido de teste e confirme que o status muda para pago após o webhook.
 - Nenhuma chave deve aparecer em `git status`, em arquivos `.env` commitados ou em mensagens no chat.
+
+## Checklist de Go-Live na Vercel
+
+Antes de abrir vendas reais em produção, confira estes pontos no painel da Vercel e no domínio oficial:
+
+1. **Variáveis de ambiente em Production (e Preview, se aplicável) na Vercel:**
+   - `PAYMENT_PROVIDER=asaas`
+   - `ASAAS_ENV=production`
+   - `ASAAS_API_KEY` (chave de produção `$aact_prod...`, marcada como sensível)
+   - `ASAAS_WEBHOOK_TOKEN` (mesmo token de 32+ caracteres cadastrado no webhook do painel Asaas, marcada como sensível)
+   - `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` (obrigatórias para persistir pedidos, estoque e idempotência — sem elas o checkout retorna 503)
+   - `PUBLIC_SITE_URL` (URL canônica do site em produção)
+   - `CRON_SECRET` e `ADMIN_API_KEY` (segredos para `/api/analytics/cron-snapshot` e `/api/analytics/summary`)
+2. **Alinhamento da URL do Webhook & DNS:**
+   - A URL cadastrada no painel Asaas (`https://<dominio-ativo>/api/webhooks/payment`) precisa apontar para o domínio servido pela Vercel (onde o endpoint `POST /api/webhooks/payment` responde `200` ou `401` — nunca `404` de um site antigo/estático).
+   - Após configurar ou alterar qualquer variável na Vercel, execute um **Redeploy** para que as Serverless Functions carreguem os novos valores.
 
 ## Problemas comuns
 

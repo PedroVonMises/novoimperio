@@ -3,6 +3,11 @@ import checkoutCreateHandler from '../api/checkout/create.js';
 import checkoutStatusHandler from '../api/checkout/status.js';
 import webhookPaymentHandler, { mapWebhookStatus } from '../api/webhooks/payment.js';
 import {
+  asaasProvider,
+  buildAsaasChargePayload,
+  normalizeAsaasMobilePhone,
+} from '../api/_lib/gateways/asaas.js';
+import {
   acquireIdempotencyLock,
   getOrderRecord,
   releaseIdempotencyLock,
@@ -1037,5 +1042,352 @@ describe('checkout create, status, and webhook security', () => {
     // Confirma que os Lua scripts reais usam ZRANGEBYSCORE e ZADD no ZSET
     expect(evalScripts.some((s) => s.includes("ZRANGEBYSCORE"))).toBe(true);
     expect(evalScripts.some((s) => s.includes("ZADD"))).toBe(true);
+  });
+
+  it('rejeita incompatibilidade entre ASAAS_ENV e o prefixo da ASAAS_API_KEY antes de chamar fetch', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    process.env.ASAAS_ENV = 'production';
+    process.env.ASAAS_API_KEY = '$aact_hmlg_sandbox_key_123';
+    const prodMismatch = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
+      },
+      prodMismatch,
+    );
+    expect(prodMismatch.statusCode).toBe(500);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    process.env.ASAAS_ENV = 'sandbox';
+    process.env.ASAAS_API_KEY = '$aact_prod_live_key_123';
+    const sandboxMismatch = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
+      },
+      sandboxMismatch,
+    );
+    expect(sandboxMismatch.statusCode).toBe(500);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('normaliza telefone DDI 55, filtra e-mail inválido opcional e limita descrição Asaas a 500 chars', async () => {
+    expect(normalizeAsaasMobilePhone('+55 (27) 99703-0982')).toBe('27997030982');
+    expect(normalizeAsaasMobilePhone('27997030982')).toBe('27997030982');
+    expect(normalizeAsaasMobilePhone('552732221111')).toBe('2732221111');
+
+    const longPayload = buildAsaasChargePayload('cus_1', {
+      orderId: 'ord_long',
+      protocol: 'NI2027-ABCD1234',
+      description: 'X'.repeat(600),
+      amountBrl: 200,
+      method: 'PIX',
+      installments: 1,
+      buyer: VALID_BUYER,
+    });
+    expect(String(longPayload.description).length).toBeLessThanOrEqual(500);
+    expect(String(longPayload.description).endsWith('...')).toBe(true);
+
+    let capturedCustomerBody: Record<string, unknown> | undefined;
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [] }) };
+      if (u.endsWith('/customers') && init?.method === 'POST') {
+        capturedCustomerBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return { ok: true, json: async () => ({ id: 'cus_new_1' }) };
+      }
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        return { ok: true, json: async () => ({ id: 'pay_norm_1', status: 'PENDING' }) };
+      }
+      if (u.includes('/pixQrCode')) {
+        return { ok: true, json: async () => ({ payload: 'PIX', encodedImage: 'QR' }) };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    await asaasProvider.createCharge({
+      orderId: 'ord_norm_1',
+      protocol: 'NI2027-NORM1',
+      description: 'Ala 13',
+      amountBrl: 200,
+      method: 'PIX',
+      installments: 1,
+      buyer: {
+        name: 'Maria',
+        cpf: '52998224725',
+        whatsapp: '5527998887766',
+        email: 'email-invalido-sem-arroba',
+      },
+    });
+    expect(capturedCustomerBody?.mobilePhone).toBe('27998887766');
+    expect(capturedCustomerBody?.email).toBeUndefined();
+
+    await asaasProvider.createCharge({
+      orderId: 'ord_norm_2',
+      protocol: 'NI2027-NORM2',
+      description: 'Ala 13',
+      amountBrl: 200,
+      method: 'PIX',
+      installments: 1,
+      buyer: {
+        name: 'Maria',
+        cpf: '52998224725',
+        whatsapp: '27998887766',
+        email: '  maria@imperio.org  ',
+      },
+    });
+    expect(capturedCustomerBody?.email).toBe('maria@imperio.org');
+  });
+
+  it('envia installmentCount + totalValue no cartão 3x e usa confirmedDate quando paymentDate é null', async () => {
+    let sentPaymentBody: Record<string, unknown> | undefined;
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        sentPaymentBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'pay_cc_1',
+            status: 'PENDING',
+            invoiceUrl: 'https://www.asaas.com/i/pay_cc_1',
+          }),
+        };
+      }
+      if (u.includes('/payments/pay_cc_1')) {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'pay_cc_1',
+            status: 'CONFIRMED',
+            paymentDate: null,
+            confirmedDate: '2026-12-03',
+          }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    const created = await asaasProvider.createCharge({
+      orderId: 'ord_cc_1',
+      protocol: 'NI2027-CC3X',
+      description: '1x ALA 13',
+      amountBrl: 200,
+      method: 'CREDIT_CARD',
+      installments: 3,
+      buyer: VALID_BUYER,
+    });
+    expect(sentPaymentBody?.installmentCount).toBe(3);
+    expect(sentPaymentBody?.totalValue).toBe(200);
+    expect(sentPaymentBody?.value).toBeUndefined();
+    expect(created.checkoutUrl).toBe('https://www.asaas.com/i/pay_cc_1');
+
+    const status = await asaasProvider.getChargeStatus('pay_cc_1');
+    expect(status.status).toBe('PAID');
+    expect(status.paidAt).toBe('2026-12-03');
+  });
+
+  it('retorna bankSlipUrl no Boleto e faz fallback gracioso se /identificationField falhar', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'pay_bol_1',
+            status: 'PENDING',
+            bankSlipUrl: 'https://www.asaas.com/b/pdf/pay_bol_1',
+            invoiceUrl: 'https://www.asaas.com/i/pay_bol_1',
+          }),
+        };
+      }
+      if (u.includes('/identificationField')) {
+        return { ok: false, status: 500, text: async () => 'Transient error' };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    const res = await asaasProvider.createCharge({
+      orderId: 'ord_bol_1',
+      protocol: 'NI2027-BOL1',
+      description: '1x ALA 13',
+      amountBrl: 200,
+      method: 'BOLETO',
+      installments: 1,
+      buyer: VALID_BUYER,
+    });
+    expect(res.checkoutUrl).toBe('https://www.asaas.com/b/pdf/pay_bol_1');
+    expect(res.boletoLine).toBeUndefined();
+
+    // Também cobre retorno normal quando /identificationField funciona
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'pay_bol_2',
+            status: 'PENDING',
+            bankSlipUrl: 'https://www.asaas.com/b/pdf/pay_bol_2',
+          }),
+        };
+      }
+      if (u.includes('/identificationField')) {
+        return { ok: true, json: async () => ({ identificationField: '46191.11000 00000.202704' }) };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    const okBol = await asaasProvider.createCharge({
+      orderId: 'ord_bol_2',
+      protocol: 'NI2027-BOL2',
+      description: '1x ALA 13',
+      amountBrl: 200,
+      method: 'BOLETO',
+      installments: 1,
+      buyer: VALID_BUYER,
+    });
+    expect(okBol.boletoLine).toBe('46191.11000 00000.202704');
+    expect(okBol.checkoutUrl).toBe('https://www.asaas.com/b/pdf/pay_bol_2');
+  });
+
+  it('faz retry em /pixQrCode e cai para invoiceUrl se o QR Pix falhar duas vezes', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let pixAttempts = 0;
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'pay_pix_retry',
+            status: 'PENDING',
+            invoiceUrl: 'https://www.asaas.com/i/pay_pix_retry',
+          }),
+        };
+      }
+      if (u.includes('/pixQrCode')) {
+        pixAttempts += 1;
+        if (pixAttempts === 1) {
+          return { ok: false, status: 503, text: async () => 'Retry me' };
+        }
+        return { ok: true, json: async () => ({ payload: 'PIX_RETRY_OK', encodedImage: 'QR_OK' }) };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    const retried = await asaasProvider.createCharge({
+      orderId: 'ord_pix_retry',
+      protocol: 'NI2027-PIX1',
+      description: '1x ALA 13',
+      amountBrl: 200,
+      method: 'PIX',
+      installments: 1,
+      buyer: VALID_BUYER,
+    });
+    expect(pixAttempts).toBe(2);
+    expect(retried.pixPayload).toBe('PIX_RETRY_OK');
+    expect(retried.pixQrCodeBase64).toBe('QR_OK');
+
+    // Se falhar 2 vezes, retorna checkoutUrl (invoiceUrl) sem criar cobrança órfã com erro 500
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            id: 'pay_pix_fallback',
+            status: 'PENDING',
+            invoiceUrl: 'https://www.asaas.com/i/pay_pix_fallback',
+          }),
+        };
+      }
+      if (u.includes('/pixQrCode')) {
+        return { ok: false, status: 502, text: async () => 'Down' };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    const fallbackRes = await asaasProvider.createCharge({
+      orderId: 'ord_pix_fb',
+      protocol: 'NI2027-PIX2',
+      description: '1x ALA 13',
+      amountBrl: 200,
+      method: 'PIX',
+      installments: 1,
+      buyer: VALID_BUYER,
+    });
+    expect(fallbackRes.pixPayload).toBeUndefined();
+    expect(fallbackRes.checkoutUrl).toBe('https://www.asaas.com/i/pay_pix_fallback');
+  });
+
+  it('aceita token de webhook Asaas com espaços extras e trata PAYMENT_CONFIRMED e PAYMENT_OVERDUE', async () => {
+    process.env.ASAAS_WEBHOOK_TOKEN = '  secret_webhook_token_123  ';
+    globalThis.fetch = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.includes('/customers?')) return { ok: true, json: async () => ({ data: [{ id: 'cus_1' }] }) };
+      if (u.includes('/pixQrCode')) return { ok: true, json: async () => ({ payload: 'p', encodedImage: 'q' }) };
+      return { ok: true, json: async () => ({ id: 'pay_ev_1', status: 'PENDING' }) };
+    }) as unknown as typeof fetch;
+
+    const createRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { alaId: 'olodum', size: 'M', buyer: VALID_BUYER },
+      },
+      createRes,
+    );
+    const { orderId } = createRes.body as { orderId: string };
+
+    const overdueRes = createMockRes();
+    await webhookPaymentHandler(
+      {
+        method: 'POST',
+        headers: { 'asaas-access-token': ' secret_webhook_token_123 ' },
+        body: {
+          event: 'PAYMENT_OVERDUE',
+          payment: { id: 'pay_ev_1', externalReference: orderId, status: 'OVERDUE' },
+        },
+      },
+      overdueRes,
+    );
+    expect(overdueRes.statusCode).toBe(200);
+    expect((await getOrderRecord(orderId))?.status).toBe('OVERDUE');
+
+    const confirmedRes = createMockRes();
+    await webhookPaymentHandler(
+      {
+        method: 'POST',
+        headers: { 'asaas-access-token': 'secret_webhook_token_123' },
+        body: {
+          event: 'PAYMENT_CONFIRMED',
+          payment: {
+            id: 'pay_ev_1',
+            externalReference: orderId,
+            status: 'CONFIRMED',
+            confirmedDate: '2026-12-03',
+          },
+        },
+      },
+      confirmedRes,
+    );
+    expect(confirmedRes.statusCode).toBe(200);
+    expect((await getOrderRecord(orderId))?.status).toBe('PAID');
+    expect((await getOrderRecord(orderId))?.paidAt).toBe('2026-12-03');
   });
 });
