@@ -1,4 +1,4 @@
-import { Barcode, CreditCard } from 'lucide-react';
+import { Banknote, CreditCard } from 'lucide-react';
 import { PixIcon } from '../../ui/PaymentMethodsIcons';
 import { formatBrl } from '../../../data/alas';
 import '../../../styles/alas-social.css';
@@ -85,7 +85,7 @@ export function CheckoutStepPayment({
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
             <CreditCard size={20} className="payment-method-icon" aria-hidden="true" />
-            Cartão de Crédito (1× a 3×)
+            Cartão de Crédito/Débito (1× a 3×)
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>
             Processamento seguro via {PLACEHOLDER_WHATSAPP.gatewayLabel}.
@@ -103,7 +103,7 @@ export function CheckoutStepPayment({
               value={installments}
               onChange={(e) => onSelectInstallments(Number(e.target.value))}
             >
-              <option value={1}>1× de {formatBrl(totalAmount)} (à vista)</option>
+              <option value={1}>1× de {formatBrl(totalAmount)} (Crédito ou Débito à vista)</option>
               <option value={2}>2× de {formatBrl(totalAmount / 2)}</option>
               <option value={3}>3× de {formatBrl(totalAmount / 3)}</option>
             </select>
@@ -113,17 +113,17 @@ export function CheckoutStepPayment({
         <button
           type="button"
           role="radio"
-          aria-checked={paymentMethod === 'BOLETO'}
-          className={`payment-method-card ${paymentMethod === 'BOLETO' ? 'payment-method-card--active' : ''}`}
-          onClick={() => onSelectPaymentMethod('BOLETO')}
+          aria-checked={paymentMethod === 'CASH'}
+          className={`payment-method-card ${paymentMethod === 'CASH' ? 'payment-method-card--active' : ''}`}
+          onClick={() => onSelectPaymentMethod('CASH')}
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-            <Barcode size={20} className="payment-method-icon" aria-hidden="true" />
-            Boleto Bancário
+            <Banknote size={20} className="payment-method-icon" aria-hidden="true" />
+            Dinheiro (na retirada na quadra)
           </span>
           <span className="muted" style={{ fontSize: '0.875rem' }}>
-            Pague no aplicativo do banco, agência ou casa lotérica. Vencimento em até 3 dias
-            corridos (confira o vencimento no seu boleto).
+            Reserve sua fantasia com seu nome e CPF e comprometa-se a pagar em dinheiro
+            diretamente na retirada na quadra da escola.
           </span>
         </button>
       </div>

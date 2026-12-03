@@ -129,7 +129,7 @@ export function buildAsaasChargePayload(
   const base: Record<string, unknown> = {
     customer: customerId,
     billingType: input.method,
-    dueDate: futureDueDateIso(input.method === 'BOLETO' ? 3 : 1),
+    dueDate: futureDueDateIso(1),
     description,
     externalReference: input.orderId,
   };
@@ -147,12 +147,16 @@ export function buildAsaasChargePayload(
 /**
  * Primary Payment Provider — Asaas v3 API
  * Explicitly supports cultural non-profit associations (CNPJ 399-9), Checkout Transparente,
- * Pix QR Code + Copia e Cola, Credit Card (up to 3x), Boleto Bancário, and WhatsApp billing.
+ * Pix QR Code + Copia e Cola, Credit Card/Debit (up to 3x), and WhatsApp billing.
  */
 export const asaasProvider: PaymentProvider = {
   name: 'asaas',
 
   async createCharge(input: CreateChargeInput): Promise<CreateChargeOutput> {
+    if (input.method === 'CASH') {
+      throw new Error('Reservas em dinheiro não devem ser cobradas via Asaas.');
+    }
+
     // 1. Reuse or create customer by CPF
     const existing = await asaasRequest<{ data?: Array<{ id: string }> }>(
       `/customers?cpfCnpj=${encodeURIComponent(input.buyer.cpf)}`,
@@ -182,7 +186,6 @@ export const asaasProvider: PaymentProvider = {
       id: string;
       status: string;
       invoiceUrl?: string;
-      bankSlipUrl?: string;
     }>('/payments', {
       method: 'POST',
       body: JSON.stringify(chargePayload),
@@ -190,7 +193,6 @@ export const asaasProvider: PaymentProvider = {
 
     let pixPayload: string | undefined;
     let pixQrCodeBase64: string | undefined;
-    let boletoLine: string | undefined;
 
     if (input.method === 'PIX') {
       const retryDelayMs = getEnv('VITEST') === 'true' ? 10 : 300;
@@ -217,23 +219,7 @@ export const asaasProvider: PaymentProvider = {
           }
         }
       }
-    } else if (input.method === 'BOLETO') {
-      try {
-        const ident = await asaasRequest<{ identificationField: string }>(
-          `/payments/${payment.id}/identificationField`,
-        );
-        boletoLine = ident.identificationField;
-      } catch (err) {
-        if (payment.bankSlipUrl || payment.invoiceUrl) {
-          console.error('[asaas] identificationField fallback to bankSlipUrl:', err);
-        } else {
-          throw err;
-        }
-      }
     }
-
-    const checkoutUrl =
-      input.method === 'BOLETO' ? (payment.bankSlipUrl ?? payment.invoiceUrl) : payment.invoiceUrl;
 
     return {
       orderId: input.orderId,
@@ -245,8 +231,7 @@ export const asaasProvider: PaymentProvider = {
       status: mapAsaasStatus(payment.status),
       pixPayload,
       pixQrCodeBase64,
-      boletoLine,
-      checkoutUrl,
+      checkoutUrl: payment.invoiceUrl,
       expiresInMinutes: 30,
     };
   },

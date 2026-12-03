@@ -18,7 +18,7 @@ export interface OrderRecord {
   orderId: string;
   protocol: string;
   statusToken: string;
-  provider: 'asaas' | 'infinitepay';
+  provider: 'asaas' | 'infinitepay' | 'quadra';
   providerChargeId: string;
   method: PaymentMethod;
   status: PaymentStatus;
@@ -318,9 +318,10 @@ export async function updateOrderStatus(
   }
 
   const now = new Date().toISOString();
-  // Once PAID, do not downgrade to PENDING/OVERDUE from an out-of-order event (CANCELLED/refund still allowed)
+  // Once PAID, do not downgrade to PENDING/OVERDUE/RESERVED from an out-of-order event (CANCELLED/refund still allowed)
   const effectiveStatus: PaymentStatus =
-    existing.status === 'PAID' && (status === 'PENDING' || status === 'OVERDUE')
+    existing.status === 'PAID' &&
+    (status === 'PENDING' || status === 'OVERDUE' || status === 'RESERVED')
       ? 'PAID'
       : status;
 

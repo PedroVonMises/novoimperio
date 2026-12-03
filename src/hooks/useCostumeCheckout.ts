@@ -15,7 +15,7 @@ import {
 import { formatPhoneInput } from '../utils/phones';
 import type { VoucherCostumeItem } from '../components/flows/WithdrawalVoucher';
 
-export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'BOLETO';
+export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'CASH';
 
 export interface CartItemEntry {
   uid: string;
@@ -24,26 +24,25 @@ export interface CartItemEntry {
   participantName: string;
 }
 
-export type CheckoutChargeStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+export type CheckoutChargeStatus = 'PENDING' | 'RESERVED' | 'PAID' | 'OVERDUE' | 'CANCELLED';
 
 export interface CheckoutChargeResult {
   orderId: string;
   protocol: string;
   statusToken?: string;
-  provider: 'asaas' | 'infinitepay' | 'demo';
+  provider: 'asaas' | 'infinitepay' | 'quadra' | 'demo';
   method: PaymentMethod;
   amountBrl: number;
   status: CheckoutChargeStatus;
   pixPayload?: string;
   pixQrCodeBase64?: string;
-  boletoLine?: string;
   checkoutUrl?: string;
   expiresInMinutes: number;
   paidAt?: string;
 }
 
 function normalizeChargeStatus(raw?: string): CheckoutChargeStatus {
-  if (raw === 'PAID' || raw === 'OVERDUE' || raw === 'CANCELLED') {
+  if (raw === 'PAID' || raw === 'RESERVED' || raw === 'OVERDUE' || raw === 'CANCELLED') {
     return raw;
   }
   return 'PENDING';
@@ -128,7 +127,7 @@ export function useCostumeCheckout(
     idempotencyKeyRef.current = createUid('idem');
   }, []);
 
-  // Restore charge from sessionStorage for InfinitePay ?pedido= redirect recovery (Pix/Boleto/Cartão)
+  // Restore charge from sessionStorage for ?pedido= redirect recovery (Pix/Cartão/Reserva)
   const restoreFromRedirect = useCallback(async (protocol: string): Promise<boolean> => {
     const session = getCheckoutSession(protocol);
     if (!session) return false;
@@ -153,15 +152,14 @@ export function useCostumeCheckout(
       orderId: session.orderId,
       protocol: session.protocol,
       statusToken: session.statusToken,
-      provider: session.provider ?? 'infinitepay',
+      provider: session.provider ?? (session.method === 'CASH' ? 'quadra' : 'infinitepay'),
       method: session.method,
       amountBrl: session.amountBrl,
-      status: 'PENDING',
+      status: session.method === 'CASH' ? 'RESERVED' : 'PENDING',
       pixPayload: session.pixPayload,
       pixQrCodeBase64: session.pixQrCodeBase64,
-      boletoLine: session.boletoLine,
       checkoutUrl: session.checkoutUrl,
-      expiresInMinutes: 30,
+      expiresInMinutes: session.method === 'CASH' ? 0 : 30,
     };
 
     // Show restored step 4 immediately while polling live gateway status
@@ -179,7 +177,7 @@ export function useCostumeCheckout(
       const data = (await response.json()) as {
         status?: string;
         paidAt?: string;
-        provider?: 'asaas' | 'infinitepay';
+        provider?: 'asaas' | 'infinitepay' | 'quadra';
         method?: PaymentMethod;
         amountBrl?: number;
       };
@@ -250,6 +248,7 @@ export function useCostumeCheckout(
       step !== 4 ||
       !charge ||
       charge.provider === 'demo' ||
+      charge.provider === 'quadra' ||
       (charge.status !== 'PENDING' && charge.status !== 'OVERDUE') ||
       !charge.statusToken
     ) {
@@ -425,7 +424,7 @@ export function useCostumeCheckout(
       return;
     }
     if (!isValidCpfDigits(cpfDigits)) {
-      setStepError('CPF inválido. Confira os 11 números digitados (obrigatório para Pix, Cartão ou Boleto).');
+      setStepError('CPF inválido. Confira os 11 números digitados (obrigatório para Pix, Cartão ou Reserva em Dinheiro).');
       return;
     }
     if (phoneDigits.length < 10) {
@@ -504,7 +503,7 @@ export function useCostumeCheckout(
           referralCode,
         });
         fireImperialConfetti();
-        // Store checkout session for ?pedido= redirect recovery (InfinitePay Pix/Boleto/Cartão)
+        // Store checkout session for ?pedido= redirect recovery (Pix/Cartão/Reserva)
         if (data.statusToken) {
           storeCheckoutSession({
             orderId: data.orderId,
@@ -524,7 +523,6 @@ export function useCostumeCheckout(
             })),
             pixPayload: data.pixPayload,
             pixQrCodeBase64: data.pixQrCodeBase64,
-            boletoLine: data.boletoLine,
             checkoutUrl: data.checkoutUrl,
             timestamp: Date.now(),
           });
@@ -561,7 +559,6 @@ export function useCostumeCheckout(
     // Interactive local preview fallback (only when running local static Vite dev/preview without /api)
     const protocol = `NI2027-DEMO${Math.floor(1000 + Math.random() * 9000)}`;
     const demoPixPayload = `00020126580014BR.GOV.BCB.PIX0136asaas-novo-imperio-${protocol.toLowerCase()}5204000053039865406${totalAmount.toFixed(2)}5802BR5925ACSEGRES NOVO IMPERIO6007VITORIA62070503***6304DEMO`;
-    const demoBoletoLine = `46191.11000 00000.202704 00000.${Math.floor(100000 + Math.random() * 899999)} 1 999900000${Math.round(totalAmount * 100)}`;
 
     const demoCharge: CheckoutChargeResult = {
       orderId: `demo_${protocol}`,
@@ -569,10 +566,9 @@ export function useCostumeCheckout(
       provider: 'demo',
       method: paymentMethod,
       amountBrl: totalAmount,
-      status: 'PENDING',
+      status: paymentMethod === 'CASH' ? 'RESERVED' : 'PENDING',
       pixPayload: paymentMethod === 'PIX' ? demoPixPayload : undefined,
-      boletoLine: paymentMethod === 'BOLETO' ? demoBoletoLine : undefined,
-      expiresInMinutes: 30,
+      expiresInMinutes: paymentMethod === 'CASH' ? 0 : 30,
     };
 
     setCharge(demoCharge);
@@ -622,9 +618,6 @@ export function useCostumeCheckout(
 
     if (currentCharge.pixPayload) {
       lines.push('', 'Pix Copia e Cola:', currentCharge.pixPayload);
-    }
-    if (currentCharge.boletoLine) {
-      lines.push('', 'Linha digitável do Boleto:', currentCharge.boletoLine);
     }
     if (currentCharge.checkoutUrl) {
       lines.push('', `Link seguro de pagamento: ${currentCharge.checkoutUrl}`);

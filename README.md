@@ -19,8 +19,8 @@ Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE
   - Fluxo orquestrado pelo hook `useCostumeCheckout` e dividido em 4 etapas desacopladas:
     1. `CheckoutStepCart`: Seleção de fantasia, tamanhos (P a EXG), guia de medidas e limite de até 10 itens por pedido.
     2. `CheckoutStepBuyer`: Coleta de Nome, CPF validado com algoritmo oficial, WhatsApp e E-mail.
-    3. `CheckoutStepPayment`: Escolha de Pix, Cartão de Crédito (até 3x) ou Boleto com avisos anti-golpe.
-    4. `CheckoutStepCharge`: Apresentação de QR Code Pix, código copia e cola, código de barras e polling automático de status.
+    3. `CheckoutStepPayment`: Escolha de Pix, Cartão de Crédito/Débito (até 3x) ou Dinheiro (reserva pelo site com pagamento na retirada na quadra).
+    4. `CheckoutStepCharge`: Apresentação de QR Code Pix, código copia e cola, link de cartão ou comprovante imediato de reserva em Dinheiro e polling automático de status.
   - Conclusão com emissão do comprovante `WithdrawalVoucher` contendo protocolo criptográfico `NI2027-...` e instruções para retirada no barracão/quadra.
 - **Camada Serverless & Fonte Única da Verdade:**
   - Fonte única e autoritativa de preços e cotas em `shared/costumeCatalog.ts`, compartilhada puramente entre o frontend e a API.
@@ -71,7 +71,7 @@ As funções serverless em `api/` requerem as configurações especificadas em `
 - `ASAAS_WEBHOOK_TOKEN`: Token secreto configurado para autenticação mútua dos callbacks no webhook Asaas.
 - `INFINITEPAY_HANDLE`: Handle da conta da escola na InfinitePay (ex.: `novoimperio`).
 - `INFINITEPAY_WEBHOOK_TOKEN`: Segredo para validação de notificações da InfinitePay.
-- `PUBLIC_SITE_URL`: URL canônica pública da aplicação (ex.: `https://novoimperio.org.br`).
+- `PUBLIC_SITE_URL`: URL canônica pública da aplicação (ex.: `https://novoimperio.org`).
 
 ### Persistência Durável (Upstash Redis) & Segurança
 - `UPSTASH_REDIS_REST_URL`: Endpoint REST do banco Upstash Redis (obrigatório em produção para persistir pedidos e métricas).

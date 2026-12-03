@@ -32,7 +32,7 @@ Essa chave é o equivalente à `ASAAS_API_KEY` usada pelo site.
 
 ## Passo 3 - criar o webhook e seu token (`ASAAS_WEBHOOK_TOKEN`)
 
-O webhook é a forma como o Asaas avisa o site que um Pix, cartão ou boleto foi pago.
+O webhook é a forma como o Asaas avisa o site que um Pix ou cartão foi pago (reservas em dinheiro na retirada não passam pelo Asaas e são confirmadas na quadra).
 
 1. No painel, vá em **Integrações** e clique em **Webhooks**.
 2. Clique em **Novo Webhook**.

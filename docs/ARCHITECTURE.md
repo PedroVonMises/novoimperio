@@ -25,7 +25,7 @@ O objetivo central é celebrar os **70 anos da Família Imperiana** (fundada em 
 | **Testes** | Vitest | `^5.1.2` | Suíte de testes unitários e de integração de execução instantânea |
 | **Serverless API** | Vercel Functions | Node.js ESM | 6 endpoints serverless em `api/` para checkout e telemetria |
 | **Banco de Dados** | Upstash Redis | REST API | Armazenamento de pedidos, locks, rate limiting e KPIs |
-| **Gateway Pagamentos** | Asaas v3 / InfinitePay | REST API | Processamento de Pix, Cartão e Boleto (Asaas para CNPJ 399-9) |
+| **Gateway Pagamentos** | Asaas v3 / InfinitePay | REST API | Processamento de Pix e Cartão de Crédito/Débito (Asaas para CNPJ 399-9), além de reserva em Dinheiro (na retirada) |
 
 ---
 
@@ -59,7 +59,7 @@ graph TD
     end
 
     subgraph Gateways ["Provedores Externos de Pagamento"]
-        Asaas["Asaas v3 API\n(Pix Dinâmico, Cartão 1-3x, Boleto)"]
+        Asaas["Asaas v3 API\n(Pix Dinâmico, Cartão Crédito/Débito 1-3x)"]
         InfinitePay["InfinitePay Checkout\n(Links Integrados)"]
     end
 
@@ -120,7 +120,7 @@ novoimperio/
 │
 ├── public/                     # Ativos estáticos públicos
 │   ├── robots.txt              # Diretivas para motores de busca (Allow: /, Disallow: /api/, sitemap)
-│   ├── sitemap.xml             # Mapa XML canônico indexando https://novoimperio.org.br/
+│   ├── sitemap.xml             # Mapa XML canônico indexando https://novoimperio.org/
 │   ├── favicon.svg             # Favicon vetorial leve oficial
 │   └── assets/
 │       ├── brand/              # Logotipos e brasões oficiais
@@ -142,7 +142,7 @@ novoimperio/
 │   │   │       ├── CheckoutStepCart.tsx   # Etapa 1: Seleção de ala, tamanhos, quantidades e medidas
 │   │   │       ├── CheckoutStepBuyer.tsx  # Etapa 2: Coleta de nome, CPF, WhatsApp e e-mail
 │   │   │       ├── CheckoutStepPayment.tsx# Etapa 3: Seleção do método de pagamento e avisos
-│   │   │       └── CheckoutStepCharge.tsx # Etapa 4: Apresentação do Pix/Boleto, QR escaneável e polling
+│   │   │       └── CheckoutStepCharge.tsx # Etapa 4: Apresentação do Pix, link Cartão ou comprovante de reserva em Dinheiro e polling
 │   │   │
 │   │   ├── layout/             # Estruturas persistentes de navegação
 │   │   │   ├── SiteHeader.tsx  # Cabeçalho fixo com navegação, toggle sênior e atalho de alas
@@ -163,7 +163,7 @@ novoimperio/
 │   │       ├── BrandCrest.tsx             # Renderizador do brasão oficial em SVG
 │   │       ├── MotionPrimitives.tsx       # Provedores e utilitários de animação (FestiveMarquee)
 │   │       ├── PavilionStar.tsx           # Estrela emblemática do pavilhão (sem rotação 360°, tokens azuis)
-│   │       ├── PaymentMethodsIcons.tsx    # Ícones minimalistas acessíveis de Pix (simple-icons), Cartão e Boleto (lucide-react)
+│   │       ├── PaymentMethodsIcons.tsx    # Ícones minimalistas acessíveis de Pix (simple-icons), Cartão de Crédito/Débito e Dinheiro (lucide-react)
 │   │       ├── ProtocolQr.tsx             # Gerador de QR Code vetorial escaneável para protocolos
 │   │       ├── SambaAudioPlayer.tsx       # Player interativo com síntese Web Audio API (140 BPM, faixa única)
 │   │       ├── SectionShell.tsx           # Envelope padronizado para seções com espaçamentos
@@ -223,7 +223,7 @@ novoimperio/
 │       └── gateways/           # Adaptadores de pagamento
 │           ├── index.ts        # Factory do gateway ativo (Asaas / InfinitePay)
 │           ├── types.ts        # Tipos e interfaces padronizadas para provedores de cobrança
-│           ├── asaas.ts        # Adaptador Asaas v3 (Pix dinâmico, Cartão e Boleto)
+│           ├── asaas.ts        # Adaptador Asaas v3 (Pix dinâmico e Cartão de Crédito/Débito)
 │           └── infinitepay.ts  # Adaptador InfinitePay (Checkout Integrado)
 │
 └── tests/                      # Suíte Vitest (16 arquivos; contagem final pendente do QA) + E2E Playwright
@@ -315,10 +315,10 @@ O fluxo de aquisição de fantasias é gerenciado pelo hook `useCostumeCheckout`
 - **Etapa 2 — Dados do Comprador (`CheckoutStepBuyer.tsx`):**
   - Coleta de Nome Completo, CPF (com validação estrita dos dígitos verificadores via algoritmo oficial), WhatsApp e E-mail de contato.
 - **Etapa 3 — Forma de Pagamento (`CheckoutStepPayment.tsx`):**
-  - Escolha entre **Pix** (aprovação instantânea), **Cartão de Crédito** (em até 3x) ou **Boleto Bancário**.
+  - Escolha entre **Pix** (aprovação instantânea), **Cartão de Crédito/Débito** (em até 3x) ou **Dinheiro (na retirada na quadra)** (reserva pelo site com nome e CPF para pagamento presencial na retirada).
   - Exibição de banner anti-golpe alertando que o recebedor oficial é a A.C.S.E.G.R.E.S. Novo Império.
 - **Etapa 4 — Cobrança e Conclusão (`CheckoutStepCharge.tsx`):**
-  - Exibição de QR Code Pix (código copia e cola com botão de cópia com um clique) ou linha digitável de boleto.
+  - Exibição de QR Code Pix (código copia e cola com botão de cópia com um clique), link de cartão ou emissão imediata do comprovante de reserva para pagamento em **Dinheiro (na retirada)**.
   - Polling reativo consultando `/api/checkout/status` a cada 5 segundos (via cabeçalho `x-order-token`).
   - Assim que a API confirma o status `PAID`, dispara efeito comemorativo de confetes (`celebrate.ts`) e renderiza o `WithdrawalVoucher.tsx`.
 - **Comprovante de Retirada (`WithdrawalVoucher.tsx`):**
@@ -470,7 +470,7 @@ Quando `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` não são fornecido
 | `ASAAS_WEBHOOK_TOKEN` | Sim (se Asaas) | Token secreto de autenticação configurado no webhook do Asaas (32+ caracteres). |
 | `INFINITEPAY_HANDLE` | Opcional | Tag/handle da conta da escola na InfinitePay (ex.: `novoimperio`). |
 | `INFINITEPAY_WEBHOOK_TOKEN` | Opcional | Segredo para validação de callbacks da InfinitePay. |
-| `PUBLIC_SITE_URL` | Sim | URL pública canônica (ex.: `https://novoimperio.org.br`) para redirecionamentos. |
+| `PUBLIC_SITE_URL` | Sim | URL pública canônica (ex.: `https://novoimperio.org`) para redirecionamentos. |
 | `UPSTASH_REDIS_REST_URL` | Sim | URL da instância Upstash Redis (REST) para persistência de pedidos e KPIs. |
 | `UPSTASH_REDIS_REST_TOKEN` | Sim | Token de autenticação REST do Upstash Redis. |
 | `CRON_SECRET` | Sim | Segredo Bearer exigido para acionar `/api/analytics/cron-snapshot`. |
@@ -492,7 +492,7 @@ O arquivo `vercel.json` define políticas estritas de segurança de borda e otim
   - `Cache-Control: public, max-age=31536000, immutable`: Habilita cache de longo prazo de 1 ano para fontes, ícones, imagens WebP e bundles versionados, otimizando Core Web Vitals (LCP/CLS) e desonerando a borda.
 - **SEO & Indexação (`robots.txt` e `sitemap.xml`):**
   - `public/robots.txt`: Permite indexação geral (`Allow: /`), protege endpoints serverless (`Disallow: /api/`) e aponta o sitemap canônico.
-  - `public/sitemap.xml`: Define a URL canônica `https://novoimperio.org.br/` com prioridade máxima (1.0) e frequência semanal.
+  - `public/sitemap.xml`: Define a URL canônica `https://novoimperio.org/` com prioridade máxima (1.0) e frequência semanal.
 
 ---
 
@@ -547,7 +547,7 @@ A suíte cobre regras de negócio, acessibilidade e renderização. A contagem f
 - `tests/brandLogos.test.tsx`: Integridade de logotipos, brasões oficiais e fidelidade visual.
 - `tests/marquee.test.tsx`: Faixa festiva contínua com pause acessível e estrelas do pavilhão.
 - `tests/themeMode.test.tsx`: Alternância de modo Claro/Escuro, integração com ThemeProvider e detecção de SO.
-- `tests/alasAndInstagram.test.tsx`: Ícones minimalistas de pagamento (Pix, Cartão, Boleto) e CTA de Instagram no cabeçalho editorial.
+- `tests/alasAndInstagram.test.tsx`: Ícones minimalistas de pagamento (Pix, Cartão de Crédito/Débito, Dinheiro) e CTA de Instagram no cabeçalho editorial.
 - `tests/heroAndNewsResponsive.test.tsx`: Imagens responsivas com `srcSet` e `sizes` no Hero e nos cards de Destaques.
 - `tests/e2e/`: Testes ponta a ponta com Playwright (`novo-imperio.e2e.ts`, `a11y-check.e2e.ts`).
 
