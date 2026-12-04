@@ -1,3 +1,5 @@
+import type { CostumeSize } from '../../shared/costumeCatalog';
+
 export type FunnelEventName =
   | 'page_view'
   | 'ala_detail_view'
@@ -267,7 +269,7 @@ const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes (covers Pix/Card r
 
 export interface StoredCheckoutItem {
   alaId: string;
-  size: 'M' | 'G' | 'GG' | 'EXG';
+  size: CostumeSize;
   participantName: string;
 }
 

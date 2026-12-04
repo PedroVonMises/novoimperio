@@ -6,9 +6,10 @@
 
 import { randomBytes } from 'node:crypto';
 import {
+  ALL_COSTUME_SIZES,
   COSTUME_CATALOG_PRICING,
-  COSTUME_SIZES,
   MAX_COSTUMES_PER_ORDER,
+  type CostumeSize,
 } from '../../shared/costumeCatalog.js';
 export {
   DurableStorageUnavailableError,
@@ -23,13 +24,14 @@ export interface ServerAlaCatalogItem {
   readonly code: string;
   readonly title: string;
   readonly priceBrl: number;
+  readonly availableSizes: readonly CostumeSize[];
 }
 
 export const SERVER_ALA_CATALOG: Record<string, ServerAlaCatalogItem> = {
   ...COSTUME_CATALOG_PRICING,
 };
 
-export const VALID_SIZES = new Set<string>(COSTUME_SIZES);
+export const VALID_SIZES = new Set<string>(ALL_COSTUME_SIZES);
 export { MAX_COSTUMES_PER_ORDER };
 
 export interface CartItemInput {
@@ -160,9 +162,10 @@ export function resolveCheckoutCart(body: {
       return { ok: false, error: 'Ala invalida ou nao encontrada.' };
     }
 
+    const rawSize = typeof entry.size === 'string' ? entry.size.trim() : '';
     const size =
-      typeof entry.size === 'string' && VALID_SIZES.has(entry.size.trim())
-        ? entry.size.trim()
+      rawSize && (ala.availableSizes as readonly string[]).includes(rawSize)
+        ? rawSize
         : null;
     if (!size) {
       return { ok: false, error: `Tamanho da fantasia invalido para ${ala.title}.` };

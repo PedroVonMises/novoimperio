@@ -32,7 +32,8 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: 'tamanhos',
     question: 'Quais tamanhos estão disponíveis?',
-    answer: 'M, G, GG e EXG.',
+    answer:
+      'M, G, GG e EXG nas fantasias de ala. Na Ala Amigos do Império (70 Anos), também estão disponíveis os tamanhos PP e P.',
   },
   {
     id: 'cancelamento',

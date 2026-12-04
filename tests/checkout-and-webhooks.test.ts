@@ -1404,4 +1404,18 @@ describe('checkout create, status, and webhook security', () => {
     expect((await getOrderRecord(orderId))?.status).toBe('PAID');
     expect((await getOrderRecord(orderId))?.paidAt).toBe('2026-12-03');
   });
+
+  it('valida estoque PP e P exclusivamente para Amigos do Império e rejeita nas demais alas', async () => {
+    const amigosPP = await checkStock('amigos-do-imperio', 'PP', 1);
+    const amigosP = await checkStock('amigos-do-imperio', 'P', 1);
+    expect(amigosPP.ok).toBe(true);
+    expect(amigosPP.available).toBe(25);
+    expect(amigosP.ok).toBe(true);
+    expect(amigosP.available).toBe(25);
+
+    const olodumPP = await checkStock('olodum', 'PP', 1);
+    const olodumP = await checkStock('olodum', 'P', 1);
+    expect(olodumPP.ok).toBe(false);
+    expect(olodumP.ok).toBe(false);
+  });
 });

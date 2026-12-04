@@ -513,6 +513,16 @@ html[data-senior-light='true'] .ala-price-row {
   gap: 8px;
 }
 
+.size-tile-grid--extended {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 599px) {
+  .size-tile-grid--extended {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .size-tile {
   min-height: 52px;
   border-radius: var(--radius-sm);

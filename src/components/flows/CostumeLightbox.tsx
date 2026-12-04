@@ -5,7 +5,6 @@ import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { useTheme } from '../../hooks/useThemeMode';
 import {
   ALAS_2027,
-  COSTUME_SIZES,
   LOW_STOCK_THRESHOLD,
   getTotalRemaining,
 } from '../../data/alas';
@@ -178,8 +177,14 @@ export function CostumeLightbox({
                     {getTotalRemaining(matchedAla)} vagas no total
                   </span>
                 </div>
-                <div className="lightbox-stock__grid">
-                  {COSTUME_SIZES.map((size) => {
+                <div
+                  className={
+                    matchedAla.availableSizes.length > 5
+                      ? 'lightbox-stock__grid lightbox-stock__grid--extended'
+                      : 'lightbox-stock__grid'
+                  }
+                >
+                  {matchedAla.availableSizes.map((size) => {
                     const count = matchedAla.stockBySize[size] ?? 0;
                     const isLow = count > 0 && count <= LOW_STOCK_THRESHOLD;
                     return (

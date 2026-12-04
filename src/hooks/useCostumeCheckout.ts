@@ -139,12 +139,20 @@ export function useCostumeCheckout(
     if (session.installments) setInstallments(session.installments);
     if (session.items && session.items.length > 0) {
       setCartItems(
-        session.items.map((item) => ({
-          uid: createUid('item'),
-          alaId: resolveAla(item.alaId).id,
-          size: item.size,
-          participantName: item.participantName ?? '',
-        })),
+        session.items.map((item) => {
+          const targetAla = resolveAla(item.alaId);
+          const safeSize = targetAla.availableSizes.includes(item.size)
+            ? item.size
+            : targetAla.availableSizes.includes('M')
+              ? 'M'
+              : targetAla.availableSizes[0];
+          return {
+            uid: createUid('item'),
+            alaId: targetAla.id,
+            size: safeSize,
+            participantName: item.participantName ?? '',
+          };
+        }),
       );
     }
 
@@ -365,7 +373,17 @@ export function useCostumeCheckout(
     (uid: string, patch: Partial<Omit<CartItemEntry, 'uid'>>) => {
       resetIdempotencyKey();
       setCartItems((prev) =>
-        prev.map((item) => (item.uid === uid ? { ...item, ...patch } : item)),
+        prev.map((item) => {
+          if (item.uid !== uid) return item;
+          const next = { ...item, ...patch };
+          const targetAla = resolveAla(next.alaId);
+          if (!targetAla.availableSizes.includes(next.size)) {
+            next.size = targetAla.availableSizes.includes('M')
+              ? 'M'
+              : targetAla.availableSizes[0];
+          }
+          return next;
+        }),
       );
     },
     [resetIdempotencyKey],

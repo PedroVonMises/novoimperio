@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '../../ui/ActionButton';
-import { ALAS_2027, COSTUME_SIZES, formatBrl } from '../../../data/alas';
+import { ALAS_2027, formatBrl } from '../../../data/alas';
 import { resolveAla, type CartItemEntry } from '../../../hooks/useCostumeCheckout';
 import type { VoucherCostumeItem } from '../WithdrawalVoucher';
 
@@ -74,11 +74,15 @@ export function CheckoutStepCart({
             <div className="ni-field">
               <span className="ni-label">Selecione o tamanho (toque no botão):</span>
               <div
-                className="size-tile-grid"
+                className={
+                  entryAla.availableSizes.length > 5
+                    ? 'size-tile-grid size-tile-grid--extended'
+                    : 'size-tile-grid'
+                }
                 role="group"
                 aria-label={`Tamanhos da fantasia ${idx + 1}`}
               >
-                {COSTUME_SIZES.map((s) => (
+                {entryAla.availableSizes.map((s) => (
                   <button
                     key={s}
                     type="button"

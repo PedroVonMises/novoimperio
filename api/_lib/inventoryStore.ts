@@ -4,7 +4,9 @@ import { assertDurableStorageReady } from './orderStore.js';
 import { hasRedisConfig, redisCommand, redisPipeline } from './redis.js';
 import {
   COSTUME_CATALOG_PRICING,
-  COSTUME_SIZES,
+  getAlaAvailableSizes,
+  getAlaSizeStock,
+  isSizeAllowedForAla,
   MAX_COSTUMES_PER_ORDER,
   type CostumeAlaId,
   type CostumeSize,
@@ -99,12 +101,12 @@ function isValidAlaId(alaId: string): alaId is CostumeAlaId {
   return Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, alaId);
 }
 
-function isValidSize(size: string): size is CostumeSize {
-  return (COSTUME_SIZES as readonly string[]).includes(size);
+function isValidSizeForAla(alaId: CostumeAlaId, size: string): size is CostumeSize {
+  return isSizeAllowedForAla(alaId, size);
 }
 
 function defaultCatalogQuantity(alaId: CostumeAlaId, size: CostumeSize): number {
-  return COSTUME_CATALOG_PRICING[alaId].stockBySize[size];
+  return getAlaSizeStock(alaId, size);
 }
 
 function inventoryKey(alaId: string, size: string): string {
@@ -158,7 +160,7 @@ async function ensureLocalLoaded(): Promise<LocalInventoryState> {
     const parsed = JSON.parse(raw) as { items?: InventoryItem[] };
     if (Array.isArray(parsed.items)) {
       for (const item of parsed.items) {
-        if (item && isValidAlaId(item.alaId) && isValidSize(item.size)) {
+        if (item && isValidAlaId(item.alaId) && isValidSizeForAla(item.alaId, item.size)) {
           store.items.set(`${item.alaId}:${item.size}`, item);
         }
       }
@@ -221,7 +223,7 @@ function aggregateAndValidateItems(
   let totalQuantity = 0;
 
   for (const item of items) {
-    if (!isValidAlaId(item.alaId) || !isValidSize(item.size)) {
+    if (!isValidAlaId(item.alaId) || !isValidSizeForAla(item.alaId, item.size)) {
       return { ok: false, error: `Item inválido no catálogo: ${item.alaId}/${item.size}` };
     }
     if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_COSTUMES_PER_ORDER) {
@@ -261,7 +263,7 @@ export async function initializeInventoryFromCatalog(): Promise<void> {
 
   const initialStock: InventoryItem[] = [];
   for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
-    for (const size of COSTUME_SIZES) {
+    for (const size of getAlaAvailableSizes(alaId)) {
       initialStock.push({
         alaId,
         size,
@@ -305,11 +307,11 @@ export async function checkStock(
   size: string,
   requestedQty: number,
 ): Promise<StockCheckResult> {
-  if (!isValidSize(size)) {
-    return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Tamanho inválido.' };
-  }
   if (!isValidAlaId(alaId)) {
     return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Ala inválida.' };
+  }
+  if (!isValidSizeForAla(alaId, size)) {
+    return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Tamanho inválido.' };
   }
   if (!Number.isInteger(requestedQty) || requestedQty < 1 || requestedQty > MAX_COSTUMES_PER_ORDER) {
     return { ok: false, available: 0, requested: requestedQty, alaId, size, error: 'Quantidade inválida.' };
@@ -800,7 +802,7 @@ export async function getAllStock(): Promise<InventoryItem[]> {
 
     const keys: Array<{ alaId: CostumeAlaId; size: CostumeSize; key: string }> = [];
     for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
-      for (const size of COSTUME_SIZES) {
+      for (const size of getAlaAvailableSizes(alaId)) {
         keys.push({ alaId, size, key: inventoryKey(alaId, size) });
       }
     }
@@ -840,7 +842,7 @@ export async function setStockQuantity(
   size: string,
   quantity: number,
 ): Promise<{ ok: boolean; error?: string }> {
-  if (!isValidAlaId(alaId) || !isValidSize(size)) {
+  if (!isValidAlaId(alaId) || !isValidSizeForAla(alaId, size)) {
     return { ok: false, error: 'Ala ou tamanho inválido.' };
   }
   if (!Number.isInteger(quantity) || quantity < 0) {

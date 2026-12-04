@@ -299,4 +299,27 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByText(/NI2027-CASH99/)).toBeInTheDocument();
     expect(document.querySelector('svg')).not.toBeNull();
   });
+
+  it('exibe tamanhos PP e P exclusivamente para Amigos do Império e reajusta para M ao trocar de ala', () => {
+    render(<CostumeCheckoutModal isOpen initialAlaId="amigos-do-imperio" onClose={vi.fn()} />);
+
+    for (const size of ['PP', 'P', 'M', 'G', 'GG', 'EXG']) {
+      expect(screen.getByRole('button', { name: size })).toBeInTheDocument();
+    }
+
+    const ppButton = screen.getByRole('button', { name: 'PP' });
+    fireEvent.click(ppButton);
+    expect(ppButton).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.change(screen.getByLabelText(/qual fantasia você deseja comprar/i), {
+      target: { value: 'olodum' },
+    });
+
+    expect(screen.queryByRole('button', { name: 'PP' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'P' })).toBeNull();
+    for (const size of ['M', 'G', 'GG', 'EXG']) {
+      expect(screen.getByRole('button', { name: size })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });
