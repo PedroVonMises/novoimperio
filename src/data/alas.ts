@@ -28,7 +28,7 @@ export interface AlaItem {
   readonly isPlaceholderPrice: boolean;
   readonly pixAdvantage: string;
   readonly availableSizes: readonly CostumeSize[];
-  readonly stockBySize: Readonly<Record<CostumeSize, number>>;
+  readonly stockBySize: Readonly<Partial<Record<CostumeSize, number>>>;
   readonly image: string;
   readonly objectPosition: string;
   readonly documentaryImage?: string;
@@ -54,7 +54,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 03',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala3.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -68,7 +67,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 04',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala4.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -82,7 +80,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 06',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala6.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -96,7 +93,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 07',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala7.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -110,7 +106,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 10',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala10.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -124,7 +119,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 12',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala12.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -138,7 +132,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 13',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala13.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -152,7 +145,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 14',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala14.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -166,7 +158,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 15',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala15.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -180,7 +171,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 16',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala16.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -194,7 +184,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 18',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/ala18.jpeg',
     objectPosition: '50% 18%',
     description:
@@ -208,7 +197,6 @@ export const ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala Especial · 70 Anos',
     pixAdvantage: PIX_ADVANTAGE,
-    availableSizes: COSTUME_SIZES,
     image: '/assets/cinema/alaamigosilustra.jpeg',
     objectPosition: '50% 18%',
     gallery: [
@@ -241,21 +229,23 @@ export const ALAS_2027: readonly AlaItem[] = [
 ];
 
 export function getTotalRemaining(ala: AlaItem): number {
-  return COSTUME_SIZES.reduce((sum, size) => sum + (ala.stockBySize[size] ?? 0), 0);
+  return ala.availableSizes.reduce((sum, size) => sum + (ala.stockBySize[size] ?? 0), 0);
 }
 
 export function getLowStockNote(ala: AlaItem): string | null {
-  const lowSizes = COSTUME_SIZES.filter((size) => {
-    const qty = ala.stockBySize[size] ?? 0;
-    return qty > 0 && qty <= LOW_STOCK_THRESHOLD;
-  }).sort((a, b) => ala.stockBySize[a] - ala.stockBySize[b]);
+  const lowSizes = ala.availableSizes
+    .filter((size) => {
+      const qty = ala.stockBySize[size] ?? 0;
+      return qty > 0 && qty <= LOW_STOCK_THRESHOLD;
+    })
+    .sort((a, b) => (ala.stockBySize[a] ?? 0) - (ala.stockBySize[b] ?? 0));
 
   if (lowSizes.length === 0) {
     return null;
   }
 
   const lowestSize = lowSizes[0];
-  const qty = ala.stockBySize[lowestSize];
+  const qty = ala.stockBySize[lowestSize] ?? 0;
   const total = getTotalRemaining(ala);
   const verb = qty === 1 ? 'Resta' : 'Restam';
   const unit = qty === 1 ? 'vaga' : 'vagas';

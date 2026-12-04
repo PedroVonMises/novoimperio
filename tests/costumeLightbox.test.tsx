@@ -152,5 +152,27 @@ describe('CostumeLightbox (galeria de inspeção das fantasias)', () => {
       'src',
       '/assets/cinema/alaamigosverso.jpeg',
     );
+    expect(screen.getByText('150 vagas no total')).toBeInTheDocument();
+    const stockSection = screen.getByLabelText('Disponibilidade por tamanho');
+    for (const size of ['PP', 'P', 'M', 'G', 'GG', 'EXG']) {
+      expect(stockSection).toHaveTextContent(size);
+    }
+  });
+
+  it('exibe apenas M, G, GG e EXG no estoque das demais alas (sem PP e P)', () => {
+    render(
+      <CostumeLightbox
+        items={ITEMS}
+        currentIndex={0}
+        onChangeIndex={vi.fn()}
+        onClose={vi.fn()}
+        onReserveAla={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('40 vagas no total')).toBeInTheDocument();
+    const stockSection = screen.getByLabelText('Disponibilidade por tamanho');
+    const labels = Array.from(stockSection.querySelectorAll('strong')).map((el) => el.textContent);
+    expect(labels).toEqual(['M', 'G', 'GG', 'EXG']);
   });
 });

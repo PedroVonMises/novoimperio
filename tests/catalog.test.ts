@@ -141,4 +141,30 @@ describe('shared catalog & cart resolution', () => {
     expect(res.cart.amountBrl).toBe(360);
     expect(res.cart.totalQuantity).toBe(2);
   });
+
+  it('allows PP and P sizes exclusively for Amigos do Império without affecting other alas', () => {
+    const amigos = ALAS_2027.find((item) => item.id === 'amigos-do-imperio');
+    expect(amigos?.availableSizes).toEqual(['PP', 'P', 'M', 'G', 'GG', 'EXG']);
+    expect(amigos?.stockBySize).toMatchObject({ PP: 25, P: 25, M: 25, G: 25, GG: 25, EXG: 25 });
+    const amigosTotal = amigos!.availableSizes.reduce(
+      (sum, size) => sum + (amigos!.stockBySize[size] ?? 0),
+      0,
+    );
+    expect(amigosTotal).toBe(150);
+
+    const amigosPP = resolveCheckoutCart({ alaId: 'amigos-do-imperio', size: 'PP', quantity: 1 });
+    const amigosP = resolveCheckoutCart({ alaId: 'amigos-do-imperio', size: 'P', quantity: 1 });
+    expect(amigosPP.ok).toBe(true);
+    expect(amigosP.ok).toBe(true);
+
+    for (const ala of ALAS_2027) {
+      if (ala.id === 'amigos-do-imperio') continue;
+      expect(ala.availableSizes).toEqual(['M', 'G', 'GG', 'EXG']);
+      expect(ala.stockBySize.PP).toBeUndefined();
+      expect(ala.stockBySize.P).toBeUndefined();
+    }
+
+    expect(resolveCheckoutCart({ alaId: 'olodum', size: 'PP', quantity: 1 }).ok).toBe(false);
+    expect(resolveCheckoutCart({ alaId: 'olodum', size: 'P', quantity: 1 }).ok).toBe(false);
+  });
 });

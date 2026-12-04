@@ -1492,6 +1492,10 @@ html[data-senior='true'] .quadra-time-slot {
   gap: 6px;
 }
 
+.lightbox-stock__grid--extended {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .lightbox-stock__badge {
   display: flex;
   flex-direction: column;
