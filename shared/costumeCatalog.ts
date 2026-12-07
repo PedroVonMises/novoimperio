@@ -162,3 +162,77 @@ export function getAlaSizeStock(alaId: CostumeAlaId, size: CostumeSize): number 
     COSTUME_CATALOG_PRICING[alaId].stockBySize;
   return stockBySize[size] ?? 0;
 }
+
+export function isNumberedAla(alaId: string): boolean {
+  if (!Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, alaId)) {
+    return false;
+  }
+  const entry = COSTUME_CATALOG_PRICING[alaId as CostumeAlaId];
+  return alaId !== 'amigos-do-imperio' && /^ALA\s+\d+$/i.test(entry.code);
+}
+
+export interface DiscountCouponDefinition {
+  readonly code: string;
+  readonly discountBrl: number;
+  readonly mode: 'fixed_per_order';
+  readonly eligibleAlaPredicate: (alaId: string) => boolean;
+  readonly ineligibleReason: string;
+}
+
+export const DISCOUNT_COUPONS: Readonly<Record<string, DiscountCouponDefinition>> = {
+  OBRIGADO25: {
+    code: 'OBRIGADO25',
+    discountBrl: 25,
+    mode: 'fixed_per_order',
+    eligibleAlaPredicate: isNumberedAla,
+    ineligibleReason:
+      'O cupom OBRIGADO25 é válido apenas para Alas numeradas e não se aplica à Ala Amigos do Império.',
+  },
+};
+
+export type CouponEvaluationResult =
+  | { ok: true; couponCode: string; discountBrl: number }
+  | { ok: false; code?: string; error: string };
+
+export function normalizeCouponCode(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().toUpperCase();
+  return trimmed.length > 0 ? trimmed.slice(0, 32) : undefined;
+}
+
+export function evaluateCouponDiscount(
+  rawCode: unknown,
+  items: ReadonlyArray<{ alaId: string; subtotalBrl?: number }>,
+): CouponEvaluationResult {
+  const code = normalizeCouponCode(rawCode);
+  if (!code) {
+    return { ok: false, error: 'Digite um código de cupom para aplicar.' };
+  }
+
+  if (
+    !/^[A-Z0-9_-]{1,32}$/.test(code) ||
+    !Object.prototype.hasOwnProperty.call(DISCOUNT_COUPONS, code)
+  ) {
+    return { ok: false, code, error: 'Cupom de desconto inválido ou não encontrado.' };
+  }
+
+  const coupon = DISCOUNT_COUPONS[code];
+  const eligibleItems = items.filter((item) => coupon.eligibleAlaPredicate(item.alaId));
+
+  if (eligibleItems.length === 0) {
+    return { ok: false, code: coupon.code, error: coupon.ineligibleReason };
+  }
+
+  const eligibleSubtotal = eligibleItems.reduce((sum, item) => {
+    if (typeof item.subtotalBrl === 'number' && Number.isFinite(item.subtotalBrl)) {
+      return sum + Math.max(0, item.subtotalBrl);
+    }
+    if (Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, item.alaId)) {
+      return sum + COSTUME_CATALOG_PRICING[item.alaId as CostumeAlaId].priceBrl;
+    }
+    return sum;
+  }, 0);
+
+  const discountBrl = Math.min(coupon.discountBrl, eligibleSubtotal);
+  return { ok: true, couponCode: coupon.code, discountBrl };
+}

@@ -9,6 +9,7 @@ import {
   validateBrazilianCpf,
 } from '../api/_lib/catalog.js';
 import { buildAsaasChargePayload } from '../api/_lib/gateways/asaas.js';
+import { evaluateCouponDiscount, isNumberedAla } from '../shared/costumeCatalog';
 import { ALAS_2027 } from '../src/data/alas';
 
 describe('shared catalog & cart resolution', () => {
@@ -166,5 +167,78 @@ describe('shared catalog & cart resolution', () => {
 
     expect(resolveCheckoutCart({ alaId: 'olodum', size: 'PP', quantity: 1 }).ok).toBe(false);
     expect(resolveCheckoutCart({ alaId: 'olodum', size: 'P', quantity: 1 }).ok).toBe(false);
+  });
+
+  it('identifies all 11 numbered alas and excludes Amigos do Império from numbered alas', () => {
+    const numbered = ALAS_2027.filter((a) => a.id !== 'amigos-do-imperio');
+    expect(numbered).toHaveLength(11);
+    for (const ala of numbered) {
+      expect(isNumberedAla(ala.id)).toBe(true);
+    }
+    expect(isNumberedAla('amigos-do-imperio')).toBe(false);
+    expect(isNumberedAla('inexistente')).toBe(false);
+  });
+
+  it('applies OBRIGADO25 fixed R$ 25 discount on numbered alas and blocks Amigos do Império', () => {
+    // 1) Single numbered ala with lowercase/spaces input
+    const single = resolveCheckoutCart({
+      alaId: 'olodum',
+      size: 'M',
+      quantity: 1,
+      couponCode: '  obrigado25  ',
+    });
+    expect(single.ok).toBe(true);
+    if (!single.ok) return;
+    expect(single.cart.subtotalBrl).toBe(200);
+    expect(single.cart.discountBrl).toBe(25);
+    expect(single.cart.amountBrl).toBe(175);
+    expect(single.cart.couponCode).toBe('OBRIGADO25');
+    expect(formatOrderDescription(single.cart.items, undefined, single.cart.couponCode)).toContain(
+      'Cupom: OBRIGADO25',
+    );
+
+    // 2) Multiple numbered alas -> fixed R$ 25 per order
+    const multi = resolveCheckoutCart({
+      items: [
+        { alaId: 'olodum', size: 'M', quantity: 1 },
+        { alaId: 'migrantes-da-esperanca', size: 'G', quantity: 1 },
+      ],
+      couponCode: 'OBRIGADO25',
+    });
+    expect(multi.ok).toBe(true);
+    if (!multi.ok) return;
+    expect(multi.cart.subtotalBrl).toBe(400);
+    expect(multi.cart.discountBrl).toBe(25);
+    expect(multi.cart.amountBrl).toBe(375);
+
+    // 3) Mixed cart (1 numbered ala + 1 Amigos do Império) -> fixed R$ 25 applied
+    const mixed = resolveCheckoutCart({
+      items: [
+        { alaId: 'olodum', size: 'M', quantity: 1 },
+        { alaId: 'amigos-do-imperio', size: 'P', quantity: 1 },
+      ],
+      couponCode: 'OBRIGADO25',
+    });
+    expect(mixed.ok).toBe(true);
+    if (!mixed.ok) return;
+    expect(mixed.cart.subtotalBrl).toBe(380);
+    expect(mixed.cart.discountBrl).toBe(25);
+    expect(mixed.cart.amountBrl).toBe(355);
+
+    // 4) Only Amigos do Império -> rejected
+    const amigosOnly = resolveCheckoutCart({
+      alaId: 'amigos-do-imperio',
+      size: 'M',
+      quantity: 1,
+      couponCode: 'OBRIGADO25',
+    });
+    expect(amigosOnly.ok).toBe(false);
+    if (amigosOnly.ok) return;
+    expect(amigosOnly.error).toMatch(/Amigos do Império/i);
+
+    // 5) Invalid coupons and prototype keys -> rejected
+    expect(evaluateCouponDiscount('CUPOMFAKE', [{ alaId: 'olodum' }]).ok).toBe(false);
+    expect(evaluateCouponDiscount('constructor', [{ alaId: 'olodum' }]).ok).toBe(false);
+    expect(evaluateCouponDiscount('toString', [{ alaId: 'olodum' }]).ok).toBe(false);
   });
 });

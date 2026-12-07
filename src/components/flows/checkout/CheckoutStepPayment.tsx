@@ -6,29 +6,46 @@ import { ENREDO_2027 } from '../../../data/heritage';
 import { PLACEHOLDER_WHATSAPP } from '../../../data/placeholders';
 import type { PaymentMethod } from '../../../hooks/useCostumeCheckout';
 import type { VoucherCostumeItem } from '../WithdrawalVoucher';
+import { CheckoutCouponField, type CouponFeedback } from './CheckoutCouponField';
 
 interface CheckoutStepPaymentProps {
   resolvedItems: readonly VoucherCostumeItem[];
   totalQuantity: number;
+  subtotalAmount: number;
+  discountAmount: number;
   totalAmount: number;
+  couponInput: string;
+  appliedCouponCode?: string;
+  couponFeedback: CouponFeedback | null;
   buyerName: string;
   paymentMethod: PaymentMethod;
   installments: number;
   stepError: string | null;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   onSelectInstallments: (installments: number) => void;
+  onChangeCouponInput: (value: string) => void;
+  onApplyCoupon: () => void;
+  onRemoveCoupon: () => void;
 }
 
 export function CheckoutStepPayment({
   resolvedItems,
   totalQuantity,
+  subtotalAmount,
+  discountAmount,
   totalAmount,
+  couponInput,
+  appliedCouponCode,
+  couponFeedback,
   buyerName,
   paymentMethod,
   installments,
   stepError,
   onSelectPaymentMethod,
   onSelectInstallments,
+  onChangeCouponInput,
+  onApplyCoupon,
+  onRemoveCoupon,
 }: CheckoutStepPaymentProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -45,6 +62,18 @@ export function CheckoutStepPayment({
             </li>
           ))}
         </ul>
+        {discountAmount > 0 && appliedCouponCode && (
+          <div className="cart-summary-list">
+            <div className="cart-summary-list__row">
+              <span>Subtotal</span>
+              <span>{formatBrl(subtotalAmount)}</span>
+            </div>
+            <div className="cart-summary-list__row cart-summary-list__discount">
+              <span>Cupom {appliedCouponCode}</span>
+              <strong>- {formatBrl(discountAmount)}</strong>
+            </div>
+          </div>
+        )}
         <p style={{ fontWeight: 800, marginTop: '4px' }}>
           Total ({totalQuantity} {totalQuantity === 1 ? 'fantasia' : 'fantasias'}):{' '}
           {formatBrl(totalAmount)}
@@ -53,6 +82,17 @@ export function CheckoutStepPayment({
           Responsável: {buyerName} · Desfile em {ENREDO_2027.paradeDate}
         </p>
       </div>
+
+      <CheckoutCouponField
+        idPrefix="payment"
+        couponInput={couponInput}
+        appliedCouponCode={appliedCouponCode}
+        discountAmount={discountAmount}
+        couponFeedback={couponFeedback}
+        onChangeInput={onChangeCouponInput}
+        onApply={onApplyCoupon}
+        onRemove={onRemoveCoupon}
+      />
 
       <div
         style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}

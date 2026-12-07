@@ -53,6 +53,7 @@ interface CheckoutCreateBody {
   items?: unknown;
   paymentMethod?: unknown;
   installments?: unknown;
+  couponCode?: unknown;
   referralCode?: unknown;
   sessionId?: unknown;
   leadHash?: unknown;
@@ -130,7 +131,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       return;
     }
 
-    const { items, totalQuantity, amountBrl } = cartResult.cart;
+    const { items, totalQuantity, subtotalBrl, discountBrl, couponCode, amountBrl } = cartResult.cart;
     const referralCode = sanitizeReferralCode(body.referralCode);
     const sessionId = sanitizeTrackingToken(body.sessionId, 64);
     const leadHash = sanitizeTrackingToken(body.leadHash, 64);
@@ -167,6 +168,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       })),
       method,
       installments,
+      couponCode,
     );
 
     const explicitKey = sanitizeTrackingToken(
@@ -225,7 +227,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     const protocol = generateProtocol();
     const statusToken = generateStatusToken();
     const orderId = buildOrderId(protocol, referralCode);
-    const description = formatOrderDescription(items, referralCode);
+    const description = formatOrderDescription(items, referralCode, couponCode);
     const now = new Date().toISOString();
 
     let charge: CreateChargeOutput;
@@ -241,6 +243,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         method,
         status: 'RESERVED' as const,
         amountBrl,
+        subtotalBrl,
+        discountBrl,
+        couponCode,
         items,
         referralCode,
         sessionId,
@@ -283,6 +288,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         method,
         status: 'PENDING' as const,
         amountBrl,
+        subtotalBrl,
+        discountBrl,
+        couponCode,
         items,
         referralCode,
         sessionId,
@@ -359,6 +367,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
 
     const responsePayload: Record<string, unknown> = {
       ...charge,
+      subtotalBrl,
+      discountBrl,
+      couponCode,
       statusToken,
       paymentId: charge.providerChargeId,
       externalReference: orderId,
@@ -370,6 +381,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         orderId: charge.orderId,
         protocol: charge.protocol,
         referralCode: referralCode ?? null,
+        couponCode: couponCode ?? null,
+        discountBrl,
+        subtotalBrl,
         itemizedSummary: description,
         items,
       },

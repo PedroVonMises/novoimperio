@@ -280,6 +280,9 @@ export interface StoredCheckoutData {
   provider?: 'asaas' | 'infinitepay' | 'quadra' | 'demo';
   method: 'PIX' | 'CREDIT_CARD' | 'CASH';
   amountBrl: number;
+  subtotalBrl?: number;
+  discountBrl?: number;
+  couponCode?: string;
   installments?: number;
   buyerName?: string;
   buyerWhatsapp?: string;

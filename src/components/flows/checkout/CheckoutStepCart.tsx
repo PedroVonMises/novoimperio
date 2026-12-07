@@ -3,27 +3,44 @@ import { ActionButton } from '../../ui/ActionButton';
 import { ALAS_2027, formatBrl } from '../../../data/alas';
 import { resolveAla, type CartItemEntry } from '../../../hooks/useCostumeCheckout';
 import type { VoucherCostumeItem } from '../WithdrawalVoucher';
+import { CheckoutCouponField, type CouponFeedback } from './CheckoutCouponField';
 
 interface CheckoutStepCartProps {
   cartItems: readonly CartItemEntry[];
   resolvedItems: readonly VoucherCostumeItem[];
   totalQuantity: number;
+  subtotalAmount: number;
+  discountAmount: number;
   totalAmount: number;
+  couponInput: string;
+  appliedCouponCode?: string;
+  couponFeedback: CouponFeedback | null;
   canAddMoreItems: boolean;
   onUpdateItem: (uid: string, patch: Partial<Omit<CartItemEntry, 'uid'>>) => void;
   onAddItem: () => void;
   onRemoveItem: (uid: string) => void;
+  onChangeCouponInput: (value: string) => void;
+  onApplyCoupon: () => void;
+  onRemoveCoupon: () => void;
 }
 
 export function CheckoutStepCart({
   cartItems,
   resolvedItems,
   totalQuantity,
+  subtotalAmount,
+  discountAmount,
   totalAmount,
+  couponInput,
+  appliedCouponCode,
+  couponFeedback,
   canAddMoreItems,
   onUpdateItem,
   onAddItem,
   onRemoveItem,
+  onChangeCouponInput,
+  onApplyCoupon,
+  onRemoveCoupon,
 }: CheckoutStepCartProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -125,6 +142,17 @@ export function CheckoutStepCart({
         </button>
       )}
 
+      <CheckoutCouponField
+        idPrefix="cart"
+        couponInput={couponInput}
+        appliedCouponCode={appliedCouponCode}
+        discountAmount={discountAmount}
+        couponFeedback={couponFeedback}
+        onChangeInput={onChangeCouponInput}
+        onApply={onApplyCoupon}
+        onRemove={onRemoveCoupon}
+      />
+
       <div className="cnpj-verify-box" aria-live="polite">
         {cartItems.length > 1 && (
           <ul className="cart-summary-list">
@@ -138,6 +166,18 @@ export function CheckoutStepCart({
               </li>
             ))}
           </ul>
+        )}
+        {discountAmount > 0 && appliedCouponCode && (
+          <div className="cart-summary-list">
+            <div className="cart-summary-list__row">
+              <span>Subtotal</span>
+              <span>{formatBrl(subtotalAmount)}</span>
+            </div>
+            <div className="cart-summary-list__row cart-summary-list__discount">
+              <span>Cupom {appliedCouponCode}</span>
+              <strong>- {formatBrl(discountAmount)}</strong>
+            </div>
+          </div>
         )}
         <p style={{ fontWeight: 800, fontSize: '1.125rem' }}>
           Total a pagar ({totalQuantity} {totalQuantity === 1 ? 'fantasia' : 'fantasias'}):{' '}
