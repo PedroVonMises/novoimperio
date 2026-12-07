@@ -300,20 +300,13 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(document.querySelector('svg')).not.toBeNull();
   });
 
-  it('exibe tamanhos PP e P exclusivamente para Amigos do Império e reajusta para M ao trocar de ala', () => {
+  it('oculta Amigos do Império do checkout e faz fallback seguro quando initialAlaId="amigos-do-imperio"', () => {
     render(<CostumeCheckoutModal isOpen initialAlaId="amigos-do-imperio" onClose={vi.fn()} />);
 
-    for (const size of ['PP', 'P', 'M', 'G', 'GG', 'EXG']) {
-      expect(screen.getByRole('button', { name: size })).toBeInTheDocument();
-    }
-
-    const ppButton = screen.getByRole('button', { name: 'PP' });
-    fireEvent.click(ppButton);
-    expect(ppButton).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.change(screen.getByLabelText(/qual fantasia você deseja comprar/i), {
-      target: { value: 'olodum' },
-    });
+    const select = screen.getByLabelText(/qual fantasia você deseja comprar/i) as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((opt) => opt.value);
+    expect(optionValues).not.toContain('amigos-do-imperio');
+    expect(select.value).toBe('migrantes-da-esperanca');
 
     expect(screen.queryByRole('button', { name: 'PP' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'P' })).toBeNull();
@@ -405,34 +398,16 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*400,00/)).toBeInTheDocument();
   });
 
-  it('rejeita OBRIGADO25 na Ala Amigos do Império e desativa automaticamente ao trocar ala numerada para Amigos do Império', () => {
-    const { unmount } = render(
-      <CostumeCheckoutModal isOpen initialAlaId="amigos-do-imperio" onClose={vi.fn()} />,
-    );
-
-    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
-      target: { value: 'OBRIGADO25' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
-
-    expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
-    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
-    unmount();
-
-    // Now start on numbered ala, apply coupon, then switch to Amigos do Império
+  it('rejeita cupom inválido exibindo alerta e mantendo o valor original', () => {
     render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+
     fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
-      target: { value: 'OBRIGADO25' },
+      target: { value: 'CUPOMFAKE' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
-    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*175,00/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/qual fantasia você deseja comprar/i), {
-      target: { value: 'amigos-do-imperio' },
-    });
-
-    expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
-    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Cupom de desconto inválido/i);
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*200,00/)).toBeInTheDocument();
   });
 
   it('permite aplicar OBRIGADO25 diretamente na Etapa 3 (Resumo e Pagamento)', () => {

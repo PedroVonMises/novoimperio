@@ -29,6 +29,7 @@ export interface CostumePricingEntry {
   readonly title: string;
   readonly priceBrl: number;
   readonly isPlaceholderPrice: boolean;
+  readonly isActive?: boolean;
   readonly availableSizes: readonly CostumeSize[];
   readonly stockBySize: Readonly<Partial<Record<CostumeSize, number>>>;
 }
@@ -142,6 +143,8 @@ export const COSTUME_CATALOG_PRICING = {
     title: 'Amigos do Império',
     priceBrl: 180,
     isPlaceholderPrice: false,
+    // Temporariamente desativada para exibição e novas vendas no site
+    isActive: false,
     availableSizes: AMIGOS_COSTUME_SIZES,
     stockBySize: STOCK_AMIGOS,
   },
@@ -161,6 +164,14 @@ export function getAlaSizeStock(alaId: CostumeAlaId, size: CostumeSize): number 
   const stockBySize: Readonly<Partial<Record<CostumeSize, number>>> =
     COSTUME_CATALOG_PRICING[alaId].stockBySize;
   return stockBySize[size] ?? 0;
+}
+
+export function isAlaActive(alaId: string): boolean {
+  if (!Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, alaId)) {
+    return false;
+  }
+  const entry: CostumePricingEntry = COSTUME_CATALOG_PRICING[alaId as CostumeAlaId];
+  return entry.isActive !== false;
 }
 
 export function isNumberedAla(alaId: string): boolean {
