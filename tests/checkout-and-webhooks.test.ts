@@ -1490,7 +1490,7 @@ describe('checkout create, status, and webhook security', () => {
     );
     expect(conflictRes.statusCode).toBe(409);
 
-    // Amigos do Império ONLY with OBRIGADO25 -> 400 and never calls gateway
+    // Amigos do Império is temporarily disabled -> 400 and never calls gateway (with or without coupon)
     const callsBeforeAmigos = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     const amigosRes = createMockRes();
     await checkoutCreateHandler(
@@ -1500,7 +1500,6 @@ describe('checkout create, status, and webhook security', () => {
         body: {
           alaId: 'amigos-do-imperio',
           size: 'M',
-          couponCode: 'OBRIGADO25',
           paymentMethod: 'PIX',
           buyer: VALID_BUYER,
         },
@@ -1508,7 +1507,7 @@ describe('checkout create, status, and webhook security', () => {
       amigosRes,
     );
     expect(amigosRes.statusCode).toBe(400);
-    expect(JSON.stringify(amigosRes.body)).toContain('Amigos do Império');
+    expect(JSON.stringify(amigosRes.body)).toContain('temporariamente indisponível');
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
 
     // CASH reservation with 2 numbered alas -> fixed R$ 25 off (400 -> 375)

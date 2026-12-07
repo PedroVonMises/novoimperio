@@ -122,9 +122,9 @@ describe('CostumeLightbox (galeria de inspeção das fantasias)', () => {
             alt: 'Verso Amigos do Império',
           },
         ],
-        description: 'Ala especial 70 anos.',
-        detailNote: 'ALA AMIGOS',
-        alaId: 'amigos-do-imperio',
+        description: 'Galeria multi-imagem.',
+        detailNote: 'ALA 13',
+        alaId: 'olodum',
       },
     ];
 
@@ -152,9 +152,9 @@ describe('CostumeLightbox (galeria de inspeção das fantasias)', () => {
       'src',
       '/assets/cinema/alaamigosverso.jpeg',
     );
-    expect(screen.getByText('150 vagas no total')).toBeInTheDocument();
+    expect(screen.getByText('40 vagas no total')).toBeInTheDocument();
     const stockSection = screen.getByLabelText('Disponibilidade por tamanho');
-    for (const size of ['PP', 'P', 'M', 'G', 'GG', 'EXG']) {
+    for (const size of ['M', 'G', 'GG', 'EXG']) {
       expect(stockSection).toHaveTextContent(size);
     }
   });

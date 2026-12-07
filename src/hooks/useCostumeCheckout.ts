@@ -127,8 +127,11 @@ export function useCostumeCheckout(
   const [charge, setCharge] = useState<CheckoutChargeResult | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [sharedForPayer, setSharedForPayer] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+  const [statusCheckMessage, setStatusCheckMessage] = useState<string | null>(null);
 
   const paidTrackedOrderRef = useRef<string | null>(null);
+  const lastStatusCheckAtRef = useRef<number>(0);
   const idempotencyKeyRef = useRef<string>(createUid('idem'));
 
   // Rotate idempotency key whenever the shopper changes cart, buyer, or payment selection
@@ -271,6 +274,8 @@ export function useCostumeCheckout(
     setCharge(null);
     setCopiedCode(false);
     setSharedForPayer(false);
+    setIsCheckingStatus(false);
+    setStatusCheckMessage(null);
     paidTrackedOrderRef.current = null;
     idempotencyKeyRef.current = createUid('idem');
 
@@ -280,7 +285,81 @@ export function useCostumeCheckout(
     });
   }, [isOpen, initialAlaId, initialProtocol, restoreFromRedirect]);
 
-  // Poll live gateway status every 5s while waiting on a non-demo PENDING/OVERDUE charge (authenticated via x-order-token)
+  const verifyChargeStatus = useCallback(
+    async (manual = false) => {
+      if (
+        !charge ||
+        charge.provider === 'demo' ||
+        charge.provider === 'quadra' ||
+        (charge.status !== 'PENDING' && charge.status !== 'OVERDUE') ||
+        !charge.statusToken
+      ) {
+        return;
+      }
+
+      const now = Date.now();
+      if (!manual && now - lastStatusCheckAtRef.current < 1500) {
+        return;
+      }
+      lastStatusCheckAtRef.current = now;
+
+      if (manual) {
+        setIsCheckingStatus(true);
+        setStatusCheckMessage(null);
+      }
+
+      try {
+        const res = await fetch(
+          `/api/checkout/status?orderId=${encodeURIComponent(charge.orderId)}`,
+          {
+            headers: {
+              'x-order-token': charge.statusToken,
+            },
+          },
+        );
+        if (!res.ok) {
+          if (manual) {
+            setStatusCheckMessage(
+              'Não foi possível consultar o banco agora. Tente novamente em alguns segundos.',
+            );
+          }
+          return;
+        }
+        const data = (await res.json()) as { status?: string; paidAt?: string };
+        const nextStatus = normalizeChargeStatus(data.status);
+        if (nextStatus === 'PAID' || nextStatus === 'OVERDUE' || nextStatus === 'CANCELLED') {
+          setCharge((prev) =>
+            prev
+              ? prev.status === nextStatus
+                ? prev
+                : { ...prev, status: nextStatus, paidAt: data.paidAt ?? prev.paidAt }
+              : prev,
+          );
+          if (nextStatus === 'PAID') {
+            setStatusCheckMessage(null);
+            fireImperialConfetti();
+          }
+        } else if (manual) {
+          setStatusCheckMessage(
+            'Pagamento ainda não confirmado pelo banco. Aguarde alguns instantes — seguimos verificando automaticamente a cada 5 segundos.',
+          );
+        }
+      } catch {
+        if (manual) {
+          setStatusCheckMessage(
+            'Sem conexão para consultar o pagamento. Verifique sua internet e tente novamente.',
+          );
+        }
+      } finally {
+        if (manual) {
+          setIsCheckingStatus(false);
+        }
+      }
+    },
+    [charge],
+  );
+
+  // Poll live gateway status every 5s AND immediately on tab/app return (visibilitychange / focus)
   useEffect(() => {
     if (
       !isOpen ||
@@ -294,46 +373,33 @@ export function useCostumeCheckout(
       return;
     }
 
-    let cancelled = false;
+    const intervalId = window.setInterval(() => {
+      void verifyChargeStatus(false);
+    }, 5000);
 
-    const pollStatus = async () => {
-      try {
-        const res = await fetch(
-          `/api/checkout/status?orderId=${encodeURIComponent(charge.orderId)}`,
-          {
-            headers: {
-              'x-order-token': charge.statusToken!,
-            },
-          },
-        );
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { status?: string; paidAt?: string };
-        if (cancelled) return;
-        const nextStatus = normalizeChargeStatus(data.status);
-        if (nextStatus === 'PAID' || nextStatus === 'OVERDUE' || nextStatus === 'CANCELLED') {
-          setCharge((prev) =>
-            prev
-              ? prev.status === nextStatus
-                ? prev
-                : { ...prev, status: nextStatus, paidAt: data.paidAt ?? prev.paidAt }
-              : prev,
-          );
-          if (nextStatus === 'PAID') {
-            fireImperialConfetti();
-          }
-        }
-      } catch {
-        // Ignore transient network failures during background polling
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void verifyChargeStatus(false);
       }
     };
 
-    const intervalId = window.setInterval(pollStatus, 5000);
+    const handleWindowFocus = () => {
+      void verifyChargeStatus(false);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleWindowFocus);
 
     return () => {
-      cancelled = true;
       window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleWindowFocus);
     };
-  }, [isOpen, step, charge?.orderId, charge?.provider, charge?.status, charge?.statusToken]);
+  }, [isOpen, step, charge, verifyChargeStatus]);
+
+  const handleCheckStatusNow = useCallback(() => {
+    void verifyChargeStatus(true);
+  }, [verifyChargeStatus]);
 
   // Record paid locally in window.__niAnalytics (authoritative KPI event is emitted server-side)
   useEffect(() => {
@@ -415,6 +481,8 @@ export function useCostumeCheckout(
     setCouponFeedback(null);
     setShowDiscardGuard(false);
     setCharge(null);
+    setIsCheckingStatus(false);
+    setStatusCheckMessage(null);
     onClose();
   }, [charge, onClose]);
 
@@ -824,6 +892,8 @@ export function useCostumeCheckout(
     charge,
     copiedCode,
     sharedForPayer,
+    isCheckingStatus,
+    statusCheckMessage,
     resolvedItems,
     totalQuantity,
     subtotalAmount,
@@ -847,6 +917,7 @@ export function useCostumeCheckout(
     handleCopyCode,
     handleShareForOtherPayer,
     handleSimulatePaid,
+    handleCheckStatusNow,
     restoreFromRedirect,
   };
 }

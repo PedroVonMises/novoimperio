@@ -26,6 +26,7 @@ export interface AlaItem {
   readonly chapter: string;
   readonly priceBrl: number;
   readonly isPlaceholderPrice: boolean;
+  readonly isActive?: boolean;
   readonly pixAdvantage: string;
   readonly availableSizes: readonly CostumeSize[];
   readonly stockBySize: Readonly<Partial<Record<CostumeSize, number>>>;
@@ -48,7 +49,7 @@ export const ALA_CATEGORIES: readonly AlaCategory[] = [
 
 const PIX_ADVANTAGE = 'Aprovação imediata no Pix — Cartão até 3x ou Dinheiro na retirada';
 
-export const ALAS_2027: readonly AlaItem[] = [
+export const ALL_ALAS_2027: readonly AlaItem[] = [
   {
     ...COSTUME_CATALOG_PRICING['migrantes-da-esperanca'],
     category: 'Comerciais',
@@ -227,6 +228,9 @@ export const ALAS_2027: readonly AlaItem[] = [
     isPlaceholderQuota: false,
   },
 ];
+
+/** Alas ativas exibidas na vitrine, galeria e checkout (alas com isActive: false ficam ocultas). */
+export const ALAS_2027: readonly AlaItem[] = ALL_ALAS_2027.filter((ala) => ala.isActive !== false);
 
 export function getTotalRemaining(ala: AlaItem): number {
   return ala.availableSizes.reduce((sum, size) => sum + (ala.stockBySize[size] ?? 0), 0);

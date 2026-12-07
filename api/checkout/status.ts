@@ -112,6 +112,11 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       )) ?? stored;
 
     if (gatewayStatus.status === 'PAID') {
+      console.info('[checkout/status] Pagamento confirmado via consulta direta', {
+        orderId: updated.orderId,
+        protocol: updated.protocol,
+        method: updated.method,
+      });
       const totalQuantity = updated.items.reduce((sum, item) => sum + item.quantity, 0);
       await appendKpiEvent({
         type: 'paid',

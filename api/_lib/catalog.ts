@@ -25,6 +25,7 @@ export interface ServerAlaCatalogItem {
   readonly code: string;
   readonly title: string;
   readonly priceBrl: number;
+  readonly isActive?: boolean;
   readonly availableSizes: readonly CostumeSize[];
 }
 
@@ -165,6 +166,9 @@ export function resolveCheckoutCart(body: {
     const ala = alaId ? SERVER_ALA_CATALOG[alaId] : undefined;
     if (!ala) {
       return { ok: false, error: 'Ala invalida ou nao encontrada.' };
+    }
+    if (ala.isActive === false) {
+      return { ok: false, error: 'Esta ala está temporariamente indisponível para novas compras.' };
     }
 
     const rawSize = typeof entry.size === 'string' ? entry.size.trim() : '';

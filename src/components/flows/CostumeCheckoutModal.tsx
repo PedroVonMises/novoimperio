@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { WhatsAppIcon } from '../ui/WhatsAppFloat';
@@ -26,6 +27,12 @@ export function CostumeCheckoutModal({
 }: CostumeCheckoutModalProps) {
   const checkout = useCostumeCheckout(isOpen, initialAlaId, onClose, initialProtocol);
   const dialogRef = useDialogFocusTrap(isOpen, checkout.requestClose);
+
+  useEffect(() => {
+    if (isOpen && checkout.charge?.status === 'PAID' && dialogRef.current) {
+      dialogRef.current.scrollTo?.({ top: 0, behavior: 'auto' });
+    }
+  }, [isOpen, checkout.charge?.status, dialogRef]);
 
   if (!isOpen) return null;
 
@@ -188,10 +195,13 @@ export function CostumeCheckoutModal({
               installments={checkout.installments}
               copiedCode={checkout.copiedCode}
               sharedForPayer={checkout.sharedForPayer}
+              isCheckingStatus={checkout.isCheckingStatus}
+              statusCheckMessage={checkout.statusCheckMessage}
               otherPayerSummary={checkout.otherPayerSummary}
               onCopyCode={checkout.handleCopyCode}
               onShareForOtherPayer={checkout.handleShareForOtherPayer}
               onSimulatePaid={checkout.handleSimulatePaid}
+              onCheckStatusNow={checkout.handleCheckStatusNow}
             />
           )}
 

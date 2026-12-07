@@ -1,19 +1,19 @@
-import { getEnv } from './env.js';
+import {
+  getRedisClient,
+  getRedisCredentials,
+  redis,
+  type RedisCredentials,
+} from '../../lib/redis.js';
 
-export interface RedisConfig {
-  url: string;
-  token: string;
-}
+export type RedisConfig = RedisCredentials;
+export { getRedisClient, redis };
 
 export function getRedisConfig(): RedisConfig | null {
-  const url = getEnv('UPSTASH_REDIS_REST_URL') || getEnv('KV_REST_API_URL');
-  const token = getEnv('UPSTASH_REDIS_REST_TOKEN') || getEnv('KV_REST_API_TOKEN');
-  if (!url || !token) return null;
-  return { url: url.replace(/\/+$/, ''), token };
+  return getRedisCredentials();
 }
 
 export function hasRedisConfig(): boolean {
-  return getRedisConfig() !== null;
+  return getRedisCredentials() !== null;
 }
 
 function createTimeoutSignal(ms: number): AbortSignal | undefined {

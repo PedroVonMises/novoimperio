@@ -842,6 +842,34 @@ html[data-senior-light='true'] .ala-price-row {
   color: var(--ni-royal);
 }
 
+.checkout-status-note {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  color: var(--ni-alabaster-muted);
+}
+
+.pix-confirmed-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background-color: var(--ni-whatsapp);
+  color: var(--ni-alabaster);
+  border: 2px solid var(--ni-whatsapp-hover);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.pix-confirmed-banner__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
 .share-payer-box {
   display: flex;
   flex-direction: column;
@@ -1314,6 +1342,7 @@ html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option__titl
 
 html[data-theme='dark']:not([data-senior-light='true']) .cart-item-card__title,
 html[data-theme='dark']:not([data-senior-light='true']) .cart-summary-list__row,
+html[data-theme='dark']:not([data-senior-light='true']) .checkout-status-note,
 html[data-theme='dark']:not([data-senior-light='true']) .share-payer-preview__text {
   color: var(--ni-alabaster);
 }

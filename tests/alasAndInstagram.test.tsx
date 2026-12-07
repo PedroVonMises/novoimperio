@@ -46,6 +46,12 @@ describe('AlasShowcaseSection — ícones de pagamento', () => {
     ]);
     expect(list!.querySelectorAll('svg')).toHaveLength(3);
   });
+
+  it('não exibe a Ala Amigos do Império enquanto estiver temporariamente desativada', () => {
+    render(<AlasShowcaseSection onInspectAla={() => {}} onReserveAla={() => {}} />);
+    expect(screen.queryByText(/Amigos do Império/i)).toBeNull();
+    expect(screen.queryByText(/ALA AMIGOS/i)).toBeNull();
+  });
 });
 
 describe('EditorialNewsSection — Instagram dentro do cabeçalho', () => {
