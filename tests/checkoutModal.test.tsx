@@ -322,4 +322,141 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     }
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('aplica cupom OBRIGADO25 na Etapa 1 em ala numerada, persiste na Etapa 3 e envia no POST /api/checkout/create', async () => {
+    let sentBody: Record<string, unknown> | undefined;
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/api/checkout/create')) {
+        sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orderId: 'order_cupom_1',
+            protocol: 'NI2027-CUPOM1',
+            statusToken: 'tok_cupom_1',
+            provider: 'asaas',
+            method: 'PIX',
+            amountBrl: 175,
+            subtotalBrl: 200,
+            discountBrl: 25,
+            couponCode: 'OBRIGADO25',
+            status: 'PENDING',
+            pixPayload: '000201PIXCUPOM',
+            expiresInMinutes: 30,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }) as unknown as typeof fetch;
+
+    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+
+    const couponInput = screen.getByLabelText(/cupom de desconto/i);
+    fireEvent.change(couponInput, { target: { value: '  obrigado25 ' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+
+    expect(screen.getByRole('status')).toHaveTextContent(/OBRIGADO25/);
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*175,00/)).toBeInTheDocument();
+
+    // Advance to Step 2 and Step 3
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+
+    expect(screen.getByText(/Total \(1 fantasia\):.*R\$\s*175,00/)).toBeInTheDocument();
+
+    // Card installments reflect R$ 175,00
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito/ }));
+    expect(screen.getByRole('option', { name: /1× de R\$\s*175,00/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /2× de R\$\s*87,50/ })).toBeInTheDocument();
+
+    // Back to Pix and generate charge
+    fireEvent.click(screen.getByRole('radio', { name: /Pix: Aprovação na hora/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Pix/ }));
+
+    await waitFor(() => expect(screen.getByText(/NI2027-CUPOM1/)).toBeInTheDocument());
+    expect(sentBody?.couponCode).toBe('OBRIGADO25');
+  });
+
+  it('aplica desconto fixo de R$ 25 com 2 alas numeradas no carrinho e permite remover o cupom', () => {
+    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar outra fantasia/i }));
+    expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*400,00/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'OBRIGADO25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+
+    expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*375,00/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Remover cupom de desconto/i }));
+    expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*400,00/)).toBeInTheDocument();
+  });
+
+  it('rejeita OBRIGADO25 na Ala Amigos do Império e desativa automaticamente ao trocar ala numerada para Amigos do Império', () => {
+    const { unmount } = render(
+      <CostumeCheckoutModal isOpen initialAlaId="amigos-do-imperio" onClose={vi.fn()} />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'OBRIGADO25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
+    unmount();
+
+    // Now start on numbered ala, apply coupon, then switch to Amigos do Império
+    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'OBRIGADO25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*175,00/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/qual fantasia você deseja comprar/i), {
+      target: { value: 'amigos-do-imperio' },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
+  });
+
+  it('permite aplicar OBRIGADO25 diretamente na Etapa 3 (Resumo e Pagamento)', () => {
+    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+
+    expect(screen.getByText(/Total \(1 fantasia\):.*R\$\s*200,00/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'OBRIGADO25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+
+    expect(screen.getByText(/Total \(1 fantasia\):.*R\$\s*175,00/)).toBeInTheDocument();
+  });
 });

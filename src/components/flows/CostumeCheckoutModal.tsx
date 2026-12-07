@@ -126,11 +126,19 @@ export function CostumeCheckoutModal({
               cartItems={checkout.cartItems}
               resolvedItems={checkout.resolvedItems}
               totalQuantity={checkout.totalQuantity}
+              subtotalAmount={checkout.subtotalAmount}
+              discountAmount={checkout.discountAmount}
               totalAmount={checkout.totalAmount}
+              couponInput={checkout.couponInput}
+              appliedCouponCode={checkout.appliedCouponCode}
+              couponFeedback={checkout.couponFeedback}
               canAddMoreItems={checkout.canAddMoreItems}
               onUpdateItem={checkout.updateCartItem}
               onAddItem={checkout.handleAddCartItem}
               onRemoveItem={checkout.handleRemoveCartItem}
+              onChangeCouponInput={checkout.handleChangeCouponInput}
+              onApplyCoupon={checkout.handleApplyCoupon}
+              onRemoveCoupon={checkout.handleRemoveCoupon}
             />
           )}
 
@@ -152,13 +160,21 @@ export function CostumeCheckoutModal({
             <CheckoutStepPayment
               resolvedItems={checkout.resolvedItems}
               totalQuantity={checkout.totalQuantity}
+              subtotalAmount={checkout.subtotalAmount}
+              discountAmount={checkout.discountAmount}
               totalAmount={checkout.totalAmount}
+              couponInput={checkout.couponInput}
+              appliedCouponCode={checkout.appliedCouponCode}
+              couponFeedback={checkout.couponFeedback}
               buyerName={checkout.buyerName}
               paymentMethod={checkout.paymentMethod}
               installments={checkout.installments}
               stepError={checkout.stepError}
               onSelectPaymentMethod={checkout.setPaymentMethod}
               onSelectInstallments={checkout.setInstallments}
+              onChangeCouponInput={checkout.handleChangeCouponInput}
+              onApplyCoupon={checkout.handleApplyCoupon}
+              onRemoveCoupon={checkout.handleRemoveCoupon}
             />
           )}
 

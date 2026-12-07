@@ -25,6 +25,8 @@ export interface WithdrawalVoucherProps {
   buyerWhatsapp?: string;
   items: readonly VoucherCostumeItem[];
   referralCode?: string;
+  couponCode?: string;
+  discountBrl?: number;
   mode?: 'paid' | 'cash_reservation';
 }
 
@@ -44,6 +46,8 @@ export function WithdrawalVoucher({
   buyerWhatsapp,
   items,
   referralCode,
+  couponCode,
+  discountBrl,
   mode = 'paid',
 }: WithdrawalVoucherProps) {
   const isCashReservation = mode === 'cash_reservation';
@@ -67,6 +71,7 @@ export function WithdrawalVoucher({
     isCashReservation
       ? `Valor a pagar em dinheiro na retirada: ${formatBrl(amountBrl)}`
       : `Total pago: ${formatBrl(amountBrl)} (${PAYMENT_METHOD_LABELS[paymentMethod]})`,
+    couponCode && discountBrl ? `Cupom aplicado: ${couponCode} (-${formatBrl(discountBrl)})` : null,
     referralCode ? `Indicação: ${referralCode}` : null,
     `Local de retirada: ${PLACEHOLDER_CONTACTS.quadraAddressDisplay}`,
   ]
@@ -122,6 +127,15 @@ export function WithdrawalVoucher({
               {formatBrl(amountBrl)} ({PAYMENT_METHOD_LABELS[paymentMethod]})
             </p>
           </div>
+
+          {couponCode && discountBrl ? (
+            <div>
+              <span className="withdrawal-voucher__meta-label">Cupom aplicado</span>
+              <p className="withdrawal-voucher__meta-value">
+                {couponCode} (-{formatBrl(discountBrl)})
+              </p>
+            </div>
+          ) : null}
 
           {referralCode && (
             <div>

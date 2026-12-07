@@ -23,6 +23,9 @@ export interface OrderRecord {
   method: PaymentMethod;
   status: PaymentStatus;
   amountBrl: number;
+  subtotalBrl?: number;
+  discountBrl?: number;
+  couponCode?: string;
   items: StoredCartItem[];
   referralCode?: string;
   sessionId?: string;
@@ -111,6 +114,7 @@ export function generateIdempotencyFingerprint(
   items: ReadonlyArray<{ alaId: string; size: string; quantity: number; participantName?: string }>,
   method: string,
   installments = 1,
+  couponCode?: string,
 ): string {
   const normalizedItems = items
     .map(
@@ -125,6 +129,7 @@ export function generateIdempotencyFingerprint(
     email: (buyer.email ?? '').trim().toLowerCase(),
     method,
     installments,
+    couponCode: (couponCode ?? '').trim().toUpperCase(),
     items: normalizedItems,
   });
   const digest = createHash('sha256').update(canonical).digest('hex');

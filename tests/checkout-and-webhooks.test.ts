@@ -1418,4 +1418,121 @@ describe('checkout create, status, and webhook security', () => {
     expect(olodumPP.ok).toBe(false);
     expect(olodumP.ok).toBe(false);
   });
+
+  it('aplica cupom OBRIGADO25 (R$ 25 fixo) em ala numerada no Asaas, persiste no pedido e rejeita na Ala Amigos do Império', async () => {
+    let sentAsaasValue: number | undefined;
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) {
+        return { ok: true, json: async () => ({ data: [{ id: 'cus_cupom_1' }] }) };
+      }
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        const payload = JSON.parse(String(init.body)) as { value?: number };
+        sentAsaasValue = payload.value;
+        return { ok: true, json: async () => ({ id: 'pay_cupom_1', status: 'PENDING' }) };
+      }
+      if (u.includes('/pixQrCode')) {
+        return { ok: true, json: async () => ({ payload: 'PIX_CUPOM', encodedImage: 'QR_CUPOM' }) };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    const okRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: { 'idempotency-key': 'idem-cupom-1' },
+        body: {
+          alaId: 'olodum',
+          size: 'M',
+          couponCode: ' obrigado25 ',
+          paymentMethod: 'PIX',
+          buyer: VALID_BUYER,
+        },
+      },
+      okRes,
+    );
+    expect(okRes.statusCode).toBe(200);
+    expect(sentAsaasValue).toBe(175);
+
+    const body = okRes.body as {
+      orderId: string;
+      amountBrl: number;
+      subtotalBrl: number;
+      discountBrl: number;
+      couponCode: string;
+    };
+    expect(body.amountBrl).toBe(175);
+    expect(body.subtotalBrl).toBe(200);
+    expect(body.discountBrl).toBe(25);
+    expect(body.couponCode).toBe('OBRIGADO25');
+
+    const stored = await getOrderRecord(body.orderId);
+    expect(stored?.amountBrl).toBe(175);
+    expect(stored?.subtotalBrl).toBe(200);
+    expect(stored?.discountBrl).toBe(25);
+    expect(stored?.couponCode).toBe('OBRIGADO25');
+
+    // Reusing same Idempotency-Key without coupon must fail with 409 Conflict
+    const conflictRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: { 'idempotency-key': 'idem-cupom-1' },
+        body: {
+          alaId: 'olodum',
+          size: 'M',
+          paymentMethod: 'PIX',
+          buyer: VALID_BUYER,
+        },
+      },
+      conflictRes,
+    );
+    expect(conflictRes.statusCode).toBe(409);
+
+    // Amigos do Império ONLY with OBRIGADO25 -> 400 and never calls gateway
+    const callsBeforeAmigos = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    const amigosRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          alaId: 'amigos-do-imperio',
+          size: 'M',
+          couponCode: 'OBRIGADO25',
+          paymentMethod: 'PIX',
+          buyer: VALID_BUYER,
+        },
+      },
+      amigosRes,
+    );
+    expect(amigosRes.statusCode).toBe(400);
+    expect(JSON.stringify(amigosRes.body)).toContain('Amigos do Império');
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
+
+    // CASH reservation with 2 numbered alas -> fixed R$ 25 off (400 -> 375)
+    const cashRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          items: [
+            { alaId: 'olodum', size: 'G', quantity: 1 },
+            { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
+          ],
+          couponCode: 'OBRIGADO25',
+          paymentMethod: 'CASH',
+          buyer: VALID_BUYER,
+        },
+      },
+      cashRes,
+    );
+    expect(cashRes.statusCode).toBe(200);
+    const cashBody = cashRes.body as { status: string; amountBrl: number; discountBrl: number };
+    expect(cashBody.status).toBe('RESERVED');
+    expect(cashBody.amountBrl).toBe(375);
+    expect(cashBody.discountBrl).toBe(25);
+  });
 });

@@ -47,6 +47,8 @@ export function CheckoutStepCharge({
           buyerWhatsapp={buyerWhatsapp}
           items={resolvedItems}
           referralCode={referralCode}
+          couponCode={charge.couponCode}
+          discountBrl={charge.discountBrl}
           mode={charge.status === 'PAID' ? 'paid' : 'cash_reservation'}
         />
       </div>
@@ -91,6 +93,11 @@ export function CheckoutStepCharge({
           {PLACEHOLDER_WHATSAPP.cnpjDisplay} · Pedido <strong>{charge.protocol}</strong> · Valor:{' '}
           <strong>{formatBrl(charge.amountBrl)}</strong>
         </p>
+        {charge.couponCode && charge.discountBrl ? (
+          <p className="cart-summary-list__discount" style={{ fontSize: '0.875rem' }}>
+            Cupom aplicado: <strong>{charge.couponCode}</strong> (-{formatBrl(charge.discountBrl)})
+          </p>
+        ) : null}
         {charge.provider !== 'demo' && (
           <p className="checkout-polling-note" role="status" aria-live="polite">
             Aguardando confirmação automática do pagamento (atualiza a cada 5 segundos)...

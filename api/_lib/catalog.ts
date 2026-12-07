@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import {
   ALL_COSTUME_SIZES,
   COSTUME_CATALOG_PRICING,
+  evaluateCouponDiscount,
   MAX_COSTUMES_PER_ORDER,
   type CostumeSize,
 } from '../../shared/costumeCatalog.js';
@@ -55,6 +56,9 @@ export interface ResolvedCartItem {
 export interface ResolvedOrderCart {
   items: ResolvedCartItem[];
   totalQuantity: number;
+  subtotalBrl: number;
+  discountBrl: number;
+  couponCode?: string;
   amountBrl: number;
 }
 
@@ -124,6 +128,7 @@ export function resolveCheckoutCart(body: {
   alaId?: unknown;
   size?: unknown;
   quantity?: unknown;
+  couponCode?: unknown;
 }): CartResolutionResult {
   const rawEntries: CartItemInput[] = Array.isArray(body.items)
     ? (body.items as CartItemInput[])
@@ -148,7 +153,7 @@ export function resolveCheckoutCart(body: {
 
   const resolved: ResolvedCartItem[] = [];
   let totalQuantity = 0;
-  let amountBrl = 0;
+  let subtotalBrl = 0;
 
   for (let i = 0; i < rawEntries.length; i++) {
     const entry = rawEntries[i];
@@ -187,8 +192,8 @@ export function resolveCheckoutCart(body: {
       };
     }
 
-    const subtotalBrl = ala.priceBrl * quantity;
-    amountBrl += subtotalBrl;
+    const itemSubtotalBrl = ala.priceBrl * quantity;
+    subtotalBrl += itemSubtotalBrl;
 
     resolved.push({
       alaId: ala.id,
@@ -197,16 +202,37 @@ export function resolveCheckoutCart(body: {
       size,
       quantity,
       unitPriceBrl: ala.priceBrl,
-      subtotalBrl,
+      subtotalBrl: itemSubtotalBrl,
       participantName: sanitizeParticipantName(entry.participantName),
     });
   }
+
+  let couponCode: string | undefined;
+  let discountBrl = 0;
+
+  if (
+    body.couponCode !== undefined &&
+    body.couponCode !== null &&
+    String(body.couponCode).trim() !== ''
+  ) {
+    const couponRes = evaluateCouponDiscount(body.couponCode, resolved);
+    if (!couponRes.ok) {
+      return { ok: false, error: couponRes.error };
+    }
+    couponCode = couponRes.couponCode;
+    discountBrl = couponRes.discountBrl;
+  }
+
+  const amountBrl = Math.max(0, subtotalBrl - discountBrl);
 
   return {
     ok: true,
     cart: {
       items: resolved,
       totalQuantity,
+      subtotalBrl,
+      discountBrl,
+      couponCode,
       amountBrl,
     },
   };
@@ -215,13 +241,17 @@ export function resolveCheckoutCart(body: {
 export function formatOrderDescription(
   items: readonly ResolvedCartItem[],
   referralCode?: string,
+  couponCode?: string,
 ): string {
   const itemParts = items.map((item) => {
     const who = item.participantName ? ` - ${item.participantName}` : '';
     return `${item.quantity}x ${item.code} ${item.title} (Tam. ${item.size}${who})`;
   });
   const base = itemParts.join(', ');
-  const full = referralCode ? `${base} | Ref: ${referralCode}` : base;
+  const extras: string[] = [];
+  if (referralCode) extras.push(`Ref: ${referralCode}`);
+  if (couponCode) extras.push(`Cupom: ${couponCode}`);
+  const full = extras.length > 0 ? `${base} | ${extras.join(' | ')}` : base;
   return full.length > 480 ? `${full.slice(0, 477)}...` : full;
 }
 

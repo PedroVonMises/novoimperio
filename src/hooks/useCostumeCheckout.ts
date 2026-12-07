@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_COSTUMES_PER_ORDER } from '../../shared/costumeCatalog';
+import { evaluateCouponDiscount, MAX_COSTUMES_PER_ORDER } from '../../shared/costumeCatalog';
 import { ALAS_2027, formatBrl, type CostumeSize } from '../data/alas';
 import { PLACEHOLDER_WHATSAPP } from '../data/placeholders';
 import { fireImperialConfetti } from '../utils/celebrate';
@@ -33,6 +33,9 @@ export interface CheckoutChargeResult {
   provider: 'asaas' | 'infinitepay' | 'quadra' | 'demo';
   method: PaymentMethod;
   amountBrl: number;
+  subtotalBrl?: number;
+  discountBrl?: number;
+  couponCode?: string;
   status: CheckoutChargeStatus;
   pixPayload?: string;
   pixQrCodeBase64?: string;
@@ -103,6 +106,12 @@ export function useCostumeCheckout(
     },
   ]);
   const [referralCode, setReferralCode] = useState<string | undefined>(undefined);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | undefined>(undefined);
+  const [couponFeedback, setCouponFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const [buyerName, setBuyerName] = useState('');
   const [buyerCpf, setBuyerCpf] = useState('');
@@ -135,6 +144,14 @@ export function useCostumeCheckout(
     if (session.buyerName) setBuyerName(session.buyerName);
     if (session.buyerWhatsapp) setBuyerWhatsapp(session.buyerWhatsapp);
     if (session.referralCode) setReferralCode(session.referralCode);
+    if (session.couponCode) {
+      setAppliedCouponCode(session.couponCode);
+      setCouponInput(session.couponCode);
+    } else {
+      setAppliedCouponCode(undefined);
+      setCouponInput('');
+    }
+    setCouponFeedback(null);
     setPaymentMethod(session.method);
     if (session.installments) setInstallments(session.installments);
     if (session.items && session.items.length > 0) {
@@ -163,6 +180,9 @@ export function useCostumeCheckout(
       provider: session.provider ?? (session.method === 'CASH' ? 'quadra' : 'infinitepay'),
       method: session.method,
       amountBrl: session.amountBrl,
+      subtotalBrl: session.subtotalBrl,
+      discountBrl: session.discountBrl,
+      couponCode: session.couponCode,
       status: session.method === 'CASH' ? 'RESERVED' : 'PENDING',
       pixPayload: session.pixPayload,
       pixQrCodeBase64: session.pixQrCodeBase64,
@@ -188,6 +208,9 @@ export function useCostumeCheckout(
         provider?: 'asaas' | 'infinitepay' | 'quadra';
         method?: PaymentMethod;
         amountBrl?: number;
+        subtotalBrl?: number;
+        discountBrl?: number;
+        couponCode?: string;
       };
       const nextStatus = normalizeChargeStatus(data.status);
       setCharge({
@@ -195,6 +218,11 @@ export function useCostumeCheckout(
         provider: data.provider ?? restoredBase.provider,
         method: data.method ?? restoredBase.method,
         amountBrl: typeof data.amountBrl === 'number' ? data.amountBrl : restoredBase.amountBrl,
+        subtotalBrl:
+          typeof data.subtotalBrl === 'number' ? data.subtotalBrl : restoredBase.subtotalBrl,
+        discountBrl:
+          typeof data.discountBrl === 'number' ? data.discountBrl : restoredBase.discountBrl,
+        couponCode: data.couponCode ?? restoredBase.couponCode,
         status: nextStatus,
         paidAt: data.paidAt,
       });
@@ -235,6 +263,9 @@ export function useCostumeCheckout(
       },
     ]);
     setReferralCode(promo.refCode);
+    setCouponInput('');
+    setAppliedCouponCode(undefined);
+    setCouponFeedback(null);
     setStepError(null);
     setShowDiscardGuard(false);
     setCharge(null);
@@ -338,8 +369,31 @@ export function useCostumeCheckout(
 
   const primaryItem = resolvedItems[0];
   const totalQuantity = resolvedItems.length;
-  const totalAmount = resolvedItems.reduce((sum, item) => sum + item.unitPriceBrl, 0);
+  const subtotalAmount = resolvedItems.reduce((sum, item) => sum + item.unitPriceBrl, 0);
+  const couponEvaluation = useMemo(() => {
+    if (!appliedCouponCode) return null;
+    return evaluateCouponDiscount(
+      appliedCouponCode,
+      resolvedItems.map((item) => ({ alaId: item.alaId, subtotalBrl: item.unitPriceBrl })),
+    );
+  }, [appliedCouponCode, resolvedItems]);
+  const discountAmount = couponEvaluation?.ok ? couponEvaluation.discountBrl : 0;
+  const totalAmount = Math.max(0, subtotalAmount - discountAmount);
   const canAddMoreItems = cartItems.length < MAX_COSTUMES_PER_ORDER;
+
+  // Auto-invalidate applied coupon if cart changes remove all eligible alas
+  useEffect(() => {
+    if (!appliedCouponCode) return;
+    const check = evaluateCouponDiscount(
+      appliedCouponCode,
+      cartItems.map((entry) => ({ alaId: entry.alaId })),
+    );
+    if (!check.ok) {
+      setAppliedCouponCode(undefined);
+      setCouponFeedback({ type: 'error', message: check.error });
+      resetIdempotencyKey();
+    }
+  }, [cartItems, appliedCouponCode, resetIdempotencyKey]);
 
   const isDirty =
     (buyerName.trim().length > 0 ||
@@ -356,6 +410,9 @@ export function useCostumeCheckout(
     setBuyerCpf('');
     setBuyerWhatsapp('');
     setBuyerEmail('');
+    setCouponInput('');
+    setAppliedCouponCode(undefined);
+    setCouponFeedback(null);
     setShowDiscardGuard(false);
     setCharge(null);
     onClose();
@@ -415,11 +472,47 @@ export function useCostumeCheckout(
     [resetIdempotencyKey],
   );
 
+  const handleChangeCouponInput = useCallback((value: string) => {
+    setCouponInput(value);
+    setCouponFeedback((prev) => (prev?.type === 'error' ? null : prev));
+  }, []);
+
+  const handleApplyCoupon = useCallback(() => {
+    const res = evaluateCouponDiscount(
+      couponInput,
+      resolvedItems.map((item) => ({ alaId: item.alaId, subtotalBrl: item.unitPriceBrl })),
+    );
+    if (!res.ok) {
+      setCouponFeedback({ type: 'error', message: res.error });
+      return;
+    }
+    resetIdempotencyKey();
+    setAppliedCouponCode(res.couponCode);
+    setCouponInput(res.couponCode);
+    setCouponFeedback({
+      type: 'success',
+      message: `Cupom ${res.couponCode} aplicado: ${formatBrl(res.discountBrl)} de desconto!`,
+    });
+    setStepError(null);
+  }, [couponInput, resolvedItems, resetIdempotencyKey]);
+
+  const handleRemoveCoupon = useCallback(() => {
+    resetIdempotencyKey();
+    setAppliedCouponCode(undefined);
+    setCouponInput('');
+    setCouponFeedback(null);
+    setStepError(null);
+  }, [resetIdempotencyKey]);
+
   const helpSummary = resolvedItems
     .map((item, idx) => `${idx + 1}. ${item.alaCode} (${item.size})`)
     .join(', ');
 
-  const helpMessage = `Olá, diretoria da Novo Império! Preciso de ajuda para finalizar a compra (${totalQuantity} fantasia(s): ${helpSummary}, Total ${formatBrl(totalAmount)}).`;
+  const couponHelpNote =
+    appliedCouponCode && discountAmount > 0
+      ? `, Cupom ${appliedCouponCode} (-${formatBrl(discountAmount)})`
+      : '';
+  const helpMessage = `Olá, diretoria da Novo Império! Preciso de ajuda para finalizar a compra (${totalQuantity} fantasia(s): ${helpSummary}${couponHelpNote}, Total ${formatBrl(totalAmount)}).`;
 
   const handleAdvanceFromStep1 = () => {
     setStepError(null);
@@ -483,6 +576,7 @@ export function useCostumeCheckout(
       size: primaryItem.size,
       quantity: totalQuantity,
       items: resolvedItems,
+      couponCode: appliedCouponCode || undefined,
       referralCode: referralCode || undefined,
       sessionId: getAnalyticsSessionId(),
       leadHash: getQuadraLeadHash(),
@@ -530,6 +624,9 @@ export function useCostumeCheckout(
             provider: data.provider,
             method: data.method,
             amountBrl: data.amountBrl,
+            subtotalBrl: data.subtotalBrl ?? subtotalAmount,
+            discountBrl: data.discountBrl ?? discountAmount,
+            couponCode: data.couponCode ?? appliedCouponCode,
             installments: paymentMethod === 'CREDIT_CARD' ? installments : 1,
             buyerName: buyerName.trim() || undefined,
             buyerWhatsapp: buyerWhatsapp.trim() || undefined,
@@ -584,6 +681,9 @@ export function useCostumeCheckout(
       provider: 'demo',
       method: paymentMethod,
       amountBrl: totalAmount,
+      subtotalBrl: subtotalAmount,
+      discountBrl: discountAmount > 0 ? discountAmount : undefined,
+      couponCode: discountAmount > 0 ? appliedCouponCode : undefined,
       status: paymentMethod === 'CASH' ? 'RESERVED' : 'PENDING',
       pixPayload: paymentMethod === 'PIX' ? demoPixPayload : undefined,
       expiresInMinutes: paymentMethod === 'CASH' ? 0 : 30,
@@ -629,6 +729,9 @@ export function useCostumeCheckout(
       `Pagamento de Fantasia - ${PLACEHOLDER_WHATSAPP.officialReceiverName}`,
       `Protocolo: ${currentCharge.protocol}`,
       `Pedido feito por: ${buyerName.trim() || 'Desfilante Imperiano'}`,
+      ...(currentCharge.couponCode && currentCharge.discountBrl
+        ? [`Cupom aplicado: ${currentCharge.couponCode} (-${formatBrl(currentCharge.discountBrl)})`]
+        : []),
       `Valor total: ${formatBrl(currentCharge.amountBrl)}`,
       'Fantasias:',
       itemsText,
@@ -683,6 +786,9 @@ export function useCostumeCheckout(
     setStep,
     cartItems,
     referralCode,
+    couponInput,
+    appliedCouponCode,
+    couponFeedback,
     buyerName,
     setBuyerName: (val: string) => {
       resetIdempotencyKey();
@@ -720,6 +826,8 @@ export function useCostumeCheckout(
     sharedForPayer,
     resolvedItems,
     totalQuantity,
+    subtotalAmount,
+    discountAmount,
     totalAmount,
     canAddMoreItems,
     helpSummary,
@@ -730,6 +838,9 @@ export function useCostumeCheckout(
     updateCartItem,
     handleAddCartItem,
     handleRemoveCartItem,
+    handleChangeCouponInput,
+    handleApplyCoupon,
+    handleRemoveCoupon,
     handleAdvanceFromStep1,
     handleAdvanceFromStep2,
     handleCreateCharge,

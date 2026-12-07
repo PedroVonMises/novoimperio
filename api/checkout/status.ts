@@ -90,6 +90,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         status: stored.status,
         paidAt: stored.paidAt,
         amountBrl: stored.amountBrl,
+        subtotalBrl: stored.subtotalBrl,
+        discountBrl: stored.discountBrl,
+        couponCode: stored.couponCode,
         updatedAt: stored.updatedAt,
       });
       return;
@@ -141,6 +144,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       status: updated.status,
       paidAt: updated.paidAt,
       amountBrl: updated.amountBrl,
+      subtotalBrl: updated.subtotalBrl,
+      discountBrl: updated.discountBrl,
+      couponCode: updated.couponCode,
       updatedAt: updated.updatedAt,
     });
   } catch (error) {

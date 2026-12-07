@@ -702,6 +702,78 @@ html[data-senior-light='true'] .ala-price-row {
   color: var(--ni-obsidian);
 }
 
+.cart-summary-list__discount {
+  color: var(--ni-royal);
+  font-weight: 700;
+}
+
+.coupon-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.coupon-box__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coupon-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.coupon-input-row__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.coupon-input-row__input::placeholder {
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.coupon-input-row__btn {
+  flex-shrink: 0;
+}
+
+.coupon-applied-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background-color: var(--ni-alabaster);
+  border: 1.5px solid var(--ni-royal);
+  border-radius: var(--radius-sm);
+  color: var(--ni-obsidian);
+}
+
+.coupon-applied-box__info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9375rem;
+}
+
+.coupon-applied-box__code {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: var(--ni-royal);
+  letter-spacing: 0.04em;
+}
+
 .size-guide-wrap {
   margin-top: 8px;
   border: 1px solid var(--ni-alabaster-border-strong);
@@ -974,6 +1046,19 @@ html[data-senior-light='true'] .ala-price-row {
     flex-direction: column;
     gap: 4px;
   }
+
+  .coupon-input-row {
+    flex-direction: column;
+  }
+
+  .coupon-input-row__btn {
+    width: 100%;
+  }
+
+  .coupon-applied-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 /* Senior Mode Enhancements for New Checkout Controls */
@@ -988,6 +1073,8 @@ html[data-senior='true'] .size-guide-table {
 }
 
 html[data-senior-light='true'] .cart-item-card,
+html[data-senior-light='true'] .coupon-box,
+html[data-senior-light='true'] .coupon-applied-box,
 html[data-senior-light='true'] .withdrawal-voucher,
 html[data-senior-light='true'] .share-payer-box {
   border-color: var(--ni-obsidian);
@@ -1119,6 +1206,7 @@ html[data-theme='dark']:not([data-senior-light='true']) .size-tile,
 html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card,
 html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card--active,
 html[data-theme='dark']:not([data-senior-light='true']) .cart-item-card,
+html[data-theme='dark']:not([data-senior-light='true']) .coupon-box,
 html[data-theme='dark']:not([data-senior-light='true']) .share-payer-box,
 html[data-theme='dark']:not([data-senior-light='true']) .checkout-ref-badge,
 html[data-theme='dark']:not([data-senior-light='true']) .cnpj-verify-box,
@@ -1198,8 +1286,16 @@ html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .discar
 html[data-theme='dark']:not([data-senior-light='true']) .cnpj-verify-box__title,
 html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .t-eyebrow--accent,
 html[data-theme='dark']:not([data-senior-light='true']) .checkout-polling-note,
-html[data-theme='dark']:not([data-senior-light='true']) .size-guide-toggle {
+html[data-theme='dark']:not([data-senior-light='true']) .size-guide-toggle,
+html[data-theme='dark']:not([data-senior-light='true']) .cart-summary-list__discount,
+html[data-theme='dark']:not([data-senior-light='true']) .coupon-applied-box__code {
   color: var(--ni-cerulean);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .coupon-applied-box {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-cerulean);
+  color: var(--ni-alabaster);
 }
 
 html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card {
