@@ -1,4 +1,4 @@
-import { Check, Copy, Share2, ShieldCheck } from 'lucide-react';
+import { Check, CheckCircle2, Copy, RefreshCw, Share2, ShieldCheck } from 'lucide-react';
 import { ActionButton } from '../../ui/ActionButton';
 import { WhatsAppIcon } from '../../ui/WhatsAppFloat';
 import { ProtocolQr } from '../../ui/ProtocolQr';
@@ -16,10 +16,13 @@ interface CheckoutStepChargeProps {
   installments: number;
   copiedCode: boolean;
   sharedForPayer: boolean;
+  isCheckingStatus: boolean;
+  statusCheckMessage: string | null;
   otherPayerSummary: string;
   onCopyCode: (text: string) => void;
   onShareForOtherPayer: (charge: CheckoutChargeResult) => void;
   onSimulatePaid: () => void;
+  onCheckStatusNow: () => void;
 }
 
 export function CheckoutStepCharge({
@@ -31,14 +34,35 @@ export function CheckoutStepCharge({
   installments,
   copiedCode,
   sharedForPayer,
+  isCheckingStatus,
+  statusCheckMessage,
   otherPayerSummary,
   onCopyCode,
   onShareForOtherPayer,
   onSimulatePaid,
+  onCheckStatusNow,
 }: CheckoutStepChargeProps) {
   if (charge.status === 'PAID' || charge.status === 'RESERVED' || charge.method === 'CASH') {
+    const isPaid = charge.status === 'PAID';
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {isPaid && (
+          <div className="pix-confirmed-banner" role="status" aria-live="assertive">
+            <p className="pix-confirmed-banner__title">
+              <CheckCircle2 size={22} aria-hidden="true" />
+              <span>
+                {charge.method === 'PIX'
+                  ? 'Pix recebido e confirmado!'
+                  : 'Pagamento confirmado!'}
+              </span>
+            </p>
+            <p>
+              {charge.method === 'PIX'
+                ? 'Seu pagamento via Pix foi confirmado pelo banco com sucesso. Guarde ou imprima o comprovante abaixo para retirar sua fantasia na quadra.'
+                : 'Sua compra no cartão foi aprovada com sucesso. Guarde ou imprima o comprovante abaixo para retirar sua fantasia na quadra.'}
+            </p>
+          </div>
+        )}
         <WithdrawalVoucher
           protocol={charge.protocol}
           amountBrl={charge.amountBrl}
@@ -99,9 +123,32 @@ export function CheckoutStepCharge({
           </p>
         ) : null}
         {charge.provider !== 'demo' && (
-          <p className="checkout-polling-note" role="status" aria-live="polite">
-            Aguardando confirmação automática do pagamento (atualiza a cada 5 segundos)...
-          </p>
+          <>
+            <p className="checkout-polling-note" role="status" aria-live="polite">
+              Aguardando confirmação automática do pagamento (atualiza a cada 5 segundos)...
+            </p>
+            <ActionButton
+              intent="proceed"
+              size="sm"
+              style={{ width: '100%', marginTop: '6px' }}
+              disabled={isCheckingStatus}
+              onClick={onCheckStatusNow}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              <span>
+                {isCheckingStatus
+                  ? 'Verificando confirmação do banco...'
+                  : charge.method === 'PIX'
+                    ? 'Já fiz o Pix — Verificar pagamento agora'
+                    : 'Já paguei — Verificar pagamento agora'}
+              </span>
+            </ActionButton>
+            {statusCheckMessage && (
+              <p className="checkout-status-note" role="status" aria-live="polite">
+                {statusCheckMessage}
+              </p>
+            )}
+          </>
         )}
       </div>
 

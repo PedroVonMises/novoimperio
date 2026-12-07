@@ -459,4 +459,128 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
 
     expect(screen.getByText(/Total \(1 fantasia\):.*R\$\s*175,00/)).toBeInTheDocument();
   });
+
+  it('permite verificar Pix manualmente ("Já fiz o Pix") e exibe banner "Pix recebido e confirmado!" quando pago', async () => {
+    let statusResponse = 'PENDING';
+    globalThis.fetch = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.includes('/api/checkout/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orderId: 'order_pix_manual_1',
+            protocol: 'NI2027-PIXMAN1',
+            statusToken: 'tok_pix_manual',
+            provider: 'asaas',
+            method: 'PIX',
+            amountBrl: 200,
+            status: 'PENDING',
+            pixPayload: '000201PIXMANUAL',
+            expiresInMinutes: 30,
+          }),
+        };
+      }
+      if (u.includes('/api/checkout/status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: statusResponse, paidAt: '2026-12-07' }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }) as unknown as typeof fetch;
+
+    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Pix/ }));
+
+    const verifyBtn = await screen.findByRole('button', {
+      name: /Já fiz o Pix — Verificar pagamento agora/i,
+    });
+    fireEvent.click(verifyBtn);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Pagamento ainda não confirmado pelo banco/i)).toBeInTheDocument(),
+    );
+
+    // Now bank confirms Pix -> manual click immediately transitions to PAID banner + voucher
+    statusResponse = 'PAID';
+    fireEvent.click(
+      screen.getByRole('button', { name: /Já fiz o Pix — Verificar pagamento agora/i }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText(/Pix recebido e confirmado!/i)).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/NI2027-PIXMAN1/)).toBeInTheDocument();
+  });
+
+  it('verifica status imediatamente ao retornar para a aba (visibilitychange) confirmando o Pix', async () => {
+    globalThis.fetch = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.includes('/api/checkout/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orderId: 'order_pix_vis_1',
+            protocol: 'NI2027-PIXVIS1',
+            statusToken: 'tok_pix_vis',
+            provider: 'asaas',
+            method: 'PIX',
+            amountBrl: 200,
+            status: 'PENDING',
+            pixPayload: '000201PIXVIS',
+            expiresInMinutes: 30,
+          }),
+        };
+      }
+      if (u.includes('/api/checkout/status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'PAID', paidAt: '2026-12-07' }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }) as unknown as typeof fetch;
+
+    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Pix/ }));
+
+    await screen.findByRole('button', { name: /Já fiz o Pix — Verificar pagamento agora/i });
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    fireEvent(document, new Event('visibilitychange'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/Pix recebido e confirmado!/i)).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/NI2027-PIXVIS1/)).toBeInTheDocument();
+  });
 });

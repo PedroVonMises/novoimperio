@@ -1,4 +1,4 @@
-import { hasRedisConfig, redisPipeline } from './redis.js';
+import { getRateLimiter } from '../../lib/redis.js';
 
 interface MemoryWindow {
   count: number;
@@ -26,8 +26,8 @@ export interface RateLimitResult {
 }
 
 /**
- * Fixed-window rate limiter backed by Upstash Redis when configured,
- * falling back to an in-memory map in local dev / tests.
+ * Sliding-window rate limiter backed by @upstash/ratelimit + Upstash Redis when configured,
+ * falling back to an in-memory fixed-window map in local dev / tests or transient errors.
  */
 export async function checkRateLimit(
   bucket: string,
@@ -41,18 +41,17 @@ export async function checkRateLimit(
   const safeId = identifier.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 80) || 'anon';
   const key = `ni:rl:${bucket}:${safeId}:${windowBucket}`;
 
-  if (hasRedisConfig()) {
-    const res = await redisPipeline([
-      ['INCR', key],
-      ['EXPIRE', key, windowSeconds + 5],
-    ]);
-    if (res && typeof res[0] === 'number') {
-      const count = res[0];
+  const limiter = getRateLimiter(bucket, limit, windowSeconds);
+  if (limiter) {
+    try {
+      const res = await limiter.limit(safeId);
       return {
-        allowed: count <= limit,
-        remaining: Math.max(0, limit - count),
-        resetAtMs,
+        allowed: res.success,
+        remaining: Math.max(0, res.remaining),
+        resetAtMs: res.reset,
       };
+    } catch {
+      // Fall through to in-memory limiter if Upstash is transiently unreachable
     }
   }
 

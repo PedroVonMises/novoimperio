@@ -211,6 +211,14 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       )) ?? existing;
 
     if (updated.status === 'PAID' && verifiedStatus === 'PAID') {
+      if (existing.status !== 'PAID') {
+        console.info('[webhook/payment] Pagamento confirmado', {
+          orderId: updated.orderId,
+          protocol: updated.protocol,
+          method: updated.method,
+          provider: provider.name,
+        });
+      }
       const totalQuantity = updated.items.reduce((sum, item) => sum + item.quantity, 0);
       await appendKpiEvent({
         type: 'paid',
