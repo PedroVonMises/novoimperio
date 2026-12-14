@@ -8,7 +8,9 @@ import {
   saveIdempotentCheckout,
   saveOrderRecord,
   updateOrderStatus,
+  type StoredOrderBuyer,
 } from '../_lib/orderStore.js';
+import { encryptCpfForStorage } from '../_lib/adminAuth.js';
 import {
   confirmReservation,
   releaseReservation,
@@ -229,6 +231,12 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     const orderId = buildOrderId(protocol, referralCode);
     const description = formatOrderDescription(items, referralCode, couponCode);
     const now = new Date().toISOString();
+    const storedBuyer: StoredOrderBuyer = {
+      name: buyerName,
+      cpf: encryptCpfForStorage(buyerCpf),
+      whatsapp: buyerWhatsapp,
+      ...(buyerEmail ? { email: buyerEmail } : {}),
+    };
 
     let charge: CreateChargeOutput;
 
@@ -247,6 +255,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         discountBrl,
         couponCode,
         items,
+        buyer: storedBuyer,
         referralCode,
         sessionId,
         leadHash,
@@ -292,6 +301,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         discountBrl,
         couponCode,
         items,
+        buyer: storedBuyer,
         referralCode,
         sessionId,
         leadHash,

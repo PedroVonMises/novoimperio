@@ -1,3 +1,5 @@
+import { getEnv, isProduction } from './env.js';
+
 /** Shared HTTP helpers for the serverless functions (Vercel Node runtime). */
 
 export type HeaderMap = Record<string, string | string[] | undefined>;
@@ -5,6 +7,7 @@ export type QueryMap = Record<string, string | string[] | undefined>;
 
 export interface ServerlessReq {
   method?: string;
+  url?: string;
   headers?: HeaderMap;
   query?: QueryMap;
   body?: unknown;
@@ -14,7 +17,18 @@ export interface ServerlessReq {
 export interface ServerlessRes {
   status(code: number): ServerlessRes;
   json(payload: unknown): void;
-  setHeader?(name: string, value: string): void;
+  setHeader?(name: string, value: string | string[]): void;
+  getHeader?(name: string): number | string | string[] | undefined;
+}
+
+export interface CookieOptions {
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: 'Strict' | 'Lax' | 'None';
+  path?: string;
+  maxAge?: number;
+  expires?: Date;
+  domain?: string;
 }
 
 export function readHeader(headers: HeaderMap | undefined, name: string): string | undefined {
@@ -131,4 +145,228 @@ export function failInternal(res: ServerlessRes, context: string, error: unknown
 
 export function noStore(res: ServerlessRes): void {
   res.setHeader?.('Cache-Control', 'no-store');
+}
+
+export function noStorePrivate(res: ServerlessRes): void {
+  res.setHeader?.('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader?.('Pragma', 'no-cache');
+  res.setHeader?.('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+  res.setHeader?.('Vary', 'Cookie');
+}
+
+function readAllHeaderValues(headers: HeaderMap | undefined, name: string): string[] {
+  if (!headers) return [];
+  const lower = name.toLowerCase();
+  const values: string[] = [];
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() !== lower || value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        if (typeof entry === 'string' && entry.length > 0) values.push(entry);
+      }
+    } else if (typeof value === 'string' && value.length > 0) {
+      values.push(value);
+    }
+  }
+  return values;
+}
+
+export function parseCookies(headers: HeaderMap | undefined): Record<string, string> {
+  const result: Record<string, string> = Object.create(null) as Record<string, string>;
+  const rawHeaders = readAllHeaderValues(headers, 'cookie');
+  if (rawHeaders.length === 0) return result;
+
+  const combined = rawHeaders.join('; ');
+  for (const part of combined.split(';')) {
+    const eqIndex = part.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const rawName = part.slice(0, eqIndex).trim();
+    if (
+      !rawName ||
+      rawName === '__proto__' ||
+      rawName === 'constructor' ||
+      rawName === 'prototype'
+    ) {
+      continue;
+    }
+    const rawValue = part.slice(eqIndex + 1).trim();
+    try {
+      result[rawName] = decodeURIComponent(rawValue);
+    } catch {
+      result[rawName] = rawValue;
+    }
+  }
+  return result;
+}
+
+export function setCookie(
+  res: ServerlessRes,
+  name: string,
+  value: string,
+  options: CookieOptions = {},
+): void {
+  if (!res.setHeader) return;
+  const parts: string[] = [`${name}=${encodeURIComponent(value)}`];
+  parts.push(`Path=${options.path ?? '/'}`);
+  if (typeof options.maxAge === 'number' && Number.isFinite(options.maxAge)) {
+    parts.push(`Max-Age=${Math.max(0, Math.trunc(options.maxAge))}`);
+  }
+  if (options.expires instanceof Date && Number.isFinite(options.expires.getTime())) {
+    parts.push(`Expires=${options.expires.toUTCString()}`);
+  }
+  if (options.domain) {
+    parts.push(`Domain=${options.domain}`);
+  }
+  if (options.httpOnly) {
+    parts.push('HttpOnly');
+  }
+  if (options.secure) {
+    parts.push('Secure');
+  }
+  if (options.sameSite) {
+    parts.push(`SameSite=${options.sameSite}`);
+  }
+
+  const serialized = parts.join('; ');
+  const existing = res.getHeader?.('Set-Cookie');
+  if (Array.isArray(existing)) {
+    res.setHeader('Set-Cookie', [...existing, serialized]);
+  } else if (typeof existing === 'string' && existing.length > 0) {
+    res.setHeader('Set-Cookie', [existing, serialized]);
+  } else {
+    res.setHeader('Set-Cookie', serialized);
+  }
+}
+
+interface ParsedOrigin {
+  origin: string;
+  host: string;
+  protocol: string;
+}
+
+function parseOriginLike(raw: string): ParsedOrigin | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'null') return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return {
+      origin: parsed.origin.toLowerCase(),
+      host: parsed.host.toLowerCase(),
+      protocol: parsed.protocol.toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function firstCommaToken(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const first = raw.split(',')[0]?.trim().toLowerCase();
+  return first && first.length > 0 ? first : undefined;
+}
+
+/**
+ * Verifies same-origin browser metadata for state-changing admin endpoints.
+ * Rejects Sec-Fetch-Site: cross-site (and same-site) and any Origin/Referer
+ * diverging from Host/x-forwarded-host or PUBLIC_SITE_URL.
+ */
+export function isTrustedSameOrigin(req: ServerlessReq): boolean {
+  const secFetchSite = readHeader(req.headers, 'sec-fetch-site')?.trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+
+  const originHeader = readHeader(req.headers, 'origin');
+  const refererHeader = readHeader(req.headers, 'referer');
+
+  if (originHeader === undefined && refererHeader === undefined) {
+    return true;
+  }
+
+  const allowedHosts = new Set<string>();
+  const allowedOrigins = new Set<string>();
+
+  const forwardedHost = firstCommaToken(readHeader(req.headers, 'x-forwarded-host'));
+  const hostHeader = firstCommaToken(readHeader(req.headers, 'host'));
+  if (forwardedHost) allowedHosts.add(forwardedHost);
+  if (hostHeader) allowedHosts.add(hostHeader);
+
+  const publicSiteUrl = getEnv('PUBLIC_SITE_URL');
+  if (publicSiteUrl) {
+    const parsedPublic = parseOriginLike(publicSiteUrl);
+    if (parsedPublic) {
+      allowedOrigins.add(parsedPublic.origin);
+      allowedHosts.add(parsedPublic.host);
+    }
+  }
+
+  if (allowedHosts.size === 0 && allowedOrigins.size === 0) {
+    return false;
+  }
+
+  const forwardedProto = firstCommaToken(readHeader(req.headers, 'x-forwarded-proto'));
+  const requireHttps = forwardedProto === 'https' || (forwardedProto === undefined && isProduction());
+
+  const matchesTrusted = (candidate: ParsedOrigin): boolean => {
+    if (allowedOrigins.has(candidate.origin)) return true;
+    if (!allowedHosts.has(candidate.host)) return false;
+    if (requireHttps && candidate.protocol !== 'https:') {
+      return false;
+    }
+    return true;
+  };
+
+  if (originHeader !== undefined) {
+    const parsedOrigin = parseOriginLike(originHeader);
+    if (!parsedOrigin || !matchesTrusted(parsedOrigin)) {
+      return false;
+    }
+  }
+
+  if (refererHeader !== undefined) {
+    const parsedReferer = parseOriginLike(refererHeader);
+    if (!parsedReferer || !matchesTrusted(parsedReferer)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+const FORBIDDEN_QUERY_CREDENTIAL_KEYS = new Set([
+  'token',
+  'key',
+  'adminkey',
+  'apikey',
+  'accesskey',
+]);
+
+/**
+ * Returns true if the request attempts to pass credentials via URL query parameters
+ * (?token=, ?key=, ?adminKey=, ?apiKey=, ?accessKey=), which must always be rejected.
+ */
+export function rejectQueryCredentials(req: ServerlessReq): boolean {
+  if (req.query) {
+    for (const [key, value] of Object.entries(req.query)) {
+      if (value === undefined) continue;
+      if (FORBIDDEN_QUERY_CREDENTIAL_KEYS.has(key.trim().toLowerCase())) {
+        return true;
+      }
+    }
+  }
+
+  if (typeof req.url === 'string' && req.url.includes('?')) {
+    const queryString = req.url.slice(req.url.indexOf('?') + 1);
+    const params = new URLSearchParams(queryString);
+    for (const key of params.keys()) {
+      if (FORBIDDEN_QUERY_CREDENTIAL_KEYS.has(key.trim().toLowerCase())) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
