@@ -1,19 +1,18 @@
 import {
   COSTUME_CATALOG_PRICING,
-  getAlaAvailableSizes,
-  getAlaSizeStock,
   type CostumeAlaId,
   type CostumePricingEntry,
 } from '../../shared/costumeCatalog.js';
 import { decryptCpfFromStorage, formatCpf, maskCpf } from './adminAuth.js';
 import type { PaymentMethod, PaymentStatus } from './gateways/types.js';
-import { getAllStock, type InventoryItem } from './inventoryStore.js';
+import { getAllStock } from './inventoryStore.js';
 import {
   listAllOrderRecords,
   type OrderRecord,
   type StoredCartItem,
 } from './orderStore.js';
 import { hasRedisConfig } from './redis.js';
+import { computeReconciledStockSnapshot } from './stockSnapshot.js';
 
 export type AdminOrdersSort = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
 
@@ -115,6 +114,7 @@ export interface AdminAlaBreakdownDto {
   stockAvailable: number;
   stockReserved: number;
   stockTotalRemaining: number;
+  stockBySize: Record<string, number>;
   sizeBreakdown: Record<string, number>;
 }
 
@@ -371,36 +371,6 @@ function applyFilters(orders: AdminOrderDto[], filters: AdminOrdersFilters): Adm
   return sortOrders(filtered, parseSort(filters.sort));
 }
 
-function buildStockLookup(
-  stockItems: InventoryItem[],
-): Map<string, { available: number; reserved: number; totalRemaining: number }> {
-  const byAlaSize = new Map<string, InventoryItem>();
-  for (const item of stockItems) {
-    byAlaSize.set(`${item.alaId}:${item.size}`, item);
-  }
-
-  const byAla = new Map<string, { available: number; reserved: number; totalRemaining: number }>();
-
-  for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
-    let available = 0;
-    let reserved = 0;
-    let totalRemaining = 0;
-
-    for (const size of getAlaAvailableSizes(alaId)) {
-      const stored = byAlaSize.get(`${alaId}:${size}`);
-      const qty = stored ? Math.max(0, stored.quantity) : getAlaSizeStock(alaId, size);
-      const res = stored ? Math.max(0, stored.reserved) : 0;
-      available += Math.max(0, qty - res);
-      reserved += res;
-      totalRemaining += qty;
-    }
-
-    byAla.set(alaId, { available, reserved, totalRemaining });
-  }
-
-  return byAla;
-}
-
 export async function buildAdminOrdersReport(
   filters: AdminOrdersFilters = {},
 ): Promise<AdminOrdersResponseDto> {
@@ -455,13 +425,13 @@ export async function buildAdminOrdersReport(
     });
   }
 
-  // Ala accumulators seeded from authoritative catalog + live stock
-  const stockByAla = buildStockLookup(stockItems);
+  // Ala accumulators seeded from authoritative catalog + reconciled live stock (1:1 with public catalog)
+  const stockSnapshot = computeReconciledStockSnapshot(rawOrders, stockItems);
   const alaBuckets = new Map<string, AdminAlaBreakdownDto>();
   for (const [alaId, entry] of Object.entries(COSTUME_CATALOG_PRICING) as Array<
     [CostumeAlaId, CostumePricingEntry]
   >) {
-    const stock = stockByAla.get(alaId) ?? { available: 0, reserved: 0, totalRemaining: 0 };
+    const stock = stockSnapshot.byAla[alaId];
     alaBuckets.set(alaId, {
       alaId,
       code: entry.code,
@@ -474,9 +444,10 @@ export async function buildAdminOrdersReport(
       cancelledUnits: 0,
       confirmedRevenueBrl: 0,
       reservedRevenueBrl: 0,
-      stockAvailable: stock.available,
-      stockReserved: stock.reserved,
-      stockTotalRemaining: stock.totalRemaining,
+      stockAvailable: stock?.stockAvailable ?? 0,
+      stockReserved: stock?.stockReserved ?? 0,
+      stockTotalRemaining: stock?.stockTotalRemaining ?? 0,
+      stockBySize: stock ? { ...stock.availableBySize } : {},
       sizeBreakdown: {},
     });
   }
@@ -586,6 +557,7 @@ export async function buildAdminOrdersReport(
           stockAvailable: 0,
           stockReserved: 0,
           stockTotalRemaining: 0,
+          stockBySize: {},
           sizeBreakdown: {},
         };
         alaBuckets.set(item.alaId, alaBucket);

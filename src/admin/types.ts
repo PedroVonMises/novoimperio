@@ -111,6 +111,7 @@ export interface AdminAlaBreakdownDto {
   stockAvailable: number;
   stockReserved: number;
   stockTotalRemaining: number;
+  stockBySize?: Record<string, number>;
   sizeBreakdown: Record<string, number>;
 }
 

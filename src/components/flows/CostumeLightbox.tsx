@@ -7,10 +7,12 @@ import {
   ALAS_2027,
   LOW_STOCK_THRESHOLD,
   getTotalRemaining,
+  type AlaItem,
 } from '../../data/alas';
 import type { GalleryInspectItem } from '../sections/Enredo2027Section';
 
 interface CostumeLightboxProps {
+  alas?: readonly AlaItem[];
   items: readonly GalleryInspectItem[];
   currentIndex: number;
   onChangeIndex: (nextIndex: number) => void;
@@ -19,6 +21,7 @@ interface CostumeLightboxProps {
 }
 
 export function CostumeLightbox({
+  alas = ALAS_2027,
   items,
   currentIndex,
   onChangeIndex,
@@ -69,7 +72,8 @@ export function CostumeLightbox({
     : photoTab === 'quadra' && documentaryImage
       ? `${item.title} - Registro Real na Quadra`
       : item.title;
-  const matchedAla = item.alaId ? ALAS_2027.find((ala) => ala.id === item.alaId) : undefined;
+  const matchedAla = item.alaId ? alas.find((ala) => ala.id === item.alaId) : undefined;
+  const isMatchedAlaSoldOut = matchedAla ? getTotalRemaining(matchedAla) <= 0 : false;
 
   return (
     <div
@@ -207,7 +211,9 @@ export function CostumeLightbox({
           <div className="lightbox-cta-stack">
             <ActionButton
               intent="purchase"
+              disabled={isMatchedAlaSoldOut}
               onClick={() => {
+                if (isMatchedAlaSoldOut) return;
                 onClose();
                 onReserveAla(item.alaId);
               }}

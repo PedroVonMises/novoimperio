@@ -421,7 +421,12 @@ export function AdminSalesCharts({
             </thead>
             <tbody>
               {byAla.map((ala) => {
-                const sizeEntries = sortSizeEntries(ala.sizeBreakdown);
+                const hasLiveStockBySize = Boolean(
+                  ala.stockBySize && Object.keys(ala.stockBySize).length > 0,
+                );
+                const sizeEntries = sortSizeEntries(
+                  hasLiveStockBySize ? ala.stockBySize! : ala.sizeBreakdown,
+                );
                 const isSoldOut = ala.stockTotalRemaining <= 0;
                 return (
                   <tr key={ala.alaId}>
@@ -448,14 +453,23 @@ export function AdminSalesCharts({
                     <td>
                       <div className="admin-size-chips">
                         {sizeEntries.length > 0 ? (
-                          sizeEntries.map(([size, qty]) => (
-                            <span
-                              key={size}
-                              className={`admin-size-chip ${qty <= 0 ? 'admin-size-chip--zero' : ''}`}
-                            >
-                              {size}: <strong>{qty}</strong>
-                            </span>
-                          ))
+                          sizeEntries.map(([size, qty]) => {
+                            const soldUnits = ala.sizeBreakdown[size] ?? 0;
+                            const chipTitle = hasLiveStockBySize
+                              ? soldUnits > 0
+                                ? `Tamanho ${size}: ${qty} disponível(is) em estoque · ${soldUnits} unidade(s) vendida(s)`
+                                : `Tamanho ${size}: ${qty} disponível(is) em estoque`
+                              : `Tamanho ${size}: ${qty} unidade(s)`;
+                            return (
+                              <span
+                                key={size}
+                                className={`admin-size-chip ${qty <= 0 ? 'admin-size-chip--zero' : ''}`}
+                                title={chipTitle}
+                              >
+                                {size}: <strong>{qty}</strong>
+                              </span>
+                            );
+                          })
                         ) : (
                           <span className="admin-muted">—</span>
                         )}

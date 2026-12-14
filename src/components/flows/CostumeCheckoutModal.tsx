@@ -4,6 +4,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { WhatsAppIcon } from '../ui/WhatsAppFloat';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { useCostumeCheckout, type PaymentMethod } from '../../hooks/useCostumeCheckout';
+import { ALAS_2027, type AlaItem } from '../../data/alas';
 import { buildWhatsAppUrl } from '../../data/placeholders';
 import { CheckoutStepCart } from './checkout/CheckoutStepCart';
 import { CheckoutStepBuyer } from './checkout/CheckoutStepBuyer';
@@ -14,18 +15,29 @@ export type { PaymentMethod };
 
 interface CostumeCheckoutModalProps {
   isOpen: boolean;
+  alas?: readonly AlaItem[];
   initialAlaId?: string;
   initialProtocol?: string;
+  onStockChanged?: () => void;
   onClose: () => void;
 }
 
 export function CostumeCheckoutModal({
   isOpen,
+  alas = ALAS_2027,
   initialAlaId,
   initialProtocol,
+  onStockChanged,
   onClose,
 }: CostumeCheckoutModalProps) {
-  const checkout = useCostumeCheckout(isOpen, initialAlaId, onClose, initialProtocol);
+  const checkout = useCostumeCheckout(
+    isOpen,
+    initialAlaId,
+    onClose,
+    initialProtocol,
+    alas,
+    onStockChanged,
+  );
   const dialogRef = useDialogFocusTrap(isOpen, checkout.requestClose);
 
   useEffect(() => {
@@ -130,6 +142,7 @@ export function CostumeCheckoutModal({
 
           {step === 1 && (
             <CheckoutStepCart
+              alas={alas}
               cartItems={checkout.cartItems}
               resolvedItems={checkout.resolvedItems}
               totalQuantity={checkout.totalQuantity}

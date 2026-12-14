@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { evaluateCouponDiscount, MAX_COSTUMES_PER_ORDER } from '../../shared/costumeCatalog';
-import { ALAS_2027, formatBrl, type CostumeSize } from '../data/alas';
+import { ALAS_2027, formatBrl, getTotalRemaining, type AlaItem, type CostumeSize } from '../data/alas';
 import { PLACEHOLDER_WHATSAPP } from '../data/placeholders';
 import { fireImperialConfetti } from '../utils/celebrate';
 import {
@@ -58,8 +58,23 @@ function createUid(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export function resolveAla(alaId?: string) {
-  return ALAS_2027.find((item) => item.id === alaId) ?? ALAS_2027[0];
+export function resolveAla(alaId?: string, catalog: readonly AlaItem[] = ALAS_2027): AlaItem {
+  return catalog.find((item) => item.id === alaId) ?? catalog[0] ?? ALAS_2027[0];
+}
+
+export function pickDefaultAvailableSize(ala: AlaItem): CostumeSize {
+  if (ala.availableSizes.includes('M') && (ala.stockBySize.M ?? 0) > 0) {
+    return 'M';
+  }
+  const firstInStock = ala.availableSizes.find((size) => (ala.stockBySize[size] ?? 0) > 0);
+  if (firstInStock) {
+    return firstInStock;
+  }
+  return ala.availableSizes.includes('M') ? 'M' : ala.availableSizes[0];
+}
+
+function pickFirstAvailableAla(catalog: readonly AlaItem[]): AlaItem {
+  return catalog.find((item) => getTotalRemaining(item) > 0) ?? catalog[0] ?? ALAS_2027[0];
 }
 
 export function formatCpfInput(raw: string): string {
@@ -95,16 +110,28 @@ export function useCostumeCheckout(
   initialAlaId: string | undefined,
   onClose: () => void,
   initialProtocol?: string,
+  alas: readonly AlaItem[] = ALAS_2027,
+  onStockChanged?: () => void,
 ) {
+  const alasRef = useRef<readonly AlaItem[]>(alas);
+  alasRef.current = alas;
+  const onStockChangedRef = useRef(onStockChanged);
+  onStockChangedRef.current = onStockChanged;
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [cartItems, setCartItems] = useState<CartItemEntry[]>(() => [
-    {
-      uid: createUid('item'),
-      alaId: resolveAla(initialAlaId).id,
-      size: 'M',
-      participantName: '',
-    },
-  ]);
+  const [cartItems, setCartItems] = useState<CartItemEntry[]>(() => {
+    const initialAla = initialAlaId
+      ? resolveAla(initialAlaId, alas)
+      : pickFirstAvailableAla(alas);
+    return [
+      {
+        uid: createUid('item'),
+        alaId: initialAla.id,
+        size: pickDefaultAvailableSize(initialAla),
+        participantName: '',
+      },
+    ];
+  });
   const [referralCode, setReferralCode] = useState<string | undefined>(undefined);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | undefined>(undefined);
@@ -131,6 +158,7 @@ export function useCostumeCheckout(
   const [statusCheckMessage, setStatusCheckMessage] = useState<string | null>(null);
 
   const paidTrackedOrderRef = useRef<string | null>(null);
+  const stockNotifiedOrderRef = useRef<string | null>(null);
   const lastStatusCheckAtRef = useRef<number>(0);
   const idempotencyKeyRef = useRef<string>(createUid('idem'));
 
@@ -160,12 +188,10 @@ export function useCostumeCheckout(
     if (session.items && session.items.length > 0) {
       setCartItems(
         session.items.map((item) => {
-          const targetAla = resolveAla(item.alaId);
+          const targetAla = resolveAla(item.alaId, alasRef.current);
           const safeSize = targetAla.availableSizes.includes(item.size)
             ? item.size
-            : targetAla.availableSizes.includes('M')
-              ? 'M'
-              : targetAla.availableSizes[0];
+            : pickDefaultAvailableSize(targetAla);
           return {
             uid: createUid('item'),
             alaId: targetAla.id,
@@ -247,21 +273,22 @@ export function useCostumeCheckout(
       return;
     }
 
+    const currentAlas = alasRef.current;
     const promo = parsePromoParams();
-    const promoAlaValid = promo.alaId && ALAS_2027.some((a) => a.id === promo.alaId);
-    const resolvedAlaId = initialAlaId
-      ? resolveAla(initialAlaId).id
+    const promoAlaValid = promo.alaId && currentAlas.some((a) => a.id === promo.alaId);
+    const resolvedAla = initialAlaId
+      ? resolveAla(initialAlaId, currentAlas)
       : promoAlaValid
-        ? promo.alaId!
-        : ALAS_2027[0].id;
+        ? resolveAla(promo.alaId, currentAlas)
+        : pickFirstAvailableAla(currentAlas);
     const firstUid = createUid('item');
 
     setStep(1);
     setCartItems([
       {
         uid: firstUid,
-        alaId: resolvedAlaId,
-        size: 'M',
+        alaId: resolvedAla.id,
+        size: pickDefaultAvailableSize(resolvedAla),
         participantName: '',
       },
     ]);
@@ -277,10 +304,11 @@ export function useCostumeCheckout(
     setIsCheckingStatus(false);
     setStatusCheckMessage(null);
     paidTrackedOrderRef.current = null;
+    stockNotifiedOrderRef.current = null;
     idempotencyKeyRef.current = createUid('idem');
 
     trackCheckoutEvent('checkout_opened', {
-      alaId: resolvedAlaId,
+      alaId: resolvedAla.id,
       referralCode: promo.refCode,
     });
   }, [isOpen, initialAlaId, initialProtocol, restoreFromRedirect]);
@@ -417,10 +445,25 @@ export function useCostumeCheckout(
     }
   }, [charge, cartItems.length, referralCode]);
 
+  // Refresh live public stock once a real order is confirmed (CASH -> RESERVED or PIX/CARD -> PAID)
+  useEffect(() => {
+    if (
+      charge &&
+      charge.provider !== 'demo' &&
+      (charge.status === 'PAID' || charge.status === 'RESERVED')
+    ) {
+      const notificationKey = `${charge.orderId}:${charge.status}`;
+      if (stockNotifiedOrderRef.current !== notificationKey) {
+        stockNotifiedOrderRef.current = notificationKey;
+        onStockChangedRef.current?.();
+      }
+    }
+  }, [charge]);
+
   const resolvedItems: VoucherCostumeItem[] = useMemo(
     () =>
       cartItems.map((entry) => {
-        const ala = resolveAla(entry.alaId);
+        const ala = resolveAla(entry.alaId, alas);
         return {
           alaId: ala.id,
           alaCode: ala.code,
@@ -430,7 +473,7 @@ export function useCostumeCheckout(
           participantName: entry.participantName.trim() || undefined,
         };
       }),
-    [cartItems],
+    [cartItems, alas],
   );
 
   const primaryItem = resolvedItems[0];
@@ -501,17 +544,19 @@ export function useCostumeCheckout(
         prev.map((item) => {
           if (item.uid !== uid) return item;
           const next = { ...item, ...patch };
-          const targetAla = resolveAla(next.alaId);
-          if (!targetAla.availableSizes.includes(next.size)) {
-            next.size = targetAla.availableSizes.includes('M')
-              ? 'M'
-              : targetAla.availableSizes[0];
+          const targetAla = resolveAla(next.alaId, alas);
+          const alaChanged = patch.alaId !== undefined && patch.alaId !== item.alaId;
+          if (
+            !targetAla.availableSizes.includes(next.size) ||
+            (alaChanged && patch.size === undefined && (targetAla.stockBySize[next.size] ?? 0) <= 0)
+          ) {
+            next.size = pickDefaultAvailableSize(targetAla);
           }
           return next;
         }),
       );
     },
-    [resetIdempotencyKey],
+    [alas, resetIdempotencyKey],
   );
 
   const handleAddCartItem = useCallback(() => {
@@ -519,18 +564,21 @@ export function useCostumeCheckout(
     setCartItems((prev) => {
       if (prev.length >= MAX_COSTUMES_PER_ORDER) return prev;
       const lastItem = prev[prev.length - 1];
+      const targetAla = lastItem
+        ? resolveAla(lastItem.alaId, alas)
+        : pickFirstAvailableAla(alas);
       return [
         ...prev,
         {
           uid: newUid,
-          alaId: lastItem ? lastItem.alaId : ALAS_2027[0].id,
-          size: 'M',
+          alaId: targetAla.id,
+          size: pickDefaultAvailableSize(targetAla),
           participantName: '',
         },
       ];
     });
     resetIdempotencyKey();
-  }, [resetIdempotencyKey]);
+  }, [alas, resetIdempotencyKey]);
 
   const handleRemoveCartItem = useCallback(
     (uid: string) => {
