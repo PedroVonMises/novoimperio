@@ -218,7 +218,7 @@ function AppContent() {
 
       {/* Persistent Large Accessible WhatsApp Button (Option A: #0E7A40 + Anti-Scam Assistance Sheet) */}
       <BackToTopFloat suppressed={anyModalOpen} />
-      <WhatsAppFloat suppressed={anyModalOpen} contextAlaId={checkoutAlaId} />
+      <WhatsAppFloat suppressed={anyModalOpen} />
 
       <SkeletonScreen />
 
