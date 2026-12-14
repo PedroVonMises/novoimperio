@@ -16,6 +16,7 @@ import {
 } from '../../data/alas';
 
 interface AlasShowcaseSectionProps {
+  alas?: readonly AlaItem[];
   onInspectAla: (ala: AlaItem) => void;
   onReserveAla: (alaId: string) => void;
 }
@@ -59,6 +60,7 @@ function useIsSeniorMode(): boolean {
 }
 
 export function AlasShowcaseSection({
+  alas = ALAS_2027,
   onInspectAla,
   onReserveAla,
 }: AlasShowcaseSectionProps) {
@@ -83,8 +85,8 @@ export function AlasShowcaseSection({
   }, [staticCountdown]);
 
   let filteredAlas: AlaItem[] = availableOnly
-    ? ALAS_2027.filter((ala) => getTotalRemaining(ala) > 0)
-    : [...ALAS_2027];
+    ? alas.filter((ala) => getTotalRemaining(ala) > 0)
+    : [...alas];
   const alaNumber = (ala: AlaItem) => Number(ala.code.replace(/\D/g, '')) || 0;
   const isSoldOut = (ala: AlaItem) => getTotalRemaining(ala) <= 0;
   if (availableOnly) {

@@ -14,6 +14,7 @@ import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives
 import { SkeletonScreen } from './components/ui/SkeletonScreen';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
+import { useLiveCatalogStock } from './hooks/useLiveCatalogStock';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import type { EditorialHighlight } from './data/news';
 import { getCheckoutSession, trackCheckoutEvent } from './utils/referral';
@@ -56,6 +57,7 @@ function AppContent() {
     toggleHighContrastLight,
   } = useSeniorMode();
   const { theme, setTheme, toggleTheme } = useTheme();
+  const { alas, refreshStock } = useLiveCatalogStock();
 
   // Mutual exclusion: dark theme and high-contrast senior light cannot coexist.
   useEffect(() => {
@@ -143,13 +145,16 @@ function AppContent() {
     document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  const handleInspectAla = useCallback((ala: AlaItem) => {
-    trackCheckoutEvent('ala_detail_view', { alaId: ala.id, alaCode: ala.code });
-    const allAlaItems = ALAS_2027.map(alaToInspectItem);
-    const idx = Math.max(0, ALAS_2027.findIndex((item) => item.id === ala.id));
-    setLightboxItems(allAlaItems);
-    setLightboxIndex(idx);
-  }, []);
+  const handleInspectAla = useCallback(
+    (ala: AlaItem) => {
+      trackCheckoutEvent('ala_detail_view', { alaId: ala.id, alaCode: ala.code });
+      const allAlaItems = alas.map(alaToInspectItem);
+      const idx = Math.max(0, alas.findIndex((item) => item.id === ala.id));
+      setLightboxItems(allAlaItems);
+      setLightboxIndex(idx);
+    },
+    [alas],
+  );
 
   const handleInspectSingle = useCallback((item: GalleryInspectItem) => {
     setLightboxItems([item]);
@@ -187,6 +192,7 @@ function AppContent() {
         <FestiveMarquee />
 
         <AlasShowcaseSection
+          alas={alas}
           onInspectAla={handleInspectAla}
           onReserveAla={(alaId) => openCheckout(alaId)}
         />
@@ -219,6 +225,7 @@ function AppContent() {
       <Suspense fallback={null}>
         {lightboxIndex >= 0 && (
           <CostumeLightbox
+            alas={alas}
             items={lightboxItems}
             currentIndex={lightboxIndex}
             onChangeIndex={setLightboxIndex}
@@ -230,8 +237,12 @@ function AppContent() {
         {checkoutOpen && (
           <CostumeCheckoutModal
             isOpen={checkoutOpen}
+            alas={alas}
             initialAlaId={checkoutAlaId}
             initialProtocol={checkoutProtocol}
+            onStockChanged={() => {
+              void refreshStock();
+            }}
             onClose={() => {
               setCheckoutOpen(false);
               setCheckoutProtocol(undefined);

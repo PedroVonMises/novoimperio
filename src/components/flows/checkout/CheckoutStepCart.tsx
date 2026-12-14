@@ -1,11 +1,12 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '../../ui/ActionButton';
-import { ALAS_2027, formatBrl } from '../../../data/alas';
+import { ALAS_2027, formatBrl, getTotalRemaining, type AlaItem } from '../../../data/alas';
 import { resolveAla, type CartItemEntry } from '../../../hooks/useCostumeCheckout';
 import type { VoucherCostumeItem } from '../WithdrawalVoucher';
 import { CheckoutCouponField, type CouponFeedback } from './CheckoutCouponField';
 
 interface CheckoutStepCartProps {
+  alas?: readonly AlaItem[];
   cartItems: readonly CartItemEntry[];
   resolvedItems: readonly VoucherCostumeItem[];
   totalQuantity: number;
@@ -25,6 +26,7 @@ interface CheckoutStepCartProps {
 }
 
 export function CheckoutStepCart({
+  alas = ALAS_2027,
   cartItems,
   resolvedItems,
   totalQuantity,
@@ -45,7 +47,7 @@ export function CheckoutStepCart({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {cartItems.map((entry, idx) => {
-        const entryAla = resolveAla(entry.alaId);
+        const entryAla = resolveAla(entry.alaId, alas);
         const entryLabelId = `checkout-ala-${entry.uid}`;
         const participantInputId = `checkout-participant-${entry.uid}`;
 
@@ -80,11 +82,19 @@ export function CheckoutStepCart({
                 value={entry.alaId}
                 onChange={(e) => onUpdateItem(entry.uid, { alaId: e.target.value })}
               >
-                {ALAS_2027.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.code} - {item.title} ({formatBrl(item.priceBrl)})
-                  </option>
-                ))}
+                {alas.map((item) => {
+                  const isItemSoldOut = getTotalRemaining(item) <= 0;
+                  return (
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      disabled={isItemSoldOut && item.id !== entry.alaId}
+                    >
+                      {item.code} - {item.title} ({formatBrl(item.priceBrl)})
+                      {isItemSoldOut ? ' (Esgotado)' : ''}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -99,17 +109,29 @@ export function CheckoutStepCart({
                 role="group"
                 aria-label={`Tamanhos da fantasia ${idx + 1}`}
               >
-                {entryAla.availableSizes.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="size-tile"
-                    aria-pressed={entry.size === s}
-                    onClick={() => onUpdateItem(entry.uid, { size: s })}
-                  >
-                    {s}
-                  </button>
-                ))}
+                {entryAla.availableSizes.map((s) => {
+                  const sizeRemaining = entryAla.stockBySize[s] ?? 0;
+                  const isSizeSoldOut = sizeRemaining <= 0;
+                  const titleText = isSizeSoldOut
+                    ? `Tamanho ${s} — Esgotado`
+                    : sizeRemaining === 1
+                      ? `Tamanho ${s} — 1 vaga disponível`
+                      : `Tamanho ${s} — ${sizeRemaining} vagas disponíveis`;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      className="size-tile"
+                      aria-pressed={entry.size === s}
+                      disabled={isSizeSoldOut}
+                      title={titleText}
+                      aria-label={isSizeSoldOut ? `Tamanho ${s} — Esgotado` : undefined}
+                      onClick={() => onUpdateItem(entry.uid, { size: s })}
+                    >
+                      {s}
+                    </button>
+                  );
+                })}
               </div>
 
             </div>
