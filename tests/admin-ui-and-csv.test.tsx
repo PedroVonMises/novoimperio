@@ -1,0 +1,423 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { AdminApp } from '../src/admin/AdminApp';
+import { buildOrdersCsv, sanitizeCsvCell } from '../src/admin/csvExport';
+import type { AdminOrderDto, AdminOrdersResponseDto } from '../src/admin/types';
+
+vi.mock('motion/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('motion/react')>();
+  return { ...actual, useReducedMotion: () => true };
+});
+
+function createSampleOrder(overrides: Partial<AdminOrderDto> = {}): AdminOrderDto {
+  return {
+    orderId: 'NI-2027-ORD-01',
+    protocol: 'NI-2027-A1B2',
+    provider: 'asaas',
+    providerChargeId: 'pay_0001',
+    method: 'PIX',
+    status: 'PAID',
+    amountBrl: 380,
+    subtotalBrl: 400,
+    discountBrl: 20,
+    couponCode: 'IMPERIO20',
+    totalQuantity: 2,
+    items: [
+      {
+        alaId: 'migrantes-da-esperanca',
+        code: 'ALA 03',
+        title: 'Migrantes da Esperança',
+        size: 'G',
+        quantity: 2,
+        unitPriceBrl: 200,
+        subtotalBrl: 400,
+        participantName: 'Mariana Costa',
+      },
+    ],
+    buyer: {
+      name: 'Maria Helena Santos',
+      cpf: '52998224725',
+      cpfFormatted: '529.982.247-25',
+      cpfMasked: '***.***.247-25',
+      whatsapp: '27998887766',
+      email: 'maria@exemplo.com.br',
+    },
+    referralCode: 'CARATOIRA',
+    description: '2x ALA 03 Migrantes da Esperança [G]',
+    createdAt: '2026-12-14T15:30:00.000Z',
+    updatedAt: '2026-12-14T15:35:00.000Z',
+    paidAt: '2026-12-14T15:35:00.000Z',
+    ...overrides,
+  };
+}
+
+function createSampleOrdersReport(): AdminOrdersResponseDto {
+  const order1 = createSampleOrder();
+  const order2 = createSampleOrder({
+    orderId: 'NI-2027-ORD-02',
+    protocol: 'NI-2027-C3D4',
+    provider: 'quadra',
+    providerChargeId: 'cash_NI-2027-C3D4',
+    method: 'CASH',
+    status: 'RESERVED',
+    amountBrl: 200,
+    subtotalBrl: 200,
+    discountBrl: 0,
+    couponCode: undefined,
+    totalQuantity: 1,
+    items: [
+      {
+        alaId: 'construindo-pontes',
+        code: 'ALA 04',
+        title: 'Construindo Pontes',
+        size: 'M',
+        quantity: 1,
+        unitPriceBrl: 200,
+        subtotalBrl: 200,
+        participantName: 'Carlos Eduardo',
+      },
+    ],
+    buyer: {
+      name: 'Carlos Eduardo Lima',
+      cpf: '11144477735',
+      cpfFormatted: '111.444.777-35',
+      cpfMasked: '***.***.777-35',
+      whatsapp: '27991112222',
+    },
+    paidAt: undefined,
+  });
+
+  return {
+    generatedAt: '2026-12-14T16:00:00.000Z',
+    storageMode: 'redis',
+    summary: {
+      totalOrders: 2,
+      filteredOrders: 2,
+      activeOrders: 2,
+      paidOrders: 1,
+      reservedOrders: 1,
+      pendingOrders: 0,
+      overdueOrders: 0,
+      cancelledOrders: 0,
+      totalCostumesActive: 3,
+      paidCostumes: 2,
+      reservedCostumes: 1,
+      pendingCostumes: 0,
+      confirmedRevenueBrl: 380,
+      reservedRevenueBrl: 200,
+      pendingRevenueBrl: 0,
+      cancelledAmountBrl: 0,
+      totalDiscountBrl: 20,
+      couponsUsedCount: 1,
+      averageTicketBrl: 290,
+      conversionPaidRate: 50,
+    },
+    byPaymentMethod: [
+      {
+        method: 'PIX',
+        label: 'Pix',
+        orderCount: 1,
+        costumeCount: 2,
+        confirmedRevenueBrl: 380,
+        expectedRevenueBrl: 0,
+        totalRevenueBrl: 380,
+        sharePercent: 65.5,
+      },
+      {
+        method: 'CREDIT_CARD',
+        label: 'Cartão de Crédito',
+        orderCount: 0,
+        costumeCount: 0,
+        confirmedRevenueBrl: 0,
+        expectedRevenueBrl: 0,
+        totalRevenueBrl: 0,
+        sharePercent: 0,
+      },
+      {
+        method: 'CASH',
+        label: 'Dinheiro (na Quadra)',
+        orderCount: 1,
+        costumeCount: 1,
+        confirmedRevenueBrl: 0,
+        expectedRevenueBrl: 200,
+        totalRevenueBrl: 200,
+        sharePercent: 34.5,
+      },
+    ],
+    byStatus: [
+      { status: 'PAID', label: 'Pago', orderCount: 1, costumeCount: 2, amountBrl: 380, sharePercent: 50 },
+      { status: 'RESERVED', label: 'Reservado (Quadra)', orderCount: 1, costumeCount: 1, amountBrl: 200, sharePercent: 50 },
+      { status: 'PENDING', label: 'Pendente', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
+      { status: 'OVERDUE', label: 'Vencido', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
+      { status: 'CANCELLED', label: 'Cancelado', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
+    ],
+    byAla: [
+      {
+        alaId: 'migrantes-da-esperanca',
+        code: 'ALA 03',
+        title: 'Migrantes da Esperança',
+        unitPriceBrl: 200,
+        isActive: true,
+        paidUnits: 2,
+        reservedUnits: 0,
+        pendingUnits: 0,
+        cancelledUnits: 0,
+        confirmedRevenueBrl: 380,
+        reservedRevenueBrl: 0,
+        stockAvailable: 38,
+        stockReserved: 0,
+        stockTotalRemaining: 38,
+        sizeBreakdown: { G: 2 },
+      },
+      {
+        alaId: 'construindo-pontes',
+        code: 'ALA 04',
+        title: 'Construindo Pontes',
+        unitPriceBrl: 200,
+        isActive: true,
+        paidUnits: 0,
+        reservedUnits: 1,
+        pendingUnits: 0,
+        cancelledUnits: 0,
+        confirmedRevenueBrl: 0,
+        reservedRevenueBrl: 200,
+        stockAvailable: 39,
+        stockReserved: 1,
+        stockTotalRemaining: 40,
+        sizeBreakdown: { M: 1 },
+      },
+    ],
+    dailySales: [
+      {
+        date: '2026-12-14',
+        orderCount: 2,
+        costumeCount: 3,
+        confirmedRevenueBrl: 380,
+        reservedRevenueBrl: 200,
+        pendingRevenueBrl: 0,
+      },
+    ],
+    orders: [order1, order2],
+  };
+}
+
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...headers },
+  });
+}
+
+describe('csvExport sanitization and formatting', () => {
+  it('neutralizes CSV Formula Injection payloads and escapes RFC-4180 delimiters', () => {
+    expect(sanitizeCsvCell('=SUM(A1:A5)')).toBe("'=SUM(A1:A5)");
+    expect(sanitizeCsvCell('+cmd|/C calc')).toBe("'+cmd|/C calc");
+    expect(sanitizeCsvCell('-1+1')).toBe("'-1+1");
+    expect(sanitizeCsvCell('@evil')).toBe("'@evil");
+    expect(sanitizeCsvCell('\tfoo')).toBe("'\tfoo");
+    expect(sanitizeCsvCell('\rbar')).toBe(`"'\rbar"`);
+    expect(sanitizeCsvCell('Nome, "Apelido"')).toBe('"Nome, ""Apelido"""');
+  });
+
+  it('includes UTF-8 BOM and respects maskCpf: true vs maskCpf: false', () => {
+    const evilOrder = createSampleOrder({
+      buyer: {
+        name: '=HYPERLINK("http://evil.test","Click")',
+        cpf: '52998224725',
+        cpfFormatted: '529.982.247-25',
+        cpfMasked: '***.***.247-25',
+      },
+    });
+
+    const maskedCsv = buildOrdersCsv([evilOrder], { maskCpf: true });
+    expect(maskedCsv.startsWith('\uFEFF')).toBe(true);
+    expect(maskedCsv).toContain('***.***.247-25');
+    expect(maskedCsv).not.toContain('529.982.247-25');
+    expect(maskedCsv).toContain(`"'=HYPERLINK(""http://evil.test"",""Click"")"`);
+
+    const unmaskedCsv = buildOrdersCsv([evilOrder], { maskCpf: false });
+    expect(unmaskedCsv.startsWith('\uFEFF')).toBe(true);
+    expect(unmaskedCsv).toContain('529.982.247-25');
+    expect(unmaskedCsv).not.toContain('***.***.247-25');
+  });
+});
+
+describe('AdminApp login gate, error states, dashboard & logout flow', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    class MockIntersectionObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = vi.fn(() => []);
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [0];
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('shows login gate on 401 and displays 503 unavailability notice when server is unconfigured', async () => {
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse({ authenticated: false, error: 'ADMIN_API_KEY ausente' }, 503),
+    ) as unknown as typeof fetch;
+
+    render(<AdminApp />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/ADMIN_API_KEY/i);
+    expect(screen.getByRole('button', { name: /Entrar no Painel/i })).toBeDisabled();
+  });
+
+  it('displays backend 403 operator error message and 429 lockout countdown', async () => {
+    let postAttempt = 0;
+    globalThis.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') {
+        return jsonResponse({ authenticated: false }, 401);
+      }
+      postAttempt += 1;
+      if (postAttempt === 1) {
+        return jsonResponse(
+          {
+            authenticated: false,
+            error: 'Operador nao autorizado para acesso ao painel administrativo.',
+          },
+          403,
+        );
+      }
+      return jsonResponse(
+        {
+          error: 'Acesso temporariamente bloqueado.',
+          retryAfterSeconds: 45,
+        },
+        429,
+        { 'Retry-After': '45' },
+      );
+    }) as unknown as typeof fetch;
+
+    render(<AdminApp />);
+
+    const keyInput = await screen.findByLabelText(/Chave de Acesso Administrativa/i);
+    fireEvent.change(keyInput, { target: { value: 'MinhaChaveSuperSecreta123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Entrar no Painel/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Operador nao autorizado para acesso ao painel administrativo/i,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Entrar no Painel/i }));
+    const lockoutAlert = await screen.findByRole('alert');
+    expect(lockoutAlert).toHaveTextContent(/45s/i);
+    expect(screen.getByRole('button', { name: /Aguarde 45s/i })).toBeDisabled();
+  });
+
+  it('logs in without storing key, renders KPIs/charts/table, toggles CPF mask, expands details, and logs out via DELETE', async () => {
+    const report = createSampleOrdersReport();
+    let deleteCalled = false;
+
+    globalThis.fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
+      const target = String(url);
+      const method = init?.method ?? 'GET';
+
+      if (target.startsWith('/api/admin/auth')) {
+        if (method === 'GET') {
+          return jsonResponse({ authenticated: false }, 401);
+        }
+        if (method === 'POST') {
+          return jsonResponse({
+            authenticated: true,
+            operator: 'Diretoria Financeira',
+            expiresAt: '2026-12-14T18:00:00.000Z',
+          });
+        }
+        if (method === 'DELETE') {
+          deleteCalled = true;
+          return jsonResponse({ authenticated: false });
+        }
+      }
+
+      if (target.startsWith('/api/admin/orders')) {
+        return jsonResponse(report);
+      }
+
+      return jsonResponse({ error: 'Not found' }, 404);
+    }) as unknown as typeof fetch;
+
+    render(<AdminApp />);
+
+    const secretKey = 'ChaveAdministrativaUltraSecreta2027!';
+    const opInput = await screen.findByLabelText(/Operador/i);
+    const keyInput = screen.getByLabelText(/Chave de Acesso Administrativa/i);
+    fireEvent.change(opInput, { target: { value: 'Diretoria Financeira' } });
+    fireEvent.change(keyInput, { target: { value: secretKey } });
+    fireEvent.click(screen.getByRole('button', { name: /Entrar no Painel/i }));
+
+    // Dashboard rendered with 4 KPIs, charts, and orders table
+    expect(await screen.findByRole('heading', { name: /Pedidos de Fantasias 2027/i })).toBeInTheDocument();
+    expect(await screen.findByText('Receita Confirmada')).toBeInTheDocument();
+    expect(screen.getByText('Pedidos Ativos / Pagos')).toBeInTheDocument();
+    expect(screen.getByText('Fantasias Vendidas / Reservadas')).toBeInTheDocument();
+    expect(screen.getByText(/Ticket Médio/i)).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { name: /Por Forma de Pagamento/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Por Status do Pedido/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Evolução Diária de Vendas/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Desempenho & Estoque por Ala/i })).toBeInTheDocument();
+
+    // Never persisted accessKey in localStorage or sessionStorage
+    expect(JSON.stringify(localStorage)).not.toContain(secretKey);
+    expect(JSON.stringify(sessionStorage)).not.toContain(secretKey);
+
+    // Buyer name and unmasked formatted CPF visible
+    expect(screen.getByText('Maria Helena Santos')).toBeInTheDocument();
+    expect(screen.getByText('529.982.247-25')).toBeInTheDocument();
+    expect(screen.getByText('111.444.777-35')).toBeInTheDocument();
+
+    // Toggle "Ocultar CPFs" flips aria-pressed and masks all CPFs
+    const cpfToggle = screen.getByRole('button', { name: /Ocultar CPFs/i });
+    expect(cpfToggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(cpfToggle);
+    expect(cpfToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('***.***.247-25')).toBeInTheDocument();
+    expect(screen.getByText('***.***.777-35')).toBeInTheDocument();
+    expect(screen.queryByText('529.982.247-25')).not.toBeInTheDocument();
+
+    // Expand order row details
+    const detailButtons = screen.getAllByRole('button', { name: /Detalhes/i });
+    expect(detailButtons[0]).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(detailButtons[0]);
+    expect(detailButtons[0]).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/Componente: Mariana Costa/i)).toBeInTheDocument();
+
+    // Logout calls DELETE /api/admin/auth and returns to login gate
+    fireEvent.click(screen.getByRole('button', { name: /^Sair$/i }));
+    await waitFor(() => {
+      expect(deleteCalled).toBe(true);
+      expect(screen.getByRole('heading', { name: /Painel Administrativo de Pedidos/i })).toBeInTheDocument();
+    });
+  });
+});
