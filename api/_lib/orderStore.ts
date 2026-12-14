@@ -14,6 +14,13 @@ export interface StoredCartItem {
   participantName?: string;
 }
 
+export interface StoredOrderBuyer {
+  name: string;
+  cpf: string;
+  whatsapp?: string;
+  email?: string;
+}
+
 export interface OrderRecord {
   orderId: string;
   protocol: string;
@@ -27,6 +34,7 @@ export interface OrderRecord {
   discountBrl?: number;
   couponCode?: string;
   items: StoredCartItem[];
+  buyer?: StoredOrderBuyer;
   referralCode?: string;
   sessionId?: string;
   leadHash?: string;
@@ -82,10 +90,13 @@ interface PathLike {
 }
 
 const STORE_KEY = '__niDurableOrderStore2027';
-const ORDER_TTL_SECONDS = 180 * 86_400; // 180 days (covers pre-sale through Carnival pickup)
+const ORDERS_INDEX_KEY = 'ni:orders:index';
+const ORDER_TTL_SECONDS = 180 * 86_400; // 180 days (15552000s, covers pre-sale through Carnival pickup)
 const IDEMPOTENCY_TTL_SECONDS = 86_400; // 24 hours
 const IDEMPOTENCY_LOCK_SECONDS = 60;
 const MAX_LOCAL_ORDERS = 2000;
+const MAX_SCAN_ITERATIONS = 25;
+const MGET_BATCH_SIZE = 100;
 
 function orderKey(orderId: string): string {
   return `ni:order:${orderId}`;
@@ -226,8 +237,12 @@ export async function saveOrderRecord(record: OrderRecord): Promise<void> {
   assertDurableStorageReady();
 
   if (hasRedisConfig()) {
+    const parsedCreated = Date.parse(record.createdAt);
+    const createdMs = Number.isFinite(parsedCreated) ? parsedCreated : Date.now();
     const commands: Array<Array<string | number>> = [
       ['SET', orderKey(record.orderId), JSON.stringify(record), 'EX', ORDER_TTL_SECONDS],
+      ['ZADD', ORDERS_INDEX_KEY, createdMs, record.orderId],
+      ['EXPIRE', ORDERS_INDEX_KEY, ORDER_TTL_SECONDS],
     ];
     if (record.providerChargeId) {
       commands.push([
@@ -303,6 +318,88 @@ export async function getOrderRecord(id: string): Promise<OrderRecord | undefine
   if (direct) return direct;
   const mappedOrderId = store.byChargeId.get(id);
   return mappedOrderId ? store.byOrderId.get(mappedOrderId) : undefined;
+}
+
+function compareOrdersNewestFirst(a: OrderRecord, b: OrderRecord): number {
+  const aMs = Date.parse(a.createdAt);
+  const bMs = Date.parse(b.createdAt);
+  const safeA = Number.isFinite(aMs) ? aMs : 0;
+  const safeB = Number.isFinite(bMs) ? bMs : 0;
+  if (safeB !== safeA) return safeB - safeA;
+  return b.orderId.localeCompare(a.orderId);
+}
+
+/**
+ * Lists stored orders sorted from newest to oldest.
+ * In Redis mode, combines the ZSET index (ni:orders:index) with a bounded SCAN
+ * (max 25 iterations) to discover legacy pre-index orders, fetching via MGET batches of 100.
+ */
+export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> {
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(5000, Math.trunc(limit))) : 2000;
+
+  if (hasRedisConfig()) {
+    const orderIdSet = new Set<string>();
+
+    const indexedRes = await redisCommand(['ZREVRANGE', ORDERS_INDEX_KEY, 0, safeLimit - 1]);
+    if (indexedRes.ok && Array.isArray(indexedRes.result)) {
+      for (const id of indexedRes.result) {
+        if (typeof id === 'string' && id.length > 0) {
+          orderIdSet.add(id);
+        }
+      }
+    }
+
+    let cursor = '0';
+    for (let iter = 0; iter < MAX_SCAN_ITERATIONS; iter += 1) {
+      const scanRes = await redisCommand(['SCAN', cursor, 'MATCH', 'ni:order:*', 'COUNT', 200]);
+      if (!scanRes.ok || !Array.isArray(scanRes.result) || scanRes.result.length < 2) {
+        break;
+      }
+
+      const nextCursor = String(scanRes.result[0] ?? '0');
+      const scannedKeys = Array.isArray(scanRes.result[1]) ? scanRes.result[1] : [];
+
+      for (const rawKey of scannedKeys) {
+        if (typeof rawKey !== 'string') continue;
+        if (!rawKey.startsWith('ni:order:') || rawKey.startsWith('ni:order_charge:')) continue;
+        const extractedId = rawKey.slice('ni:order:'.length);
+        if (extractedId.length > 0) {
+          orderIdSet.add(extractedId);
+        }
+      }
+
+      cursor = nextCursor;
+      if (cursor === '0' || orderIdSet.size >= safeLimit * 2) {
+        break;
+      }
+    }
+
+    const keys = [...orderIdSet].map((id) => orderKey(id));
+    const ordersById = new Map<string, OrderRecord>();
+
+    for (let i = 0; i < keys.length; i += MGET_BATCH_SIZE) {
+      const batch = keys.slice(i, i + MGET_BATCH_SIZE);
+      const batchRes = await redisCommand(['MGET', ...batch]);
+      if (!batchRes.ok || !Array.isArray(batchRes.result)) continue;
+
+      for (const raw of batchRes.result) {
+        if (typeof raw !== 'string') continue;
+        try {
+          const parsed = JSON.parse(raw) as OrderRecord;
+          if (parsed && typeof parsed.orderId === 'string') {
+            ordersById.set(parsed.orderId, parsed);
+          }
+        } catch {
+          // Skip malformed entries safely
+        }
+      }
+    }
+
+    return [...ordersById.values()].sort(compareOrdersNewestFirst).slice(0, safeLimit);
+  }
+
+  const store = await ensureLocalLoaded();
+  return [...store.byOrderId.values()].sort(compareOrdersNewestFirst).slice(0, safeLimit);
 }
 
 /**

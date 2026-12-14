@@ -1,0 +1,161 @@
+import type {
+  AdminOrdersQuery,
+  AdminOrdersResponseDto,
+  AdminSessionState,
+} from './types';
+
+interface ApiErrorPayload {
+  error?: string;
+  retryAfterSeconds?: number;
+}
+
+export class AdminApiError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds?: number;
+
+  constructor(message: string, status: number, retryAfterSeconds?: number) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+function parseRetryAfter(response: Response, payload: ApiErrorPayload | null): number | undefined {
+  if (typeof payload?.retryAfterSeconds === 'number' && Number.isFinite(payload.retryAfterSeconds)) {
+    return Math.max(0, Math.ceil(payload.retryAfterSeconds));
+  }
+  const header = response.headers.get('Retry-After');
+  if (!header) return undefined;
+  const parsed = Number.parseInt(header, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+async function readJsonSafe<T>(response: Response): Promise<T | null> {
+  try {
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function handleApiResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
+  const payload = await readJsonSafe<T & ApiErrorPayload>(response);
+  if (!response.ok) {
+    const message =
+      typeof payload?.error === 'string' && payload.error.trim().length > 0
+        ? payload.error
+        : fallbackMessage;
+    throw new AdminApiError(message, response.status, parseRetryAfter(response, payload));
+  }
+  if (!payload) {
+    throw new AdminApiError(fallbackMessage, response.status);
+  }
+  return payload;
+}
+
+export async function checkAdminSession(): Promise<AdminSessionState> {
+  const response = await fetch('/api/admin/auth', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+    },
+  });
+
+  if (response.status === 401) {
+    return {
+      authenticated: false,
+      operator: '',
+      expiresAt: '',
+    };
+  }
+
+  return handleApiResponse<AdminSessionState>(
+    response,
+    'Não foi possível verificar a sessão administrativa.',
+  );
+}
+
+export interface AdminLoginInput {
+  accessKey: string;
+  operator?: string;
+}
+
+export async function loginAdmin({
+  accessKey,
+  operator,
+}: AdminLoginInput): Promise<AdminSessionState> {
+  const body: { accessKey: string; operator?: string } = {
+    accessKey,
+  };
+  const trimmedOperator = operator?.trim();
+  if (trimmedOperator) {
+    body.operator = trimmedOperator;
+  }
+
+  const response = await fetch('/api/admin/auth', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+
+  return handleApiResponse<AdminSessionState>(
+    response,
+    'Não foi possível autenticar no painel administrativo.',
+  );
+}
+
+export async function logoutAdmin(): Promise<void> {
+  const response = await fetch('/api/admin/auth', {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok && response.status !== 401) {
+    await handleApiResponse<{ authenticated: boolean }>(
+      response,
+      'Não foi possível encerrar a sessão administrativa.',
+    );
+  }
+}
+
+export async function fetchAdminOrders(
+  query: AdminOrdersQuery = {},
+): Promise<AdminOrdersResponseDto> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.method) params.set('method', query.method);
+  if (query.alaId) params.set('alaId', query.alaId);
+  if (query.search?.trim()) params.set('search', query.search.trim());
+  if (query.from) params.set('from', query.from);
+  if (query.to) params.set('to', query.to);
+  if (query.sort) params.set('sort', query.sort);
+
+  const qs = params.toString();
+  const url = qs ? `/api/admin/orders?${qs}` : '/api/admin/orders';
+
+  const response = await fetch(url, {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+    },
+  });
+
+  return handleApiResponse<AdminOrdersResponseDto>(
+    response,
+    'Não foi possível carregar os pedidos de fantasias.',
+  );
+}
