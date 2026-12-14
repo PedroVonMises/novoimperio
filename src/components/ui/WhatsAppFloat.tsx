@@ -4,13 +4,10 @@ import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { ActionButton } from './ActionButton';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { buildWhatsAppUrl } from '../../data/placeholders';
-import { ALAS_2027, formatBrl } from '../../data/alas';
 
 interface WhatsAppFloatProps {
   /** Automatically hides floating corner pill when another full dialog is open (modals embed their own WhatsApp lifeline) */
   suppressed?: boolean;
-  /** Optional active Ala context so the pre-filled message automatically names the costume */
-  contextAlaId?: string;
 }
 
 export function WhatsAppIcon({ className = '' }: { className?: string }) {
@@ -26,7 +23,7 @@ export function WhatsAppIcon({ className = '' }: { className?: string }) {
   );
 }
 
-export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloatProps) {
+export function WhatsAppFloat({ suppressed = false }: WhatsAppFloatProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const floatRef = useRef<HTMLButtonElement>(null);
@@ -46,16 +43,11 @@ export function WhatsAppFloat({ suppressed = false, contextAlaId }: WhatsAppFloa
 
   if (suppressed && !sheetOpen) return null;
 
-  const contextAla = contextAlaId ? ALAS_2027.find((a) => a.id === contextAlaId) : undefined;
-
   const quickIntents = [
     {
-      label: contextAla
-        ? `Quero ajuda para comprar a ${contextAla.code} (${contextAla.title})`
-        : 'Quero ajuda para escolher e comprar minha fantasia 2027',
-      message: contextAla
-        ? `Olá, Família Imperiana! Estou no site oficial da Novo Império e gostaria de ajuda para comprar a fantasia ${contextAla.code} - ${contextAla.title} (${formatBrl(contextAla.priceBrl)}).`
-        : 'Olá, Família Imperiana! Estou no site oficial da Novo Império e preciso de ajuda para escolher e comprar minha fantasia para o Carnaval 2027.',
+      label: 'Quero ajuda para escolher qual Ala devo comprar',
+      message:
+        'Olá, Família Imperiana! Estou no site oficial da Novo Império e preciso de ajuda para escolher qual Ala devo comprar para o Carnaval 2027.',
     },
     {
       label: 'Preciso de ajuda para pagar no Pix, Cartão ou Dinheiro',
