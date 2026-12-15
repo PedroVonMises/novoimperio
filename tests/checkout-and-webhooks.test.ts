@@ -1607,7 +1607,7 @@ describe('checkout create, status, and webhook security', () => {
     }
   });
 
-  it('permite compra da Ala Amigos do Império com x-magic-token válido em Pix, Cartão 3x, Dinheiro e cupom DESCONTO50 em todas as alas', async () => {
+  it('permite compra da Ala Amigos do Império com x-magic-token válido em Pix, Cartão 3x, Dinheiro e aplica cupom DESCONTO25 (25%) apenas nas alas numeradas', async () => {
     const asaasPayloads: Array<Record<string, unknown>> = [];
     let paymentSeq = 0;
 
@@ -1727,38 +1727,38 @@ describe('checkout create, status, and webhook security', () => {
     expect(cashBody.amountBrl).toBe(180);
     expect(cashBody.method).toBe('CASH');
 
-    // 4) DESCONTO50 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 400 e não chama gateway
-    const callsBeforeAmigosDesc50 = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
-    const amigosDesc50Res = createMockRes();
+    // 4) DESCONTO25 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 400 e não chama gateway
+    const callsBeforeAmigosDesc25 = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    const amigosDesc25Res = createMockRes();
     await checkoutCreateHandler(
       {
         method: 'POST',
         headers: {
           'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN,
-          'idempotency-key': 'idem-amigos-desc50',
+          'idempotency-key': 'idem-amigos-desc25',
         },
         body: {
           alaId: 'amigos-do-imperio',
           size: 'G',
-          couponCode: ' desconto50 ',
+          couponCode: ' desconto25 ',
           paymentMethod: 'PIX',
           buyer: VALID_BUYER,
         },
       },
-      amigosDesc50Res,
+      amigosDesc25Res,
     );
-    expect(amigosDesc50Res.statusCode).toBe(400);
-    expect(JSON.stringify(amigosDesc50Res.body)).toContain('Amigos do Império');
+    expect(amigosDesc25Res.statusCode).toBe(400);
+    expect(JSON.stringify(amigosDesc25Res.body)).toContain('Amigos do Império');
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
-      callsBeforeAmigosDesc50,
+      callsBeforeAmigosDesc25,
     );
 
-    // 5) DESCONTO50 em ala numerada -> R$ 200 - R$ 50 = R$ 150
-    const numberedDesc50Res = createMockRes();
+    // 5) Cupom antigo DESCONTO50 rejeitado com 400
+    const oldDesc50Res = createMockRes();
     await checkoutCreateHandler(
       {
         method: 'POST',
-        headers: { 'idempotency-key': 'idem-olodum-desc50' },
+        headers: { 'idempotency-key': 'idem-olodum-desc50-old' },
         body: {
           alaId: 'olodum',
           size: 'M',
@@ -1767,18 +1767,67 @@ describe('checkout create, status, and webhook security', () => {
           buyer: VALID_BUYER,
         },
       },
-      numberedDesc50Res,
+      oldDesc50Res,
     );
-    expect(numberedDesc50Res.statusCode).toBe(200);
-    const numberedDesc50Body = numberedDesc50Res.body as {
+    expect(oldDesc50Res.statusCode).toBe(400);
+    expect(JSON.stringify(oldDesc50Res.body)).toContain('inválido');
+
+    // 6) DESCONTO25 em 1 ala numerada -> 25% de R$ 200 = R$ 50 -> R$ 150
+    const numberedDesc25Res = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: { 'idempotency-key': 'idem-olodum-desc25' },
+        body: {
+          alaId: 'olodum',
+          size: 'M',
+          couponCode: 'DESCONTO25',
+          paymentMethod: 'CASH',
+          buyer: VALID_BUYER,
+        },
+      },
+      numberedDesc25Res,
+    );
+    expect(numberedDesc25Res.statusCode).toBe(200);
+    const numberedDesc25Body = numberedDesc25Res.body as {
       status: string;
       amountBrl: number;
       discountBrl: number;
       couponCode: string;
     };
-    expect(numberedDesc50Body.status).toBe('RESERVED');
-    expect(numberedDesc50Body.amountBrl).toBe(150);
-    expect(numberedDesc50Body.discountBrl).toBe(50);
-    expect(numberedDesc50Body.couponCode).toBe('DESCONTO50');
+    expect(numberedDesc25Body.status).toBe('RESERVED');
+    expect(numberedDesc25Body.amountBrl).toBe(150);
+    expect(numberedDesc25Body.discountBrl).toBe(50);
+    expect(numberedDesc25Body.couponCode).toBe('DESCONTO25');
+
+    // 7) DESCONTO25 em 2 alas numeradas -> 25% de R$ 400 = R$ 100 -> R$ 300
+    const multiDesc25Res = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: { 'idempotency-key': 'idem-multi-desc25' },
+        body: {
+          items: [
+            { alaId: 'olodum', size: 'G', quantity: 1 },
+            { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
+          ],
+          couponCode: 'desconto25',
+          paymentMethod: 'CASH',
+          buyer: VALID_BUYER,
+        },
+      },
+      multiDesc25Res,
+    );
+    expect(multiDesc25Res.statusCode).toBe(200);
+    const multiDesc25Body = multiDesc25Res.body as {
+      status: string;
+      amountBrl: number;
+      discountBrl: number;
+      couponCode: string;
+    };
+    expect(multiDesc25Body.status).toBe('RESERVED');
+    expect(multiDesc25Body.amountBrl).toBe(300);
+    expect(multiDesc25Body.discountBrl).toBe(100);
+    expect(multiDesc25Body.couponCode).toBe('DESCONTO25');
   });
 });
