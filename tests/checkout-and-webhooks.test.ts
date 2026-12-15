@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import checkoutCreateHandler from '../api/checkout/create.js';
+import magicAccessHandler from '../api/checkout/magic-access.js';
 import checkoutStatusHandler from '../api/checkout/status.js';
+import { DEFAULT_AMIGOS_MAGIC_TOKEN } from '../api/_lib/magicLink.js';
 import webhookPaymentHandler, { mapWebhookStatus } from '../api/webhooks/payment.js';
 import {
   asaasProvider,
@@ -1490,7 +1492,7 @@ describe('checkout create, status, and webhook security', () => {
     );
     expect(conflictRes.statusCode).toBe(409);
 
-    // Amigos do Império is temporarily disabled -> 400 and never calls gateway (with or without coupon)
+    // Amigos do Império without magic token -> 403 and never calls gateway
     const callsBeforeAmigos = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     const amigosRes = createMockRes();
     await checkoutCreateHandler(
@@ -1506,8 +1508,28 @@ describe('checkout create, status, and webhook security', () => {
       },
       amigosRes,
     );
-    expect(amigosRes.statusCode).toBe(400);
-    expect(JSON.stringify(amigosRes.body)).toContain('temporariamente indisponível');
+    expect(amigosRes.statusCode).toBe(403);
+    expect(JSON.stringify(amigosRes.body)).toContain('exclusivamente através do link oficial');
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
+
+    // Amigos do Império with valid magic token + OBRIGADO25 -> 400 rejecting coupon
+    const amigosCouponRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: { 'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN },
+        body: {
+          alaId: 'amigos-do-imperio',
+          size: 'M',
+          couponCode: 'OBRIGADO25',
+          paymentMethod: 'PIX',
+          buyer: VALID_BUYER,
+        },
+      },
+      amigosCouponRes,
+    );
+    expect(amigosCouponRes.statusCode).toBe(400);
+    expect(JSON.stringify(amigosCouponRes.body)).toContain('Amigos do Império');
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
 
     // CASH reservation with 2 numbered alas -> fixed R$ 25 off (400 -> 375)
@@ -1533,5 +1555,234 @@ describe('checkout create, status, and webhook security', () => {
     expect(cashBody.status).toBe('RESERVED');
     expect(cashBody.amountBrl).toBe(375);
     expect(cashBody.discountBrl).toBe(25);
+  });
+
+  it('valida POST /api/checkout/magic-access e respeita AMIGOS_MAGIC_LINK_TOKEN', async () => {
+    const getRes = createMockRes();
+    await magicAccessHandler({ method: 'GET', headers: {} }, getRes);
+    expect(getRes.statusCode).toBe(405);
+
+    const missingRes = createMockRes();
+    await magicAccessHandler({ method: 'POST', headers: {}, body: {} }, missingRes);
+    expect(missingRes.statusCode).toBe(403);
+
+    const wrongRes = createMockRes();
+    await magicAccessHandler(
+      { method: 'POST', headers: { 'x-magic-token': 'token-incorreto' }, body: {} },
+      wrongRes,
+    );
+    expect(wrongRes.statusCode).toBe(403);
+
+    const okRes = createMockRes();
+    await magicAccessHandler(
+      { method: 'POST', headers: { 'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN }, body: {} },
+      okRes,
+    );
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.body).toEqual({ ok: true, alaId: 'amigos-do-imperio' });
+
+    const prevToken = process.env.AMIGOS_MAGIC_LINK_TOKEN;
+    process.env.AMIGOS_MAGIC_LINK_TOKEN = 'custom-secret-token-2027';
+    try {
+      const oldDenied = createMockRes();
+      await magicAccessHandler(
+        { method: 'POST', headers: { 'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN }, body: {} },
+        oldDenied,
+      );
+      expect(oldDenied.statusCode).toBe(403);
+
+      const customOk = createMockRes();
+      await magicAccessHandler(
+        { method: 'POST', headers: { 'x-magic-token': 'custom-secret-token-2027' }, body: {} },
+        customOk,
+      );
+      expect(customOk.statusCode).toBe(200);
+      expect(customOk.body).toEqual({ ok: true, alaId: 'amigos-do-imperio' });
+    } finally {
+      if (prevToken === undefined) {
+        delete process.env.AMIGOS_MAGIC_LINK_TOKEN;
+      } else {
+        process.env.AMIGOS_MAGIC_LINK_TOKEN = prevToken;
+      }
+    }
+  });
+
+  it('permite compra da Ala Amigos do Império com x-magic-token válido em Pix, Cartão 3x, Dinheiro e cupom DESCONTO50 em todas as alas', async () => {
+    const asaasPayloads: Array<Record<string, unknown>> = [];
+    let paymentSeq = 0;
+
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/customers?')) {
+        return { ok: true, json: async () => ({ data: [{ id: 'cus_amigos_1' }] }) };
+      }
+      if (u.endsWith('/payments') && init?.method === 'POST') {
+        paymentSeq += 1;
+        const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
+        asaasPayloads.push(payload);
+        return {
+          ok: true,
+          json: async () => ({
+            id: `pay_amigos_${paymentSeq}`,
+            status: 'PENDING',
+            invoiceUrl: `https://sandbox.asaas.com/i/amigos_${paymentSeq}`,
+          }),
+        };
+      }
+      if (u.includes('/pixQrCode')) {
+        return {
+          ok: true,
+          json: async () => ({ payload: '000201PIXAMIGOS', encodedImage: 'QR_AMIGOS_B64' }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    }) as unknown as typeof fetch;
+
+    // 1) PIX (tamanho PP, R$ 180)
+    const pixRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {
+          'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN,
+          'idempotency-key': 'idem-amigos-pix',
+        },
+        body: {
+          alaId: 'amigos-do-imperio',
+          size: 'PP',
+          paymentMethod: 'PIX',
+          buyer: VALID_BUYER,
+        },
+      },
+      pixRes,
+    );
+    expect(pixRes.statusCode).toBe(200);
+    const pixBody = pixRes.body as {
+      amountBrl: number;
+      method: string;
+      pixPayload?: string;
+      checkoutUrl?: string;
+    };
+    expect(pixBody.amountBrl).toBe(180);
+    expect(pixBody.method).toBe('PIX');
+    expect(pixBody.pixPayload).toBe('000201PIXAMIGOS');
+    expect(pixBody.checkoutUrl).toBe('https://sandbox.asaas.com/i/amigos_1');
+    expect(asaasPayloads[0]).toMatchObject({ billingType: 'PIX', value: 180 });
+
+    // 2) CREDIT_CARD 3x (tamanho P, R$ 180)
+    const cardRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {
+          'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN,
+          'idempotency-key': 'idem-amigos-card',
+        },
+        body: {
+          alaId: 'amigos-do-imperio',
+          size: 'P',
+          paymentMethod: 'CREDIT_CARD',
+          installments: 3,
+          buyer: VALID_BUYER,
+        },
+      },
+      cardRes,
+    );
+    expect(cardRes.statusCode).toBe(200);
+    const cardBody = cardRes.body as {
+      amountBrl: number;
+      method: string;
+      checkoutUrl?: string;
+    };
+    expect(cardBody.amountBrl).toBe(180);
+    expect(cardBody.method).toBe('CREDIT_CARD');
+    expect(cardBody.checkoutUrl).toBe('https://sandbox.asaas.com/i/amigos_2');
+    expect(asaasPayloads[1]).toMatchObject({
+      billingType: 'CREDIT_CARD',
+      installmentCount: 3,
+      totalValue: 180,
+    });
+
+    // 3) CASH (tamanho M, R$ 180)
+    const cashRes = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {
+          'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN,
+          'idempotency-key': 'idem-amigos-cash',
+        },
+        body: {
+          alaId: 'amigos-do-imperio',
+          size: 'M',
+          paymentMethod: 'CASH',
+          buyer: VALID_BUYER,
+        },
+      },
+      cashRes,
+    );
+    expect(cashRes.statusCode).toBe(200);
+    const cashBody = cashRes.body as { status: string; amountBrl: number; method: string };
+    expect(cashBody.status).toBe('RESERVED');
+    expect(cashBody.amountBrl).toBe(180);
+    expect(cashBody.method).toBe('CASH');
+
+    // 4) DESCONTO50 na Ala Amigos do Império -> R$ 180 - R$ 50 = R$ 130
+    const amigosDesc50Res = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: {
+          'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN,
+          'idempotency-key': 'idem-amigos-desc50',
+        },
+        body: {
+          alaId: 'amigos-do-imperio',
+          size: 'G',
+          couponCode: ' desconto50 ',
+          paymentMethod: 'PIX',
+          buyer: VALID_BUYER,
+        },
+      },
+      amigosDesc50Res,
+    );
+    expect(amigosDesc50Res.statusCode).toBe(200);
+    const amigosDesc50Body = amigosDesc50Res.body as {
+      amountBrl: number;
+      discountBrl: number;
+      couponCode: string;
+    };
+    expect(amigosDesc50Body.amountBrl).toBe(130);
+    expect(amigosDesc50Body.discountBrl).toBe(50);
+    expect(amigosDesc50Body.couponCode).toBe('DESCONTO50');
+    expect(asaasPayloads[2]).toMatchObject({ billingType: 'PIX', value: 130 });
+
+    // 5) DESCONTO50 em ala numerada -> R$ 200 - R$ 50 = R$ 150
+    const numberedDesc50Res = createMockRes();
+    await checkoutCreateHandler(
+      {
+        method: 'POST',
+        headers: { 'idempotency-key': 'idem-olodum-desc50' },
+        body: {
+          alaId: 'olodum',
+          size: 'M',
+          couponCode: 'DESCONTO50',
+          paymentMethod: 'CASH',
+          buyer: VALID_BUYER,
+        },
+      },
+      numberedDesc50Res,
+    );
+    expect(numberedDesc50Res.statusCode).toBe(200);
+    const numberedDesc50Body = numberedDesc50Res.body as {
+      status: string;
+      amountBrl: number;
+      discountBrl: number;
+      couponCode: string;
+    };
+    expect(numberedDesc50Body.status).toBe('RESERVED');
+    expect(numberedDesc50Body.amountBrl).toBe(150);
+    expect(numberedDesc50Body.discountBrl).toBe(50);
+    expect(numberedDesc50Body.couponCode).toBe('DESCONTO50');
   });
 });

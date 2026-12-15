@@ -199,6 +199,19 @@ export function CheckoutStepCharge({
               <strong>{charge.expiresInMinutes} minutos</strong> para pagar com calma.
             </li>
           </ol>
+
+          {charge.checkoutUrl && (
+            <a
+              href={charge.checkoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ni-btn ni-btn--proceed ni-btn--sm"
+              style={{ width: '100%' }}
+            >
+              Abrir fatura segura no gateway (
+              {charge.provider === 'infinitepay' ? 'InfinitePay' : 'Asaas'})
+            </a>
+          )}
         </div>
       )}
 

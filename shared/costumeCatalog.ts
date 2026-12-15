@@ -30,6 +30,7 @@ export interface CostumePricingEntry {
   readonly priceBrl: number;
   readonly isPlaceholderPrice: boolean;
   readonly isActive?: boolean;
+  readonly accessMode?: 'public' | 'magic_link';
   readonly availableSizes: readonly CostumeSize[];
   readonly stockBySize: Readonly<Partial<Record<CostumeSize, number>>>;
 }
@@ -143,14 +144,17 @@ export const COSTUME_CATALOG_PRICING = {
     title: 'Amigos do Império',
     priceBrl: 180,
     isPlaceholderPrice: false,
-    // Temporariamente desativada para exibição e novas vendas no site
-    isActive: false,
+    // Reativada exclusivamente via link mágico oficial enviado pela equipe no WhatsApp (oculta da vitrine pública)
+    isActive: true,
+    accessMode: 'magic_link',
     availableSizes: AMIGOS_COSTUME_SIZES,
     stockBySize: STOCK_AMIGOS,
   },
 } as const satisfies Record<string, CostumePricingEntry>;
 
 export type CostumeAlaId = keyof typeof COSTUME_CATALOG_PRICING;
+
+export const AMIGOS_MAGIC_ALA_ID: CostumeAlaId = 'amigos-do-imperio';
 
 export function getAlaAvailableSizes(alaId: CostumeAlaId): readonly CostumeSize[] {
   return COSTUME_CATALOG_PRICING[alaId].availableSizes;
@@ -172,6 +176,18 @@ export function isAlaActive(alaId: string): boolean {
   }
   const entry: CostumePricingEntry = COSTUME_CATALOG_PRICING[alaId as CostumeAlaId];
   return entry.isActive !== false;
+}
+
+export function isMagicLinkAla(alaId: string): boolean {
+  if (!Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, alaId)) {
+    return false;
+  }
+  const entry: CostumePricingEntry = COSTUME_CATALOG_PRICING[alaId as CostumeAlaId];
+  return entry.accessMode === 'magic_link';
+}
+
+export function isPublicStorefrontAla(alaId: string): boolean {
+  return isAlaActive(alaId) && !isMagicLinkAla(alaId);
 }
 
 export function isNumberedAla(alaId: string): boolean {
@@ -198,6 +214,14 @@ export const DISCOUNT_COUPONS: Readonly<Record<string, DiscountCouponDefinition>
     eligibleAlaPredicate: isNumberedAla,
     ineligibleReason:
       'O cupom OBRIGADO25 é válido apenas para Alas numeradas e não se aplica à Ala Amigos do Império.',
+  },
+  DESCONTO50: {
+    code: 'DESCONTO50',
+    discountBrl: 50,
+    mode: 'fixed_per_order',
+    eligibleAlaPredicate: isAlaActive,
+    ineligibleReason:
+      'O cupom DESCONTO50 requer ao menos uma fantasia ativa no carrinho.',
   },
 };
 

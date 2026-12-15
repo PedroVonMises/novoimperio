@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { evaluateCouponDiscount, MAX_COSTUMES_PER_ORDER } from '../../shared/costumeCatalog';
-import { ALAS_2027, formatBrl, getTotalRemaining, type AlaItem, type CostumeSize } from '../data/alas';
+import {
+  AMIGOS_MAGIC_ALA_ID,
+  evaluateCouponDiscount,
+  isMagicLinkAla,
+  MAX_COSTUMES_PER_ORDER,
+} from '../../shared/costumeCatalog';
+import {
+  ACTIVE_ALAS_2027,
+  ALAS_2027,
+  formatBrl,
+  getTotalRemaining,
+  type AlaItem,
+  type CostumeSize,
+} from '../data/alas';
 import { PLACEHOLDER_WHATSAPP } from '../data/placeholders';
 import { fireImperialConfetti } from '../utils/celebrate';
 import {
@@ -58,8 +70,18 @@ function createUid(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export function resolveAla(alaId?: string, catalog: readonly AlaItem[] = ALAS_2027): AlaItem {
-  return catalog.find((item) => item.id === alaId) ?? catalog[0] ?? ALAS_2027[0];
+export function resolveAla(
+  alaId?: string,
+  catalog: readonly AlaItem[] = ALAS_2027,
+  allowMagicLink = false,
+): AlaItem {
+  const fromCatalog = catalog.find((item) => item.id === alaId);
+  if (fromCatalog) return fromCatalog;
+  if (allowMagicLink) {
+    const fromActive = ACTIVE_ALAS_2027.find((item) => item.id === alaId);
+    if (fromActive) return fromActive;
+  }
+  return catalog[0] ?? ALAS_2027[0];
 }
 
 export function pickDefaultAvailableSize(ala: AlaItem): CostumeSize {
@@ -112,7 +134,11 @@ export function useCostumeCheckout(
   initialProtocol?: string,
   alas: readonly AlaItem[] = ALAS_2027,
   onStockChanged?: () => void,
+  magicAccessToken?: string,
 ) {
+  const isMagicLinkMode = Boolean(magicAccessToken);
+  const [restoredAllowMagic, setRestoredAllowMagic] = useState(false);
+  const allowMagicCatalog = isMagicLinkMode || restoredAllowMagic;
   const alasRef = useRef<readonly AlaItem[]>(alas);
   alasRef.current = alas;
   const onStockChangedRef = useRef(onStockChanged);
@@ -120,9 +146,11 @@ export function useCostumeCheckout(
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [cartItems, setCartItems] = useState<CartItemEntry[]>(() => {
-    const initialAla = initialAlaId
-      ? resolveAla(initialAlaId, alas)
-      : pickFirstAvailableAla(alas);
+    const initialAla = isMagicLinkMode
+      ? resolveAla(initialAlaId ?? AMIGOS_MAGIC_ALA_ID, alas, true)
+      : initialAlaId
+        ? resolveAla(initialAlaId, alas)
+        : pickFirstAvailableAla(alas);
     return [
       {
         uid: createUid('item'),
@@ -186,9 +214,11 @@ export function useCostumeCheckout(
     setPaymentMethod(session.method);
     if (session.installments) setInstallments(session.installments);
     if (session.items && session.items.length > 0) {
+      const hasMagicItem = session.items.some((item) => isMagicLinkAla(item.alaId));
+      setRestoredAllowMagic(hasMagicItem);
       setCartItems(
         session.items.map((item) => {
-          const targetAla = resolveAla(item.alaId, alasRef.current);
+          const targetAla = resolveAla(item.alaId, alasRef.current, true);
           const safeSize = targetAla.availableSizes.includes(item.size)
             ? item.size
             : pickDefaultAvailableSize(targetAla);
@@ -200,6 +230,8 @@ export function useCostumeCheckout(
           };
         }),
       );
+    } else {
+      setRestoredAllowMagic(false);
     }
 
     const restoredBase: CheckoutChargeResult = {
@@ -273,14 +305,17 @@ export function useCostumeCheckout(
       return;
     }
 
+    setRestoredAllowMagic(false);
     const currentAlas = alasRef.current;
     const promo = parsePromoParams();
     const promoAlaValid = promo.alaId && currentAlas.some((a) => a.id === promo.alaId);
-    const resolvedAla = initialAlaId
-      ? resolveAla(initialAlaId, currentAlas)
-      : promoAlaValid
-        ? resolveAla(promo.alaId, currentAlas)
-        : pickFirstAvailableAla(currentAlas);
+    const resolvedAla = isMagicLinkMode
+      ? resolveAla(initialAlaId ?? AMIGOS_MAGIC_ALA_ID, currentAlas, true)
+      : initialAlaId
+        ? resolveAla(initialAlaId, currentAlas)
+        : promoAlaValid
+          ? resolveAla(promo.alaId, currentAlas)
+          : pickFirstAvailableAla(currentAlas);
     const firstUid = createUid('item');
 
     setStep(1);
@@ -311,7 +346,7 @@ export function useCostumeCheckout(
       alaId: resolvedAla.id,
       referralCode: promo.refCode,
     });
-  }, [isOpen, initialAlaId, initialProtocol, restoreFromRedirect]);
+  }, [isOpen, initialAlaId, initialProtocol, isMagicLinkMode, restoreFromRedirect]);
 
   const verifyChargeStatus = useCallback(
     async (manual = false) => {
@@ -463,7 +498,7 @@ export function useCostumeCheckout(
   const resolvedItems: VoucherCostumeItem[] = useMemo(
     () =>
       cartItems.map((entry) => {
-        const ala = resolveAla(entry.alaId, alas);
+        const ala = resolveAla(entry.alaId, alas, allowMagicCatalog);
         return {
           alaId: ala.id,
           alaCode: ala.code,
@@ -473,7 +508,7 @@ export function useCostumeCheckout(
           participantName: entry.participantName.trim() || undefined,
         };
       }),
-    [cartItems, alas],
+    [cartItems, alas, allowMagicCatalog],
   );
 
   const primaryItem = resolvedItems[0];
@@ -544,7 +579,7 @@ export function useCostumeCheckout(
         prev.map((item) => {
           if (item.uid !== uid) return item;
           const next = { ...item, ...patch };
-          const targetAla = resolveAla(next.alaId, alas);
+          const targetAla = resolveAla(next.alaId, alas, allowMagicCatalog);
           const alaChanged = patch.alaId !== undefined && patch.alaId !== item.alaId;
           if (
             !targetAla.availableSizes.includes(next.size) ||
@@ -556,7 +591,7 @@ export function useCostumeCheckout(
         }),
       );
     },
-    [alas, resetIdempotencyKey],
+    [alas, allowMagicCatalog, resetIdempotencyKey],
   );
 
   const handleAddCartItem = useCallback(() => {
@@ -565,7 +600,7 @@ export function useCostumeCheckout(
       if (prev.length >= MAX_COSTUMES_PER_ORDER) return prev;
       const lastItem = prev[prev.length - 1];
       const targetAla = lastItem
-        ? resolveAla(lastItem.alaId, alas)
+        ? resolveAla(lastItem.alaId, alas, allowMagicCatalog)
         : pickFirstAvailableAla(alas);
       return [
         ...prev,
@@ -578,7 +613,7 @@ export function useCostumeCheckout(
       ];
     });
     resetIdempotencyKey();
-  }, [alas, resetIdempotencyKey]);
+  }, [alas, allowMagicCatalog, resetIdempotencyKey]);
 
   const handleRemoveCartItem = useCallback(
     (uid: string) => {
@@ -713,6 +748,7 @@ export function useCostumeCheckout(
         headers: {
           'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey,
+          ...(magicAccessToken ? { 'x-magic-token': magicAccessToken } : {}),
         },
         body: JSON.stringify(requestBody),
       });
@@ -832,7 +868,9 @@ export function useCostumeCheckout(
   const buildOtherPayerSummary = (currentCharge: CheckoutChargeResult): string => {
     const baseUrl =
       typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}?ala=${encodeURIComponent(primaryItem.alaId)}`
+        ? allowMagicCatalog
+          ? `${window.location.origin}/`
+          : `${window.location.origin}${window.location.pathname}?ala=${encodeURIComponent(primaryItem.alaId)}`
         : '';
     const itemsText = resolvedItems
       .map((item, idx) => {
@@ -898,6 +936,8 @@ export function useCostumeCheckout(
   const otherPayerSummary = charge ? buildOtherPayerSummary(charge) : '';
 
   return {
+    isMagicLinkMode,
+    lockedAlaId: isMagicLinkMode ? AMIGOS_MAGIC_ALA_ID : undefined,
     step,
     setStep,
     cartItems,

@@ -19,6 +19,7 @@ interface CostumeCheckoutModalProps {
   initialAlaId?: string;
   initialProtocol?: string;
   onStockChanged?: () => void;
+  magicAccessToken?: string;
   onClose: () => void;
 }
 
@@ -28,6 +29,7 @@ export function CostumeCheckoutModal({
   initialAlaId,
   initialProtocol,
   onStockChanged,
+  magicAccessToken,
   onClose,
 }: CostumeCheckoutModalProps) {
   const checkout = useCostumeCheckout(
@@ -37,6 +39,7 @@ export function CostumeCheckoutModal({
     initialProtocol,
     alas,
     onStockChanged,
+    magicAccessToken,
   );
   const dialogRef = useDialogFocusTrap(isOpen, checkout.requestClose);
 
@@ -77,10 +80,15 @@ export function CostumeCheckoutModal({
                   : charge?.status === 'RESERVED'
                     ? 'RESERVA CONFIRMADA · PAGAMENTO NA QUADRA'
                     : 'FINALIZAR PAGAMENTO SEGURO'
-                : `COMPRA DE FANTASIA · ETAPA ${step} DE 3`}
+                : checkout.isMagicLinkMode
+                  ? `LINK EXCLUSIVO · ALA AMIGOS DO IMPÉRIO · ETAPA ${step} DE 3`
+                  : `COMPRA DE FANTASIA · ETAPA ${step} DE 3`}
             </p>
             <h2 id="checkout-modal-title" className="t-h3" style={{ marginTop: '4px' }}>
-              {step === 1 && '1. Escolha sua Fantasia e Tamanho'}
+              {step === 1 &&
+                (checkout.isMagicLinkMode
+                  ? '1. Escolha o Tamanho — Amigos do Império'
+                  : '1. Escolha sua Fantasia e Tamanho')}
               {step === 2 && '2. Seus Dados para Retirada'}
               {step === 3 && '3. Escolha Como Prefere Pagar'}
               {step === 4 &&
@@ -143,6 +151,8 @@ export function CostumeCheckoutModal({
           {step === 1 && (
             <CheckoutStepCart
               alas={alas}
+              lockedAlaId={checkout.lockedAlaId}
+              allowMagicLink={checkout.isMagicLinkMode}
               cartItems={checkout.cartItems}
               resolvedItems={checkout.resolvedItems}
               totalQuantity={checkout.totalQuantity}

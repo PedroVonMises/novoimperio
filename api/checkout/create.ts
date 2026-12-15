@@ -16,6 +16,7 @@ import {
   releaseReservation,
   reserveStock,
 } from '../_lib/inventoryStore.js';
+import { isMagicLinkAla } from '../../shared/costumeCatalog.js';
 import {
   buildOrderId,
   formatOrderDescription,
@@ -25,6 +26,7 @@ import {
   sanitizeReferralCode,
   validateBrazilianCpf,
 } from '../_lib/catalog.js';
+import { isValidAmigosMagicToken, readMagicTokenFromRequest } from '../_lib/magicLink.js';
 import { getPaymentProvider } from '../_lib/gateways/index.js';
 import type { CreateChargeOutput, PaymentMethod } from '../_lib/gateways/types.js';
 import {
@@ -60,6 +62,7 @@ interface CheckoutCreateBody {
   sessionId?: unknown;
   leadHash?: unknown;
   idempotencyKey?: unknown;
+  magicToken?: unknown;
   buyer?: {
     name?: unknown;
     cpf?: unknown;
@@ -126,8 +129,27 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   let chargeSucceeded = false;
 
   try {
+    const rawRequestedItems = Array.isArray(body.items) ? body.items : [{ alaId: body.alaId }];
+    const requestsMagicLinkAla = rawRequestedItems.some(
+      (entry) =>
+        Boolean(entry) &&
+        typeof entry === 'object' &&
+        typeof (entry as { alaId?: unknown }).alaId === 'string' &&
+        isMagicLinkAla((entry as { alaId: string }).alaId.trim()),
+    );
+    const providedMagicToken = readMagicTokenFromRequest(req, body);
+    const magicLinkAuthorized = isValidAmigosMagicToken(providedMagicToken);
+
+    if (requestsMagicLinkAla && !magicLinkAuthorized) {
+      res.status(403).json({
+        error:
+          'A Ala Amigos do Império está disponível exclusivamente através do link oficial enviado pela equipe no WhatsApp.',
+      });
+      return;
+    }
+
     // Authoritative server-side cart resolution & total calculation (never trusts client price)
-    const cartResult = resolveCheckoutCart(body);
+    const cartResult = resolveCheckoutCart(body, { allowMagicLink: magicLinkAuthorized });
     if (!cartResult.ok) {
       res.status(400).json({ error: cartResult.error });
       return;

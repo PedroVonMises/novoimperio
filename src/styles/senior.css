@@ -1508,3 +1508,161 @@ html[data-senior-light='true'] .withdrawal-voucher__qr-wrap {
     background-color: #121212;
   }
 }
+
+/* ==========================================================================
+   EXCLUSIVE MAGIC-LINK ALA PREVIEW (ALA AMIGOS DO IMPÉRIO)
+   ========================================================================== */
+.magic-ala-preview {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--ni-royal);
+  border-radius: var(--radius-sm);
+  align-items: start;
+}
+
+.magic-ala-preview__media {
+  width: 112px;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--ni-alabaster);
+  border: 1px solid var(--ni-alabaster-border);
+}
+
+.magic-ala-preview__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.magic-ala-preview__info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.magic-ala-preview__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.0625rem;
+  color: var(--ni-obsidian);
+}
+
+.magic-ala-preview__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.magic-ala-preview__tab-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-obsidian);
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.magic-ala-preview__tab-btn:hover {
+  border-color: var(--ni-royal);
+  color: var(--ni-royal);
+  background-color: rgba(23, 105, 178, 0.08);
+}
+
+.magic-ala-preview__tab-btn[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: #ffffff;
+}
+
+.magic-ala-preview__tab-btn[aria-pressed='true']:hover {
+  background-color: var(--ni-royal-deep);
+  border-color: var(--ni-royal-deep);
+  color: #ffffff;
+}
+
+.cart-item-card__locked-ala {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ni-alabaster-border-strong);
+  background-color: var(--ni-alabaster);
+  color: var(--ni-obsidian);
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 520px) {
+  .magic-ala-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .magic-ala-preview__media {
+    width: 100%;
+    max-width: 200px;
+    margin-inline: auto;
+  }
+}
+
+html[data-senior='true'] .magic-ala-preview__tab-btn {
+  min-height: 52px;
+  padding: 8px 16px;
+  font-size: 0.9375rem;
+}
+
+html[data-senior-light='true'] .magic-ala-preview,
+html[data-senior-light='true'] .cart-item-card__locked-ala,
+html[data-senior-light='true'] .magic-ala-preview__tab-btn {
+  background-color: #ffffff;
+  color: var(--ni-obsidian);
+  border-color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .magic-ala-preview__tab-btn[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-royal);
+  color: #ffffff;
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .magic-ala-preview,
+html[data-theme='dark']:not([data-senior-light='true']) .cart-item-card__locked-ala {
+  background-color: var(--ni-obsidian-elevated);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .magic-ala-preview__title {
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .magic-ala-preview__tab-btn {
+  background-color: var(--ni-obsidian-surface);
+  border-color: var(--ni-obsidian-border-strong);
+  color: var(--ni-alabaster);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .magic-ala-preview__tab-btn:not([aria-pressed='true']):hover {
+  border-color: var(--ni-cerulean);
+  color: var(--ni-cerulean);
+  background-color: var(--ni-obsidian-elevated);
+}
+
+html[data-theme='dark']:not([data-senior-light='true']) .magic-ala-preview__tab-btn[aria-pressed='true'] {
+  background-color: var(--ni-royal);
+  border-color: var(--ni-cerulean);
+  color: #ffffff;
+}

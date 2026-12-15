@@ -12,7 +12,7 @@ import {
   COSTUME_CATALOG_PRICING,
   getAlaAvailableSizes,
   getAlaSizeStock,
-  isAlaActive,
+  isPublicStorefrontAla,
   type CostumeAlaId,
 } from '../../shared/costumeCatalog.js';
 import { getAllStock, type InventoryItem } from './inventoryStore.js';
@@ -148,7 +148,7 @@ export async function getReconciledStockSnapshot(): Promise<ReconciledStockSnaps
 
 /**
  * Strict OWASP API3:2023 allowlist projection for the public landing page.
- * Includes ONLY active alas (excluding deactivated alas like amigos-do-imperio)
+ * Includes ONLY public storefront alas (excluding inactive and magic-link-only alas like amigos-do-imperio)
  * and ONLY { availableBySize, totalAvailable, soldOut } per ala.
  */
 export function toPublicCatalogStockDto(
@@ -157,7 +157,7 @@ export function toPublicCatalogStockDto(
   const alas: Record<string, PublicAlaStockDto> = {};
 
   for (const alaId of Object.keys(COSTUME_CATALOG_PRICING) as CostumeAlaId[]) {
-    if (!isAlaActive(alaId)) {
+    if (!isPublicStorefrontAla(alaId)) {
       continue;
     }
 

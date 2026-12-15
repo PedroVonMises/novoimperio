@@ -27,6 +27,7 @@ export interface AlaItem {
   readonly priceBrl: number;
   readonly isPlaceholderPrice: boolean;
   readonly isActive?: boolean;
+  readonly accessMode?: 'public' | 'magic_link';
   readonly pixAdvantage: string;
   readonly availableSizes: readonly CostumeSize[];
   readonly stockBySize: Readonly<Partial<Record<CostumeSize, number>>>;
@@ -229,8 +230,19 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
   },
 ];
 
-/** Alas ativas exibidas na vitrine, galeria e checkout (alas com isActive: false ficam ocultas). */
-export const ALAS_2027: readonly AlaItem[] = ALL_ALAS_2027.filter((ala) => ala.isActive !== false);
+/** Todas as alas ativas para venda (incluindo alas exclusivas por link mágico). */
+export const ACTIVE_ALAS_2027: readonly AlaItem[] = ALL_ALAS_2027.filter(
+  (ala) => ala.isActive !== false,
+);
+
+/** Alas públicas exibidas na vitrine, galeria e checkout padrão (exclui inativas e alas de link mágico). */
+export const ALAS_2027: readonly AlaItem[] = ALL_ALAS_2027.filter(
+  (ala) => ala.isActive !== false && ala.accessMode !== 'magic_link',
+);
+
+export function getActiveAlaById(alaId: string): AlaItem | undefined {
+  return ACTIVE_ALAS_2027.find((ala) => ala.id === alaId);
+}
 
 export function getTotalRemaining(ala: AlaItem): number {
   return ala.availableSizes.reduce((sum, size) => sum + (ala.stockBySize[size] ?? 0), 0);

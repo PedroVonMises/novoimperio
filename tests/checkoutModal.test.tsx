@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { CostumeCheckoutModal } from '../src/components/flows/CostumeCheckoutModal';
+import { storeCheckoutSession } from '../src/utils/referral';
 
 // canvas-confetti não roda com confiança no jsdom; o fluxo de checkout não depende dele.
 vi.mock('../src/utils/celebrate', () => ({
@@ -557,5 +558,251 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
       expect(screen.getByText(/Pix recebido e confirmado!/i)).toBeInTheDocument(),
     );
     expect(screen.getByText(/NI2027-PIXVIS1/)).toBeInTheDocument();
+  });
+
+  it('modo link mágico: exibe prévia da Ala Amigos do Império, oculta select da loja, oferece tamanhos PP-EXG e envia x-magic-token em Pix, Cartão e Dinheiro', async () => {
+    const sentRequests: Array<{ headers?: Record<string, string>; body: Record<string, unknown> }> = [];
+    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/api/checkout/create')) {
+        const parsed = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        sentRequests.push({
+          headers: init?.headers as Record<string, string>,
+          body: parsed,
+        });
+        const method = parsed.paymentMethod as 'PIX' | 'CREDIT_CARD' | 'CASH';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orderId: `order_magic_${method}`,
+            protocol: `NI2027-MGC${method}`,
+            statusToken: 'tok_magic_1',
+            provider: method === 'CASH' ? 'quadra' : 'asaas',
+            method,
+            amountBrl: method === 'PIX' ? 360 : 180,
+            status: method === 'CASH' ? 'RESERVED' : 'PENDING',
+            pixPayload: method === 'PIX' ? '000201PIXMAGIC' : undefined,
+            checkoutUrl:
+              method === 'CASH' ? undefined : `https://sandbox.asaas.com/i/magic_${method}`,
+            expiresInMinutes: method === 'CASH' ? 0 : 30,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }) as unknown as typeof fetch;
+
+    const { unmount } = render(
+      <CostumeCheckoutModal
+        isOpen
+        initialAlaId="amigos-do-imperio"
+        magicAccessToken="token-magico-teste"
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/1\. Escolha o Tamanho — Amigos do Império/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/qual fantasia você deseja comprar/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ilustração' })).toHaveClass('magic-ala-preview__tab-btn');
+    expect(screen.getByRole('button', { name: 'Frente' })).toHaveClass('magic-ala-preview__tab-btn');
+    expect(screen.getByRole('button', { name: 'Verso' })).toHaveClass('magic-ala-preview__tab-btn');
+
+    for (const size of ['PP', 'P', 'M', 'G', 'GG', 'EXG']) {
+      expect(screen.getByRole('button', { name: size })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'PP' }));
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
+
+    // OBRIGADO25 rejected cleanly
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'OBRIGADO25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
+
+    // Add 2nd Amigos do Império costume -> R$ 360,00
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar outra fantasia/i }));
+    expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*360,00/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+
+    // Generate PIX charge
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Pix/ }));
+    await waitFor(() => expect(screen.getByText(/NI2027-MGCPIX/)).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: /Abrir fatura segura no gateway/i })).toHaveAttribute(
+      'href',
+      'https://sandbox.asaas.com/i/magic_PIX',
+    );
+    expect(sentRequests[0].headers?.['x-magic-token']).toBe('token-magico-teste');
+    expect(sentRequests[0].body.alaId).toBe('amigos-do-imperio');
+    unmount();
+
+    // Credit Card 3x via magic link
+    const cardRender = render(
+      <CostumeCheckoutModal
+        isOpen
+        initialAlaId="amigos-do-imperio"
+        magicAccessToken="token-magico-teste"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito \(1× a 3×\)/ }));
+    expect(screen.getByRole('option', { name: /3× de R\$\s*60,00/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/quantas vezes no cartão/i), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: /Gerar Pagamento/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: /Abrir Tela Segura de Cartão/i })).toHaveAttribute(
+        'href',
+        'https://sandbox.asaas.com/i/magic_CREDIT_CARD',
+      ),
+    );
+    expect(sentRequests[1].headers?.['x-magic-token']).toBe('token-magico-teste');
+    expect(sentRequests[1].body.installments).toBe(3);
+    cardRender.unmount();
+
+    // Cash reservation via magic link
+    render(
+      <CostumeCheckoutModal
+        isOpen
+        initialAlaId="amigos-do-imperio"
+        magicAccessToken="token-magico-teste"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar Reserva \(Dinheiro\)/ }));
+    await waitFor(() => expect(screen.getByText(/Reserva Confirmada!/)).toBeInTheDocument());
+    expect(screen.getByText(/ALA AMIGOS - Amigos do Império/)).toBeInTheDocument();
+    expect(sentRequests[2].headers?.['x-magic-token']).toBe('token-magico-teste');
+  });
+
+  it('aplica cupom DESCONTO50 (R$ 50) tanto em ala numerada quanto na Ala Amigos do Império', () => {
+    // 1) Ala numerada: R$ 200 -> R$ 150 (3× de R$ 50,00)
+    const numbered = render(
+      <CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />,
+    );
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'desconto50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*150,00/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito/ }));
+    expect(screen.getByRole('option', { name: /3× de R\$\s*50,00/ })).toBeInTheDocument();
+    numbered.unmount();
+
+    // 2) Ala Amigos do Império (via link mágico): R$ 180 -> R$ 130 (2× de R$ 65,00)
+    render(
+      <CostumeCheckoutModal
+        isOpen
+        initialAlaId="amigos-do-imperio"
+        magicAccessToken="token-magico-teste"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'DESCONTO50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*130,00/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+      target: { value: 'Maria da Silva' },
+    });
+    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+      target: { value: '11144477735' },
+    });
+    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+      target: { value: '27999990000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito/ }));
+    expect(screen.getByRole('option', { name: /2× de R\$\s*65,00/ })).toBeInTheDocument();
+  });
+
+  it('recupera pedido salvo da Ala Amigos do Império via initialProtocol preservando ala, tamanho PP e valor R$ 180,00', async () => {
+    storeCheckoutSession({
+      orderId: 'order_amigos_rec_1',
+      protocol: 'NI2027-AMIGOS1',
+      statusToken: 'tok_amigos_rec',
+      provider: 'asaas',
+      method: 'CREDIT_CARD',
+      amountBrl: 180,
+      buyerName: 'Carlos Alberto',
+      buyerWhatsapp: '27999990000',
+      items: [{ alaId: 'amigos-do-imperio', size: 'PP', participantName: 'Carlos' }],
+      timestamp: Date.now(),
+    });
+
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: 'PAID',
+        paidAt: '2026-12-15',
+        provider: 'asaas',
+        method: 'CREDIT_CARD',
+        amountBrl: 180,
+      }),
+    })) as unknown as typeof fetch;
+
+    render(
+      <CostumeCheckoutModal
+        isOpen
+        initialAlaId="amigos-do-imperio"
+        initialProtocol="NI2027-AMIGOS1"
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByText(/Pagamento Confirmado!/)).toBeInTheDocument());
+    expect(screen.getByText(/ALA AMIGOS - Amigos do Império/)).toBeInTheDocument();
+    expect(screen.getByText('PP')).toBeInTheDocument();
+    expect(screen.getAllByText(/R\$\s*180,00/).length).toBeGreaterThanOrEqual(2);
   });
 });
