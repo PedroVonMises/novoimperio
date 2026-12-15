@@ -21,7 +21,7 @@ describe('WhatsAppFloat (atendimento oficial no WhatsApp)', () => {
     });
   });
 
-  it('exibe o botão interno "Quero ajuda para escolher qual Ala devo comprar" e mantém os demais atalhos', () => {
+  it('exibe a primeira opção "Estou interessado na Ala Amigos do Império" e mantém os demais atalhos', () => {
     render(
       <MotionProvider>
         <WhatsAppFloat />
@@ -35,16 +35,22 @@ describe('WhatsAppFloat (atendimento oficial no WhatsApp)', () => {
 
     expect(screen.getByRole('heading', { name: 'Atendimento Oficial' })).toBeInTheDocument();
 
-    const chooseAlaLink = screen.getByRole('link', {
-      name: 'Quero ajuda para escolher qual Ala devo comprar',
+    const intentLinks = screen.getAllByRole('link');
+    expect(intentLinks[0]).toHaveAccessibleName('Estou interessado na Ala Amigos do Império');
+
+    const amigosLink = screen.getByRole('link', {
+      name: 'Estou interessado na Ala Amigos do Império',
     });
-    expect(chooseAlaLink).toBeInTheDocument();
+    expect(amigosLink).toBeInTheDocument();
 
-    const href = chooseAlaLink.getAttribute('href') ?? '';
+    const href = amigosLink.getAttribute('href') ?? '';
     expect(href.startsWith('https://wa.me/')).toBe(true);
-    expect(decodeURIComponent(href)).toContain('escolher qual Ala devo comprar');
+    expect(decodeURIComponent(href)).toContain('Ala Amigos do Império');
+    expect(decodeURIComponent(href)).toContain('link exclusivo');
 
-    expect(screen.queryByText(/Quero ajuda para comprar a ALA/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Quero ajuda para escolher qual Ala devo comprar/i),
+    ).not.toBeInTheDocument();
 
     expect(
       screen.getByRole('link', {

@@ -9,6 +9,7 @@ import {
   ALL_COSTUME_SIZES,
   COSTUME_CATALOG_PRICING,
   evaluateCouponDiscount,
+  isMagicLinkAla,
   MAX_COSTUMES_PER_ORDER,
   type CostumeSize,
 } from '../../shared/costumeCatalog.js';
@@ -26,6 +27,7 @@ export interface ServerAlaCatalogItem {
   readonly title: string;
   readonly priceBrl: number;
   readonly isActive?: boolean;
+  readonly accessMode?: 'public' | 'magic_link';
   readonly availableSizes: readonly CostumeSize[];
 }
 
@@ -124,13 +126,16 @@ export function sanitizeReferralCode(raw: unknown): string | undefined {
  * Resolves either a multi-item group cart ({ items: [...] }) or a legacy single-item
  * payload ({ alaId, size, quantity }) into authoritative server-priced items.
  */
-export function resolveCheckoutCart(body: {
-  items?: unknown;
-  alaId?: unknown;
-  size?: unknown;
-  quantity?: unknown;
-  couponCode?: unknown;
-}): CartResolutionResult {
+export function resolveCheckoutCart(
+  body: {
+    items?: unknown;
+    alaId?: unknown;
+    size?: unknown;
+    quantity?: unknown;
+    couponCode?: unknown;
+  },
+  options: { allowMagicLink?: boolean } = {},
+): CartResolutionResult {
   const rawEntries: CartItemInput[] = Array.isArray(body.items)
     ? (body.items as CartItemInput[])
     : [
@@ -169,6 +174,13 @@ export function resolveCheckoutCart(body: {
     }
     if (ala.isActive === false) {
       return { ok: false, error: 'Esta ala está temporariamente indisponível para novas compras.' };
+    }
+    if (isMagicLinkAla(ala.id) && !options.allowMagicLink) {
+      return {
+        ok: false,
+        error:
+          'A Ala Amigos do Império está disponível exclusivamente através do link oficial enviado pela equipe no WhatsApp.',
+      };
     }
 
     const rawSize = typeof entry.size === 'string' ? entry.size.trim() : '';

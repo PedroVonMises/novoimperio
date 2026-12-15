@@ -9,7 +9,13 @@ import {
   validateBrazilianCpf,
 } from '../api/_lib/catalog.js';
 import { buildAsaasChargePayload } from '../api/_lib/gateways/asaas.js';
-import { evaluateCouponDiscount, isAlaActive, isNumberedAla } from '../shared/costumeCatalog';
+import {
+  evaluateCouponDiscount,
+  isAlaActive,
+  isMagicLinkAla,
+  isNumberedAla,
+  isPublicStorefrontAla,
+} from '../shared/costumeCatalog';
 import { ALAS_2027, ALL_ALAS_2027 } from '../src/data/alas';
 
 describe('shared catalog & cart resolution', () => {
@@ -121,15 +127,20 @@ describe('shared catalog & cart resolution', () => {
     expect(multi.installmentValue).toBeUndefined();
   });
 
-  it('keeps Amigos do Império temporarily disabled in ALAS_2027 and blocked on checkout while preserving catalog data', () => {
+  it('keeps Amigos do Império hidden from ALAS_2027 storefront and requires magic link on checkout', () => {
     expect(ALAS_2027).toHaveLength(11);
     expect(ALAS_2027.find((item) => item.id === 'amigos-do-imperio')).toBeUndefined();
-    expect(isAlaActive('amigos-do-imperio')).toBe(false);
+    expect(isAlaActive('amigos-do-imperio')).toBe(true);
+    expect(isMagicLinkAla('amigos-do-imperio')).toBe(true);
+    expect(isPublicStorefrontAla('amigos-do-imperio')).toBe(false);
     expect(isAlaActive('olodum')).toBe(true);
+    expect(isMagicLinkAla('olodum')).toBe(false);
+    expect(isPublicStorefrontAla('olodum')).toBe(true);
 
     const ala = ALL_ALAS_2027.find((item) => item.id === 'amigos-do-imperio');
     expect(ala).toBeDefined();
-    expect(ala?.isActive).toBe(false);
+    expect(ala?.isActive).toBe(true);
+    expect(ala?.accessMode).toBe('magic_link');
     expect(ala?.priceBrl).toBe(180);
     expect(ala?.isPlaceholderPrice).toBe(false);
     expect(ala?.gallery?.map((g) => g.src)).toEqual([
@@ -138,17 +149,30 @@ describe('shared catalog & cart resolution', () => {
       '/assets/cinema/alaamigosverso.jpeg',
     ]);
 
-    const res = resolveCheckoutCart({
+    const blocked = resolveCheckoutCart({
       alaId: 'amigos-do-imperio',
       size: 'G',
       quantity: 2,
     });
-    expect(res.ok).toBe(false);
-    if (res.ok) return;
-    expect(res.error).toMatch(/temporariamente indisponível/i);
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok) return;
+    expect(blocked.error).toMatch(/link oficial.*WhatsApp/i);
+
+    const allowed = resolveCheckoutCart(
+      {
+        alaId: 'amigos-do-imperio',
+        size: 'G',
+        quantity: 2,
+      },
+      { allowMagicLink: true },
+    );
+    expect(allowed.ok).toBe(true);
+    if (!allowed.ok) return;
+    expect(allowed.cart.amountBrl).toBe(360);
+    expect(allowed.cart.totalQuantity).toBe(2);
   });
 
-  it('preserves PP and P sizes on Amigos do Império catalog entry without exposing them on active numbered alas', () => {
+  it('preserves PP and P sizes on Amigos do Império via magic link without exposing them on public numbered alas', () => {
     const amigos = ALL_ALAS_2027.find((item) => item.id === 'amigos-do-imperio');
     expect(amigos?.availableSizes).toEqual(['PP', 'P', 'M', 'G', 'GG', 'EXG']);
     expect(amigos?.stockBySize).toMatchObject({ PP: 25, P: 25, M: 25, G: 25, GG: 25, EXG: 25 });
@@ -158,13 +182,36 @@ describe('shared catalog & cart resolution', () => {
     );
     expect(amigosTotal).toBe(150);
 
-    // Blocked while temporarily disabled
+    // Blocked without magic link authorization
     expect(resolveCheckoutCart({ alaId: 'amigos-do-imperio', size: 'PP', quantity: 1 }).ok).toBe(
       false,
     );
     expect(resolveCheckoutCart({ alaId: 'amigos-do-imperio', size: 'P', quantity: 1 }).ok).toBe(
       false,
     );
+
+    // Allowed with magic link authorization for PP and P
+    const ppAllowed = resolveCheckoutCart(
+      { alaId: 'amigos-do-imperio', size: 'PP', quantity: 1 },
+      { allowMagicLink: true },
+    );
+    expect(ppAllowed.ok).toBe(true);
+    if (ppAllowed.ok) expect(ppAllowed.cart.amountBrl).toBe(180);
+
+    const pAllowed = resolveCheckoutCart(
+      { alaId: 'amigos-do-imperio', size: 'P', quantity: 2 },
+      { allowMagicLink: true },
+    );
+    expect(pAllowed.ok).toBe(true);
+    if (pAllowed.ok) expect(pAllowed.cart.amountBrl).toBe(360);
+
+    // Coupon OBRIGADO25 remains blocked on Amigos do Império even with magic link
+    const amigosCoupon = resolveCheckoutCart(
+      { alaId: 'amigos-do-imperio', size: 'M', quantity: 1, couponCode: 'OBRIGADO25' },
+      { allowMagicLink: true },
+    );
+    expect(amigosCoupon.ok).toBe(false);
+    if (!amigosCoupon.ok) expect(amigosCoupon.error).toMatch(/Amigos do Império/i);
 
     for (const ala of ALAS_2027) {
       expect(ala.availableSizes).toEqual(['M', 'G', 'GG', 'EXG']);
@@ -233,5 +280,66 @@ describe('shared catalog & cart resolution', () => {
     expect(evaluateCouponDiscount('CUPOMFAKE', [{ alaId: 'olodum' }]).ok).toBe(false);
     expect(evaluateCouponDiscount('constructor', [{ alaId: 'olodum' }]).ok).toBe(false);
     expect(evaluateCouponDiscount('toString', [{ alaId: 'olodum' }]).ok).toBe(false);
+  });
+
+  it('applies DESCONTO50 fixed R$ 50 discount on numbered alas and blocks Amigos do Império', () => {
+    // 1) Numbered ala with lowercase/spaces -> R$ 200 - R$ 50 = R$ 150
+    const numbered = resolveCheckoutCart({
+      alaId: 'olodum',
+      size: 'M',
+      quantity: 1,
+      couponCode: '  desconto50  ',
+    });
+    expect(numbered.ok).toBe(true);
+    if (!numbered.ok) return;
+    expect(numbered.cart.subtotalBrl).toBe(200);
+    expect(numbered.cart.discountBrl).toBe(50);
+    expect(numbered.cart.amountBrl).toBe(150);
+    expect(numbered.cart.couponCode).toBe('DESCONTO50');
+    expect(
+      formatOrderDescription(numbered.cart.items, undefined, numbered.cart.couponCode),
+    ).toContain('Cupom: DESCONTO50');
+
+    // 2) Amigos do Império (even with magic link) -> rejected
+    const amigos = resolveCheckoutCart(
+      {
+        alaId: 'amigos-do-imperio',
+        size: 'PP',
+        quantity: 1,
+        couponCode: 'DESCONTO50',
+      },
+      { allowMagicLink: true },
+    );
+    expect(amigos.ok).toBe(false);
+    if (!amigos.ok) {
+      expect(amigos.error).toMatch(/Amigos do Império/i);
+    }
+
+    // 3) Multiple numbered alas -> fixed R$ 50 per order (400 -> 350)
+    const multiNumbered = resolveCheckoutCart({
+      items: [
+        { alaId: 'olodum', size: 'M', quantity: 1 },
+        { alaId: 'migrantes-da-esperanca', size: 'G', quantity: 1 },
+      ],
+      couponCode: 'DESCONTO50',
+    });
+    expect(multiNumbered.ok).toBe(true);
+    if (!multiNumbered.ok) return;
+    expect(multiNumbered.cart.subtotalBrl).toBe(400);
+    expect(multiNumbered.cart.discountBrl).toBe(50);
+    expect(multiNumbered.cart.amountBrl).toBe(350);
+
+    // 4) Works on all 11 public numbered alas and blocks Amigos do Império
+    for (const ala of ALAS_2027) {
+      const evalRes = evaluateCouponDiscount('DESCONTO50', [
+        { alaId: ala.id, subtotalBrl: ala.priceBrl },
+      ]);
+      expect(evalRes).toEqual({ ok: true, couponCode: 'DESCONTO50', discountBrl: 50 });
+    }
+    const amigosEval = evaluateCouponDiscount('DESCONTO50', [{ alaId: 'amigos-do-imperio' }]);
+    expect(amigosEval.ok).toBe(false);
+    if (!amigosEval.ok) {
+      expect(amigosEval.error).toMatch(/Amigos do Império/i);
+    }
   });
 });

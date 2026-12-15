@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /amigos-do-imperio
 
 Sitemap: https://novoimperio.org/sitemap.xml

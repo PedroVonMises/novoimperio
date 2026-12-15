@@ -5,6 +5,12 @@
       "schedule": "0 6 * * *"
     }
   ],
+  "rewrites": [
+    {
+      "source": "/amigos-do-imperio",
+      "destination": "/index.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

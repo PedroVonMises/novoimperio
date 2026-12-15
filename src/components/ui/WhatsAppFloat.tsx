@@ -10,6 +10,9 @@ interface WhatsAppFloatProps {
   suppressed?: boolean;
 }
 
+export const AMIGOS_WHATSAPP_INTEREST_MESSAGE =
+  'Olá, Família Imperiana! Estou no site oficial da Novo Império e estou interessado na Ala Amigos do Império (70 Anos). Gostaria de receber o link exclusivo de compra com a equipe oficial.';
+
 export function WhatsAppIcon({ className = '' }: { className?: string }) {
   return (
     <svg
@@ -45,9 +48,8 @@ export function WhatsAppFloat({ suppressed = false }: WhatsAppFloatProps) {
 
   const quickIntents = [
     {
-      label: 'Quero ajuda para escolher qual Ala devo comprar',
-      message:
-        'Olá, Família Imperiana! Estou no site oficial da Novo Império e preciso de ajuda para escolher qual Ala devo comprar para o Carnaval 2027.',
+      label: 'Estou interessado na Ala Amigos do Império',
+      message: AMIGOS_WHATSAPP_INTEREST_MESSAGE,
     },
     {
       label: 'Preciso de ajuda para pagar no Pix, Cartão ou Dinheiro',

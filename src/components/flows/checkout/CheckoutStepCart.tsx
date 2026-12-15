@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '../../ui/ActionButton';
 import { ALAS_2027, formatBrl, getTotalRemaining, type AlaItem } from '../../../data/alas';
@@ -7,6 +8,8 @@ import { CheckoutCouponField, type CouponFeedback } from './CheckoutCouponField'
 
 interface CheckoutStepCartProps {
   alas?: readonly AlaItem[];
+  lockedAlaId?: string;
+  allowMagicLink?: boolean;
   cartItems: readonly CartItemEntry[];
   resolvedItems: readonly VoucherCostumeItem[];
   totalQuantity: number;
@@ -27,6 +30,8 @@ interface CheckoutStepCartProps {
 
 export function CheckoutStepCart({
   alas = ALAS_2027,
+  lockedAlaId,
+  allowMagicLink = false,
   cartItems,
   resolvedItems,
   totalQuantity,
@@ -44,10 +49,64 @@ export function CheckoutStepCart({
   onApplyCoupon,
   onRemoveCoupon,
 }: CheckoutStepCartProps) {
+  const [previewGalleryIdx, setPreviewGalleryIdx] = useState(0);
+  const canUseMagicCatalog = Boolean(lockedAlaId || allowMagicLink);
+  const lockedAla = lockedAlaId ? resolveAla(lockedAlaId, alas, true) : undefined;
+  const lockedGallery =
+    lockedAla?.gallery && lockedAla.gallery.length > 1 ? lockedAla.gallery : undefined;
+  const activePreviewPhoto = lockedGallery?.[previewGalleryIdx] ?? lockedGallery?.[0];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {lockedAla && (
+        <div className="magic-ala-preview" aria-label={`Prévia exclusiva da ${lockedAla.title}`}>
+          <div className="magic-ala-preview__media">
+            <img
+              src={activePreviewPhoto ? activePreviewPhoto.src : lockedAla.image}
+              alt={
+                activePreviewPhoto?.alt ??
+                `Fantasia ${lockedAla.title} (${lockedAla.code}) da A.C.S.E.G.R.E.S. Novo Império`
+              }
+              style={{
+                objectPosition: activePreviewPhoto?.objectPosition ?? lockedAla.objectPosition,
+              }}
+            />
+          </div>
+          <div className="magic-ala-preview__info">
+            <span className="t-eyebrow t-eyebrow--accent">
+              ACESSO EXCLUSIVO · {lockedAla.code} · {lockedAla.chapter}
+            </span>
+            <p className="magic-ala-preview__title">
+              {lockedAla.title} — {formatBrl(lockedAla.priceBrl)}
+            </p>
+            <p className="muted" style={{ fontSize: '0.875rem', lineHeight: 1.5 }}>
+              {lockedAla.description}
+            </p>
+            {lockedGallery && (
+              <div
+                className="magic-ala-preview__tabs"
+                role="group"
+                aria-label={`Alternar foto da ${lockedAla.title}`}
+              >
+                {lockedGallery.map((photo, photoIdx) => (
+                  <button
+                    key={photo.src}
+                    type="button"
+                    className="magic-ala-preview__tab-btn"
+                    aria-pressed={previewGalleryIdx === photoIdx}
+                    onClick={() => setPreviewGalleryIdx(photoIdx)}
+                  >
+                    {photo.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {cartItems.map((entry, idx) => {
-        const entryAla = resolveAla(entry.alaId, alas);
+        const entryAla = resolveAla(entry.alaId, alas, canUseMagicCatalog);
         const entryLabelId = `checkout-ala-${entry.uid}`;
         const participantInputId = `checkout-participant-${entry.uid}`;
 
@@ -70,33 +129,46 @@ export function CheckoutStepCart({
               </div>
             )}
 
-            <div className="ni-field">
-              <label htmlFor={entryLabelId} className="ni-label">
-                {cartItems.length > 1
-                  ? `Ala da fantasia ${idx + 1}`
-                  : 'Qual fantasia você deseja comprar?'}
-              </label>
-              <select
-                id={entryLabelId}
-                className="ni-select"
-                value={entry.alaId}
-                onChange={(e) => onUpdateItem(entry.uid, { alaId: e.target.value })}
-              >
-                {alas.map((item) => {
-                  const isItemSoldOut = getTotalRemaining(item) <= 0;
-                  return (
-                    <option
-                      key={item.id}
-                      value={item.id}
-                      disabled={isItemSoldOut && item.id !== entry.alaId}
-                    >
-                      {item.code} - {item.title} ({formatBrl(item.priceBrl)})
-                      {isItemSoldOut ? ' (Esgotado)' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+            {lockedAlaId ? (
+              <div className="ni-field">
+                <span className="ni-label">
+                  {cartItems.length > 1
+                    ? `Ala da fantasia ${idx + 1}`
+                    : 'Ala selecionada (link exclusivo)'}
+                </span>
+                <p className="cart-item-card__locked-ala">
+                  {entryAla.code} - {entryAla.title} ({formatBrl(entryAla.priceBrl)})
+                </p>
+              </div>
+            ) : (
+              <div className="ni-field">
+                <label htmlFor={entryLabelId} className="ni-label">
+                  {cartItems.length > 1
+                    ? `Ala da fantasia ${idx + 1}`
+                    : 'Qual fantasia você deseja comprar?'}
+                </label>
+                <select
+                  id={entryLabelId}
+                  className="ni-select"
+                  value={entry.alaId}
+                  onChange={(e) => onUpdateItem(entry.uid, { alaId: e.target.value })}
+                >
+                  {alas.map((item) => {
+                    const isItemSoldOut = getTotalRemaining(item) <= 0;
+                    return (
+                      <option
+                        key={item.id}
+                        value={item.id}
+                        disabled={isItemSoldOut && item.id !== entry.alaId}
+                      >
+                        {item.code} - {item.title} ({formatBrl(item.priceBrl)})
+                        {isItemSoldOut ? ' (Esgotado)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
 
             <div className="ni-field">
               <span className="ni-label">Selecione o tamanho (toque no botão):</span>
