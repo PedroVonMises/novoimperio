@@ -219,9 +219,9 @@ export const DISCOUNT_COUPONS: Readonly<Record<string, DiscountCouponDefinition>
     code: 'DESCONTO50',
     discountBrl: 50,
     mode: 'fixed_per_order',
-    eligibleAlaPredicate: isAlaActive,
+    eligibleAlaPredicate: isNumberedAla,
     ineligibleReason:
-      'O cupom DESCONTO50 requer ao menos uma fantasia ativa no carrinho.',
+      'O cupom DESCONTO50 é válido apenas para Alas numeradas e não se aplica à Ala Amigos do Império.',
   },
 };
 

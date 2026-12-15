@@ -709,7 +709,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(sentRequests[2].headers?.['x-magic-token']).toBe('token-magico-teste');
   });
 
-  it('aplica cupom DESCONTO50 (R$ 50) tanto em ala numerada quanto na Ala Amigos do Império', () => {
+  it('aplica cupom DESCONTO50 (R$ 50) em ala numerada e bloqueia na Ala Amigos do Império', () => {
     // 1) Ala numerada: R$ 200 -> R$ 150 (3× de R$ 50,00)
     const numbered = render(
       <CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />,
@@ -735,7 +735,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByRole('option', { name: /3× de R\$\s*50,00/ })).toBeInTheDocument();
     numbered.unmount();
 
-    // 2) Ala Amigos do Império (via link mágico): R$ 180 -> R$ 130 (2× de R$ 65,00)
+    // 2) Ala Amigos do Império (via link mágico): DESCONTO50 rejeitado, mantendo R$ 180,00
     render(
       <CostumeCheckoutModal
         isOpen
@@ -748,21 +748,8 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
       target: { value: 'DESCONTO50' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
-    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*130,00/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
-    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
-      target: { value: 'Maria da Silva' },
-    });
-    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
-      target: { value: '11144477735' },
-    });
-    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
-      target: { value: '27999990000' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito/ }));
-    expect(screen.getByRole('option', { name: /2× de R\$\s*65,00/ })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
+    expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*180,00/)).toBeInTheDocument();
   });
 
   it('recupera pedido salvo da Ala Amigos do Império via initialProtocol preservando ala, tamanho PP e valor R$ 180,00', async () => {

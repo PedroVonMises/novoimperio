@@ -282,7 +282,7 @@ describe('shared catalog & cart resolution', () => {
     expect(evaluateCouponDiscount('toString', [{ alaId: 'olodum' }]).ok).toBe(false);
   });
 
-  it('applies DESCONTO50 fixed R$ 50 discount across all active alas including Amigos do Império', () => {
+  it('applies DESCONTO50 fixed R$ 50 discount on numbered alas and blocks Amigos do Império', () => {
     // 1) Numbered ala with lowercase/spaces -> R$ 200 - R$ 50 = R$ 150
     const numbered = resolveCheckoutCart({
       alaId: 'olodum',
@@ -300,7 +300,7 @@ describe('shared catalog & cart resolution', () => {
       formatOrderDescription(numbered.cart.items, undefined, numbered.cart.couponCode),
     ).toContain('Cupom: DESCONTO50');
 
-    // 2) Amigos do Império (magic link) -> R$ 180 - R$ 50 = R$ 130
+    // 2) Amigos do Império (even with magic link) -> rejected
     const amigos = resolveCheckoutCart(
       {
         alaId: 'amigos-do-imperio',
@@ -310,36 +310,36 @@ describe('shared catalog & cart resolution', () => {
       },
       { allowMagicLink: true },
     );
-    expect(amigos.ok).toBe(true);
-    if (!amigos.ok) return;
-    expect(amigos.cart.subtotalBrl).toBe(180);
-    expect(amigos.cart.discountBrl).toBe(50);
-    expect(amigos.cart.amountBrl).toBe(130);
-    expect(amigos.cart.couponCode).toBe('DESCONTO50');
+    expect(amigos.ok).toBe(false);
+    if (!amigos.ok) {
+      expect(amigos.error).toMatch(/Amigos do Império/i);
+    }
 
-    // 3) Multiple items -> fixed R$ 50 per order
-    const multiAmigos = resolveCheckoutCart(
-      {
-        items: [
-          { alaId: 'amigos-do-imperio', size: 'P', quantity: 1 },
-          { alaId: 'amigos-do-imperio', size: 'M', quantity: 1 },
-        ],
-        couponCode: 'DESCONTO50',
-      },
-      { allowMagicLink: true },
-    );
-    expect(multiAmigos.ok).toBe(true);
-    if (!multiAmigos.ok) return;
-    expect(multiAmigos.cart.subtotalBrl).toBe(360);
-    expect(multiAmigos.cart.discountBrl).toBe(50);
-    expect(multiAmigos.cart.amountBrl).toBe(310);
+    // 3) Multiple numbered alas -> fixed R$ 50 per order (400 -> 350)
+    const multiNumbered = resolveCheckoutCart({
+      items: [
+        { alaId: 'olodum', size: 'M', quantity: 1 },
+        { alaId: 'migrantes-da-esperanca', size: 'G', quantity: 1 },
+      ],
+      couponCode: 'DESCONTO50',
+    });
+    expect(multiNumbered.ok).toBe(true);
+    if (!multiNumbered.ok) return;
+    expect(multiNumbered.cart.subtotalBrl).toBe(400);
+    expect(multiNumbered.cart.discountBrl).toBe(50);
+    expect(multiNumbered.cart.amountBrl).toBe(350);
 
-    // 4) Works on every active ala in ALL_ALAS_2027
-    for (const ala of ALL_ALAS_2027) {
+    // 4) Works on all 11 public numbered alas and blocks Amigos do Império
+    for (const ala of ALAS_2027) {
       const evalRes = evaluateCouponDiscount('DESCONTO50', [
         { alaId: ala.id, subtotalBrl: ala.priceBrl },
       ]);
       expect(evalRes).toEqual({ ok: true, couponCode: 'DESCONTO50', discountBrl: 50 });
+    }
+    const amigosEval = evaluateCouponDiscount('DESCONTO50', [{ alaId: 'amigos-do-imperio' }]);
+    expect(amigosEval.ok).toBe(false);
+    if (!amigosEval.ok) {
+      expect(amigosEval.error).toMatch(/Amigos do Império/i);
     }
   });
 });

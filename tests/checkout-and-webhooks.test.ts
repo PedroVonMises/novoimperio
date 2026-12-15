@@ -1727,7 +1727,8 @@ describe('checkout create, status, and webhook security', () => {
     expect(cashBody.amountBrl).toBe(180);
     expect(cashBody.method).toBe('CASH');
 
-    // 4) DESCONTO50 na Ala Amigos do Império -> R$ 180 - R$ 50 = R$ 130
+    // 4) DESCONTO50 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 400 e não chama gateway
+    const callsBeforeAmigosDesc50 = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     const amigosDesc50Res = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1746,16 +1747,11 @@ describe('checkout create, status, and webhook security', () => {
       },
       amigosDesc50Res,
     );
-    expect(amigosDesc50Res.statusCode).toBe(200);
-    const amigosDesc50Body = amigosDesc50Res.body as {
-      amountBrl: number;
-      discountBrl: number;
-      couponCode: string;
-    };
-    expect(amigosDesc50Body.amountBrl).toBe(130);
-    expect(amigosDesc50Body.discountBrl).toBe(50);
-    expect(amigosDesc50Body.couponCode).toBe('DESCONTO50');
-    expect(asaasPayloads[2]).toMatchObject({ billingType: 'PIX', value: 130 });
+    expect(amigosDesc50Res.statusCode).toBe(400);
+    expect(JSON.stringify(amigosDesc50Res.body)).toContain('Amigos do Império');
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
+      callsBeforeAmigosDesc50,
+    );
 
     // 5) DESCONTO50 em ala numerada -> R$ 200 - R$ 50 = R$ 150
     const numberedDesc50Res = createMockRes();
