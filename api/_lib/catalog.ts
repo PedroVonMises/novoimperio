@@ -239,7 +239,7 @@ export function resolveCheckoutCart(
     discountBrl = couponRes.discountBrl;
   }
 
-  const amountBrl = Math.max(0, subtotalBrl - discountBrl);
+  const amountBrl = Math.max(0, Math.round((subtotalBrl - discountBrl) * 100) / 100);
 
   return {
     ok: true,

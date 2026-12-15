@@ -198,13 +198,21 @@ export function isNumberedAla(alaId: string): boolean {
   return alaId !== 'amigos-do-imperio' && /^ALA\s+\d+$/i.test(entry.code);
 }
 
-export interface DiscountCouponDefinition {
-  readonly code: string;
-  readonly discountBrl: number;
-  readonly mode: 'fixed_per_order';
-  readonly eligibleAlaPredicate: (alaId: string) => boolean;
-  readonly ineligibleReason: string;
-}
+export type DiscountCouponDefinition =
+  | {
+      readonly code: string;
+      readonly mode: 'fixed_per_order';
+      readonly discountBrl: number;
+      readonly eligibleAlaPredicate: (alaId: string) => boolean;
+      readonly ineligibleReason: string;
+    }
+  | {
+      readonly code: string;
+      readonly mode: 'percent_of_order';
+      readonly discountPercent: number;
+      readonly eligibleAlaPredicate: (alaId: string) => boolean;
+      readonly ineligibleReason: string;
+    };
 
 export const DISCOUNT_COUPONS: Readonly<Record<string, DiscountCouponDefinition>> = {
   OBRIGADO25: {
@@ -215,13 +223,13 @@ export const DISCOUNT_COUPONS: Readonly<Record<string, DiscountCouponDefinition>
     ineligibleReason:
       'O cupom OBRIGADO25 é válido apenas para Alas numeradas e não se aplica à Ala Amigos do Império.',
   },
-  DESCONTO50: {
-    code: 'DESCONTO50',
-    discountBrl: 50,
-    mode: 'fixed_per_order',
+  DESCONTO25: {
+    code: 'DESCONTO25',
+    discountPercent: 25,
+    mode: 'percent_of_order',
     eligibleAlaPredicate: isNumberedAla,
     ineligibleReason:
-      'O cupom DESCONTO50 é válido apenas para Alas numeradas e não se aplica à Ala Amigos do Império.',
+      'O cupom DESCONTO25 é válido apenas para Alas numeradas e não se aplica à Ala Amigos do Império.',
   },
 };
 
@@ -268,6 +276,10 @@ export function evaluateCouponDiscount(
     return sum;
   }, 0);
 
-  const discountBrl = Math.min(coupon.discountBrl, eligibleSubtotal);
+  const rawDiscount =
+    coupon.mode === 'percent_of_order'
+      ? Math.round(eligibleSubtotal * (coupon.discountPercent / 100) * 100) / 100
+      : coupon.discountBrl;
+  const discountBrl = Math.min(rawDiscount, eligibleSubtotal);
   return { ok: true, couponCode: coupon.code, discountBrl };
 }

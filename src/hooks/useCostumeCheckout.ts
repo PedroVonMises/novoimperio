@@ -522,7 +522,7 @@ export function useCostumeCheckout(
     );
   }, [appliedCouponCode, resolvedItems]);
   const discountAmount = couponEvaluation?.ok ? couponEvaluation.discountBrl : 0;
-  const totalAmount = Math.max(0, subtotalAmount - discountAmount);
+  const totalAmount = Math.max(0, Math.round((subtotalAmount - discountAmount) * 100) / 100);
   const canAddMoreItems = cartItems.length < MAX_COSTUMES_PER_ORDER;
 
   // Auto-invalidate applied coupon if cart changes remove all eligible alas
