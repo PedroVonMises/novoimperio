@@ -709,16 +709,25 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(sentRequests[2].headers?.['x-magic-token']).toBe('token-magico-teste');
   });
 
-  it('aplica cupom DESCONTO50 (R$ 50) em ala numerada e bloqueia na Ala Amigos do Império', () => {
-    // 1) Ala numerada: R$ 200 -> R$ 150 (3× de R$ 50,00)
+  it('aplica cupom DESCONTO25 (25% do pedido) em alas numeradas, rejeita DESCONTO50 antigo e bloqueia na Ala Amigos do Império', () => {
+    // 1) Ala numerada: DESCONTO50 antigo é rejeitado; DESCONTO25 aplica 25% (R$ 200 -> R$ 150) e recalcula ao adicionar 2ª fantasia (R$ 400 -> R$ 300)
     const numbered = render(
       <CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />,
     );
     fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
-      target: { value: 'desconto50' },
+      target: { value: 'DESCONTO50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/inválido ou não encontrado/i);
+
+    fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
+      target: { value: 'desconto25' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
     expect(screen.getByText(/Total a pagar \(1 fantasia\):.*R\$\s*150,00/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar outra fantasia/i }));
+    expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*300,00/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
     fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
@@ -732,10 +741,10 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
     fireEvent.click(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito/ }));
-    expect(screen.getByRole('option', { name: /3× de R\$\s*50,00/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /3× de R\$\s*100,00/ })).toBeInTheDocument();
     numbered.unmount();
 
-    // 2) Ala Amigos do Império (via link mágico): DESCONTO50 rejeitado, mantendo R$ 180,00
+    // 2) Ala Amigos do Império (via link mágico): DESCONTO25 rejeitado, mantendo R$ 180,00
     render(
       <CostumeCheckoutModal
         isOpen
@@ -745,7 +754,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
       />,
     );
     fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
-      target: { value: 'DESCONTO50' },
+      target: { value: 'DESCONTO25' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^Aplicar$/i }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Amigos do Império/i);
