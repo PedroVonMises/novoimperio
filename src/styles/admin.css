@@ -1291,6 +1291,43 @@ html[data-senior-light='true'] .admin-shell {
   outline-offset: 2px;
 }
 
+.admin-actions-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-prohibited-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--admin-border-strong);
+  background-color: var(--admin-surface-alt);
+  color: var(--admin-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.admin-prohibited-btn:hover {
+  background-color: var(--admin-surface-hover);
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
+}
+
+.admin-prohibited-btn:focus-visible {
+  outline: 2px solid var(--admin-focus-ring);
+  outline-offset: 2px;
+}
+
 .admin-row-expanded-parent {
   background-color: var(--admin-accent-soft);
 }
@@ -1447,6 +1484,7 @@ html[data-senior='true'] .admin-senior-btn,
 html[data-senior='true'] .admin-cpf-toggle,
 html[data-senior='true'] .admin-password-toggle,
 html[data-senior='true'] .admin-details-btn,
+html[data-senior='true'] .admin-prohibited-btn,
 html[data-senior='true'] .admin-page-btn,
 html[data-senior='true'] .admin-status-card,
 html[data-senior='true'] .admin-copy-btn {

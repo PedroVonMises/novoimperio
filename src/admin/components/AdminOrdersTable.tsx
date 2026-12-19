@@ -200,6 +200,11 @@ export function AdminOrdersTable({
     }
   };
 
+  // Ação de bloqueio de pagamento: placeholder até o endpoint de bloqueio ser definido.
+  const handleBlockOrder = (orderId: string): void => {
+    void orderId;
+  };
+
   const rangeStart = orders.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(orders.length, currentPage * PAGE_SIZE);
 
@@ -480,20 +485,33 @@ export function AdminOrdersTable({
                         </td>
 
                         <td>
-                          <button
-                            type="button"
-                            className="admin-details-btn"
-                            aria-expanded={isExpanded}
-                            aria-controls={`order-details-${order.orderId}`}
-                            onClick={() => handleToggleExpand(order.orderId)}
-                          >
-                            <span>Detalhes</span>
-                            {isExpanded ? (
-                              <ChevronUp size={15} aria-hidden="true" />
-                            ) : (
-                              <ChevronDown size={15} aria-hidden="true" />
+                          <div className="admin-actions-group">
+                            <button
+                              type="button"
+                              className="admin-details-btn"
+                              aria-expanded={isExpanded}
+                              aria-controls={`order-details-${order.orderId}`}
+                              onClick={() => handleToggleExpand(order.orderId)}
+                            >
+                              <span>Detalhes</span>
+                              {isExpanded ? (
+                                <ChevronUp size={15} aria-hidden="true" />
+                              ) : (
+                                <ChevronDown size={15} aria-hidden="true" />
+                              )}
+                            </button>
+                            {order.status !== 'PAID' && (
+                              <button
+                                type="button"
+                                className="admin-prohibited-btn"
+                                aria-label="Bloquear pagamento deste pedido"
+                                onClick={() => void handleBlockOrder(order.orderId)}
+                              >
+                                <span role="img" aria-hidden="true">🚫</span>
+                                <span>Bloquear</span>
+                              </button>
                             )}
-                          </button>
+                          </div>
                         </td>
                       </tr>
 
