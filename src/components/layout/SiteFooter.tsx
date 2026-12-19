@@ -106,7 +106,16 @@ export function SiteFooter({ onScrollToFantasias, onOpenRsvp }: SiteFooterProps)
             © 1956-2027 {SCHOOL_IDENTITY.fullName} · Vitória-ES.
           </span>
           <span className="site-footer__credit">
-            Desenvolvido para Capixabas, por um Capixaba.{' '}
+            <a
+              href="https://github.com/PedroVonMises"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-positive"
+              aria-label="Perfil do GitHub de Pedro Von Mises"
+            >
+              Desenvolvido para Capixabas, por um Capixaba.
+              <ExternalLink size={15} aria-hidden="true" />
+            </a>{' '}
             <m.span
               data-testid="footer-heart-pink"
               aria-label="coração rosa"
