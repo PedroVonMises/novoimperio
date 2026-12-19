@@ -56,6 +56,7 @@ export interface AdminOrderDto {
 export interface AdminOrdersSummaryDto {
   totalOrders: number;
   filteredOrders: number;
+  cancelledFilteredOrders: number;
   activeOrders: number;
   paidOrders: number;
   reservedOrders: number;
@@ -133,6 +134,7 @@ export interface AdminOrdersResponseDto {
   byAla: AdminAlaBreakdownDto[];
   dailySales: AdminDailySalesPointDto[];
   orders: AdminOrderDto[];
+  cancelledOrders: AdminOrderDto[];
 }
 
 export interface AdminOrdersQuery {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { AdminApp } from '../src/admin/AdminApp';
 import { buildOrdersCsv, sanitizeCsvCell } from '../src/admin/csvExport';
@@ -94,6 +94,7 @@ function createSampleOrdersReport(): AdminOrdersResponseDto {
     summary: {
       totalOrders: 2,
       filteredOrders: 2,
+      cancelledFilteredOrders: 0,
       activeOrders: 2,
       paidOrders: 1,
       reservedOrders: 1,
@@ -199,6 +200,7 @@ function createSampleOrdersReport(): AdminOrdersResponseDto {
       },
     ],
     orders: [order1, order2],
+    cancelledOrders: [],
   };
 }
 
@@ -419,5 +421,145 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
       expect(deleteCalled).toBe(true);
       expect(screen.getByRole('heading', { name: /Painel Administrativo de Pedidos/i })).toBeInTheDocument();
     });
+  });
+
+  it('shows Cancelar on unpaid orders, confirms before cancelling, refreshes and lists cancelled orders separately', async () => {
+    const report = createSampleOrdersReport();
+    const pendingOrder = createSampleOrder({
+      orderId: 'NI-2027-ORD-03',
+      protocol: 'NI-2027-E5F6',
+      provider: 'asaas',
+      method: 'PIX',
+      status: 'PENDING',
+      amountBrl: 200,
+      subtotalBrl: 200,
+      discountBrl: 0,
+      couponCode: undefined,
+      totalQuantity: 1,
+      paidAt: undefined,
+      buyer: {
+        name: 'João Pedro',
+        cpf: '39053344705',
+        cpfFormatted: '390.533.447-05',
+        cpfMasked: '***.***.447-05',
+        whatsapp: '27993334444',
+      },
+    });
+    const previousCancelled = createSampleOrder({
+      orderId: 'NI-2027-ORD-04',
+      protocol: 'NI-2027-G7H8',
+      provider: 'quadra',
+      method: 'CASH',
+      status: 'CANCELLED',
+      amountBrl: 200,
+      subtotalBrl: 200,
+      discountBrl: 0,
+      couponCode: undefined,
+      totalQuantity: 1,
+      paidAt: undefined,
+      buyer: {
+        name: 'Ana Paula',
+        cpf: '11144477735',
+        cpfFormatted: '111.444.777-35',
+        cpfMasked: '***.***.777-35',
+        whatsapp: '27992223333',
+      },
+    });
+    report.orders = [...report.orders, pendingOrder];
+    report.cancelledOrders = [previousCancelled];
+    report.summary.totalOrders = 4;
+    report.summary.filteredOrders = 3;
+    report.summary.cancelledFilteredOrders = 1;
+    report.summary.activeOrders = 3;
+    report.summary.pendingOrders = 1;
+
+    const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+    globalThis.fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
+      const target = String(url);
+      const method = init?.method ?? 'GET';
+      if (target.startsWith('/api/admin/auth')) {
+        return jsonResponse({
+          authenticated: true,
+          operator: 'Diretoria',
+          expiresAt: '2026-12-14T18:00:00.000Z',
+        });
+      }
+      if (target.startsWith('/api/admin/orders')) {
+        calls.push({ url: target, method });
+        return jsonResponse(report);
+      }
+      if (target.startsWith('/api/admin/cancel-order')) {
+        const payload = JSON.parse(String(init?.body ?? '{}')) as { orderId?: string };
+        calls.push({ url: target, method, body: payload });
+        // Simulate the server moving the order from the active list to the cancelled list.
+        report.orders = report.orders.filter((order) => order.orderId !== payload.orderId);
+        report.cancelledOrders = [...report.cancelledOrders, { ...pendingOrder, status: 'CANCELLED' }];
+        report.summary.filteredOrders = 2;
+        report.summary.cancelledFilteredOrders = 2;
+        report.summary.activeOrders = 2;
+        report.summary.pendingOrders = 0;
+        report.summary.cancelledOrders = 2;
+        return jsonResponse({
+          orderId: pendingOrder.orderId,
+          protocol: pendingOrder.protocol,
+          status: 'CANCELLED',
+          alreadyCancelled: false,
+          providerCancelled: true,
+          reservationReleased: false,
+          updatedAt: '2026-12-14T16:05:00.000Z',
+        });
+      }
+      return jsonResponse({ error: 'Not found' }, 404);
+    }) as unknown as typeof fetch;
+
+    render(<AdminApp />);
+
+    expect(
+      await screen.findByRole('heading', { name: /Pedidos de Fantasias 2027/i }),
+    ).toBeInTheDocument();
+
+    // Cancelled transactions live in a separate section, apart from the active table.
+    const cancelledRegion = await screen.findByRole('region', {
+      name: /Tabela de transações canceladas/i,
+    });
+    expect(within(cancelledRegion).getByText('NI-2027-G7H8')).toBeInTheDocument();
+    expect(within(cancelledRegion).queryByText('NI-2027-E5F6')).not.toBeInTheDocument();
+
+    // Paid orders and already cancelled orders do not offer the cancel action.
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar pedido NI-2027-A1B2' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar pedido NI-2027-G7H8' }),
+    ).not.toBeInTheDocument();
+
+    const cancelButton = screen.getByRole('button', { name: 'Cancelar pedido NI-2027-E5F6' });
+    expect(cancelButton).toHaveTextContent('Cancelar');
+    fireEvent.click(cancelButton);
+
+    // Two-step confirmation before persisting the cancellation.
+    expect(calls.some((call) => call.url.includes('/api/admin/cancel-order'))).toBe(false);
+    expect(screen.getByText('Cancelar este pedido?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Confirmar$/ }));
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.url.includes('/api/admin/cancel-order'))).toBe(true);
+    });
+    const cancelCall = calls.find((call) => call.url.includes('/api/admin/cancel-order'));
+    expect(cancelCall?.method).toBe('POST');
+    expect(cancelCall?.body).toEqual({ orderId: 'NI-2027-ORD-03' });
+
+    // Success notice + automatic refresh moving the order to the cancelled section.
+    expect(await screen.findByRole('status')).toHaveTextContent(/NI-2027-E5F6/);
+    await waitFor(() => {
+      const updatedRegion = screen.getByRole('region', {
+        name: /Tabela de transações canceladas/i,
+      });
+      expect(within(updatedRegion).getByText('NI-2027-E5F6')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Cancelar pedido NI-2027-E5F6' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(calls.filter((call) => call.url.startsWith('/api/admin/orders')).length).toBeGreaterThanOrEqual(2);
   });
 });

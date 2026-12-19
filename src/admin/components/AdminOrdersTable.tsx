@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 import {
+  Ban,
   Banknote,
   Check,
   ChevronDown,
@@ -46,6 +47,7 @@ interface AdminOrdersTableProps {
   onSortOrderChange: (value: AdminOrdersSort) => void;
   onToggleMaskCpfs: () => void;
   onClearFilters: () => void;
+  onCancelOrder: (orderId: string) => Promise<void>;
 }
 
 const PAGE_SIZE = 25;
@@ -133,6 +135,7 @@ export function AdminOrdersTable({
   onSortOrderChange,
   onToggleMaskCpfs,
   onClearFilters,
+  onCancelOrder,
 }: AdminOrdersTableProps) {
   const searchInputId = useId();
   const statusSelectId = useId();
@@ -144,6 +147,11 @@ export function AdminOrdersTable({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [copiedProtocol, setCopiedProtocol] = useState<string | null>(null);
+  const [confirmingCancelId, setConfirmingCancelId] = useState<string | null>(null);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<{ orderId: string; message: string } | null>(
+    null,
+  );
 
   // Sync external clears to local search input
   useEffect(() => {
@@ -200,9 +208,33 @@ export function AdminOrdersTable({
     }
   };
 
-  // Ação de bloqueio de pagamento: placeholder até o endpoint de bloqueio ser definido.
-  const handleBlockOrder = (orderId: string): void => {
-    void orderId;
+  const handleRequestCancel = (orderId: string): void => {
+    setCancelError(null);
+    setConfirmingCancelId(orderId);
+  };
+
+  const handleConfirmCancel = async (orderId: string): Promise<void> => {
+    setCancellingOrderId(orderId);
+    setCancelError(null);
+    try {
+      await onCancelOrder(orderId);
+      setConfirmingCancelId(null);
+    } catch (error) {
+      setCancelError({
+        orderId,
+        message:
+          error instanceof Error && error.message.trim().length > 0
+            ? error.message
+            : 'Não foi possível cancelar o pedido. Tente novamente.',
+      });
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
+
+  const handleDismissCancel = (): void => {
+    setConfirmingCancelId(null);
+    setCancelError(null);
   };
 
   const rangeStart = orders.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
@@ -286,7 +318,6 @@ export function AdminOrdersTable({
             <option value="RESERVED">Reserva na Quadra</option>
             <option value="PENDING">Pendente</option>
             <option value="OVERDUE">Vencido</option>
-            <option value="CANCELLED">Cancelado</option>
           </select>
         </div>
 
@@ -500,16 +531,56 @@ export function AdminOrdersTable({
                                 <ChevronDown size={15} aria-hidden="true" />
                               )}
                             </button>
-                            {order.status !== 'PAID' && (
-                              <button
-                                type="button"
-                                className="admin-prohibited-btn"
-                                aria-label="Bloquear pagamento deste pedido"
-                                onClick={() => void handleBlockOrder(order.orderId)}
-                              >
-                                <span role="img" aria-hidden="true">🚫</span>
-                                <span>Bloquear</span>
-                              </button>
+                            {order.status !== 'PAID' && order.status !== 'CANCELLED' && (
+                              <div className="admin-cancel-area">
+                                {confirmingCancelId === order.orderId ? (
+                                  <div
+                                    className="admin-cancel-confirm"
+                                    role="group"
+                                    aria-label={`Confirmar cancelamento do pedido ${order.protocol}`}
+                                  >
+                                    <span className="admin-cancel-confirm__text">
+                                      Cancelar este pedido?
+                                    </span>
+                                    <button
+                                      type="button"
+                                      className="admin-cancel-btn admin-cancel-btn--confirm"
+                                      onClick={() => void handleConfirmCancel(order.orderId)}
+                                      disabled={cancellingOrderId === order.orderId}
+                                    >
+                                      <Check size={15} aria-hidden="true" />
+                                      <span>
+                                        {cancellingOrderId === order.orderId
+                                          ? 'Cancelando...'
+                                          : 'Confirmar'}
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="admin-cancel-btn"
+                                      onClick={handleDismissCancel}
+                                      disabled={cancellingOrderId === order.orderId}
+                                    >
+                                      <span>Voltar</span>
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="admin-cancel-btn"
+                                    aria-label={`Cancelar pedido ${order.protocol}`}
+                                    onClick={() => handleRequestCancel(order.orderId)}
+                                  >
+                                    <Ban size={15} aria-hidden="true" />
+                                    <span>Cancelar</span>
+                                  </button>
+                                )}
+                                {cancelError?.orderId === order.orderId && (
+                                  <span className="admin-cancel-error" role="alert">
+                                    {cancelError.message}
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
                         </td>

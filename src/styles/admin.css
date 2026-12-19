@@ -1297,7 +1297,7 @@ html[data-senior-light='true'] .admin-shell {
   gap: 6px;
 }
 
-.admin-prohibited-btn {
+.admin-cancel-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1317,15 +1317,84 @@ html[data-senior-light='true'] .admin-shell {
     color var(--dur-fast) var(--ease-editorial);
 }
 
-.admin-prohibited-btn:hover {
-  background-color: var(--admin-surface-hover);
-  border-color: var(--admin-accent);
-  color: var(--admin-accent);
+.admin-cancel-btn:hover:not(:disabled) {
+  background-color: var(--admin-overdue-bg);
+  border-color: var(--admin-overdue-border);
+  color: var(--admin-overdue-ink);
 }
 
-.admin-prohibited-btn:focus-visible {
+.admin-cancel-btn:focus-visible {
   outline: 2px solid var(--admin-focus-ring);
   outline-offset: 2px;
+}
+
+.admin-cancel-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.admin-cancel-btn--confirm {
+  border-color: var(--admin-cancelled-border);
+  background-color: var(--admin-cancelled-bg);
+  color: var(--admin-cancelled-ink);
+}
+
+.admin-cancel-btn--confirm:hover:not(:disabled) {
+  background-color: var(--admin-cancelled-ink);
+  border-color: var(--admin-cancelled-ink);
+  color: var(--admin-bg);
+}
+
+.admin-cancel-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-cancel-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-cancel-confirm__text {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--admin-cancelled-ink);
+}
+
+.admin-cancel-error {
+  max-width: 220px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--admin-overdue-ink);
+  white-space: normal;
+}
+
+.admin-cancelled-section {
+  margin-top: var(--space-6);
+}
+
+.admin-cancelled-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--admin-cancelled-border);
+  background-color: var(--admin-cancelled-bg);
+  color: var(--admin-cancelled-ink);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.admin-alert--success {
+  border-color: var(--admin-paid-border);
+  background-color: var(--admin-paid-bg);
+  color: var(--admin-paid-ink);
 }
 
 .admin-row-expanded-parent {
@@ -1484,7 +1553,7 @@ html[data-senior='true'] .admin-senior-btn,
 html[data-senior='true'] .admin-cpf-toggle,
 html[data-senior='true'] .admin-password-toggle,
 html[data-senior='true'] .admin-details-btn,
-html[data-senior='true'] .admin-prohibited-btn,
+html[data-senior='true'] .admin-cancel-btn,
 html[data-senior='true'] .admin-page-btn,
 html[data-senior='true'] .admin-status-card,
 html[data-senior='true'] .admin-copy-btn {

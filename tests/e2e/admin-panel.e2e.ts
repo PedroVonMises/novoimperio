@@ -9,6 +9,7 @@ interface MockOrdersPayload {
   byAla: Array<Record<string, unknown>>;
   dailySales: Array<Record<string, unknown>>;
   orders: Array<Record<string, unknown>>;
+  cancelledOrders: Array<Record<string, unknown>>;
 }
 
 const MOCK_ORDERS_REPORT: MockOrdersPayload = {
@@ -17,6 +18,7 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
   summary: {
     totalOrders: 2,
     filteredOrders: 2,
+    cancelledFilteredOrders: 0,
     activeOrders: 2,
     paidOrders: 1,
     reservedOrders: 1,
@@ -73,7 +75,6 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
     { status: 'RESERVED', label: 'Reservado (Quadra)', orderCount: 1, costumeCount: 1, amountBrl: 200, sharePercent: 50 },
     { status: 'PENDING', label: 'Pendente', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
     { status: 'OVERDUE', label: 'Vencido', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
-    { status: 'CANCELLED', label: 'Cancelado', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
   ],
   byAla: [
     {
@@ -195,6 +196,7 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
       updatedAt: '2026-12-14T14:00:00.000Z',
     },
   ],
+  cancelledOrders: [],
 };
 
 async function installAdminApiMock(
