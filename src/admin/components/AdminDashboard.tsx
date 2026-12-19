@@ -13,7 +13,7 @@ import { ActionButton } from '../../components/ui/ActionButton';
 import { BrandCrest } from '../../components/ui/BrandCrest';
 import { PavilionStar } from '../../components/ui/PavilionStar';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
-import { AdminApiError, fetchAdminOrders } from '../api';
+import { AdminApiError, cancelAdminOrder, fetchAdminOrders } from '../api';
 import { downloadOrdersCsv } from '../csvExport';
 import type {
   AdminOrderDto,
@@ -23,6 +23,7 @@ import type {
   AdminPaymentMethod,
   AdminSessionState,
 } from '../types';
+import { AdminCancelledOrders } from './AdminCancelledOrders';
 import { AdminOrdersTable } from './AdminOrdersTable';
 import { AdminSalesCharts } from './AdminSalesCharts';
 
@@ -144,6 +145,7 @@ export function AdminDashboard({
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState<boolean>(false);
 
   // Global period filters (fetched from API)
@@ -210,6 +212,30 @@ export function AdminDashboard({
       sort: sortOrder,
     });
   }, [data, statusFilter, methodFilter, alaFilter, searchQuery, sortOrder]);
+
+  const cancelledOrders = data?.cancelledOrders ?? [];
+
+  const filteredCancelledOrders = useMemo(() => {
+    if (!data) return [];
+    return filterAndSortOrders(cancelledOrders, {
+      status: '',
+      method: methodFilter,
+      alaId: alaFilter,
+      search: searchQuery,
+      sort: sortOrder,
+    });
+  }, [data, cancelledOrders, methodFilter, alaFilter, searchQuery, sortOrder]);
+
+  const handleCancelOrder = useCallback(
+    async (orderId: string): Promise<void> => {
+      const result = await cancelAdminOrder(orderId);
+      setNoticeMessage(
+        `Pedido ${result.protocol} cancelado. Ele saiu dos indicadores e dos gráficos e foi movido para Transações canceladas.`,
+      );
+      await loadOrders('refresh');
+    },
+    [loadOrders],
+  );
 
   const alaOptions = useMemo(() => {
     if (!data) return [];
@@ -396,6 +422,12 @@ export function AdminDashboard({
           </div>
         </section>
 
+        {noticeMessage && (
+          <div className="admin-alert admin-alert--success" role="status">
+            <p>{noticeMessage}</p>
+          </div>
+        )}
+
         {errorMessage && (
           <div className="admin-alert admin-alert--danger" role="alert">
             <AlertTriangle size={18} className="admin-alert__icon" aria-hidden="true" />
@@ -433,7 +465,7 @@ export function AdminDashboard({
               <article className="admin-kpi-card">
                 <div className="admin-kpi-card__head">
                   <span className="admin-kpi-card__label">Pedidos Ativos / Pagos</span>
-                  <span className="admin-kpi-chip">{summary.totalOrders} total</span>
+                  <span className="admin-kpi-chip">{summary.filteredOrders} no período</span>
                 </div>
                 <p className="admin-kpi-card__value">
                   {summary.activeOrders}{' '}
@@ -510,6 +542,14 @@ export function AdminDashboard({
               onSortOrderChange={setSortOrder}
               onToggleMaskCpfs={() => setMaskCpfs((prev) => !prev)}
               onClearFilters={handleClearTableFilters}
+              onCancelOrder={handleCancelOrder}
+            />
+
+            {/* Lista separada de transações canceladas */}
+            <AdminCancelledOrders
+              orders={filteredCancelledOrders}
+              totalCancelledCount={cancelledOrders.length}
+              maskCpfs={maskCpfs}
             />
           </>
         ) : null}

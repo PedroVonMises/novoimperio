@@ -159,3 +159,35 @@ export async function fetchAdminOrders(
     'Não foi possível carregar os pedidos de fantasias.',
   );
 }
+
+export interface CancelAdminOrderResult {
+  orderId: string;
+  protocol: string;
+  status: 'CANCELLED';
+  alreadyCancelled: boolean;
+  providerCancelled: boolean;
+  reservationReleased: boolean;
+  updatedAt: string;
+}
+
+/**
+ * Cancels an unpaid order. The server persists status CANCELLED, removes it from the
+ * analytical aggregates and releases the inventory reservation.
+ */
+export async function cancelAdminOrder(orderId: string): Promise<CancelAdminOrderResult> {
+  const response = await fetch('/api/admin/cancel-order', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ orderId }),
+  });
+
+  return handleApiResponse<CancelAdminOrderResult>(
+    response,
+    'Não foi possível cancelar o pedido.',
+  );
+}

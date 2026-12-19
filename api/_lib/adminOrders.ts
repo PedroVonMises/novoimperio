@@ -59,6 +59,7 @@ export interface AdminOrderDto {
 export interface AdminOrdersSummaryDto {
   totalOrders: number;
   filteredOrders: number;
+  cancelledFilteredOrders: number;
   activeOrders: number;
   paidOrders: number;
   reservedOrders: number;
@@ -136,6 +137,7 @@ export interface AdminOrdersResponseDto {
   byAla: AdminAlaBreakdownDto[];
   dailySales: AdminDailySaleDto[];
   orders: AdminOrderDto[];
+  cancelledOrders: AdminOrderDto[];
 }
 
 const VALID_METHODS: readonly PaymentMethod[] = ['PIX', 'CREDIT_CARD', 'CASH'];
@@ -146,6 +148,10 @@ const VALID_STATUSES: readonly PaymentStatus[] = [
   'OVERDUE',
   'CANCELLED',
 ];
+
+// Cancelled orders are excluded from every analytical aggregate (KPIs, charts,
+// payment-method and status breakdowns, daily sales, average ticket, conversion).
+const ANALYTICS_STATUSES: readonly PaymentStatus[] = ['PAID', 'RESERVED', 'PENDING', 'OVERDUE'];
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   PIX: 'Pix',
@@ -378,13 +384,18 @@ export async function buildAdminOrdersReport(
 
   const allOrders = rawOrders.map(serializeOrderRecord);
   const filteredOrders = applyFilters(allOrders, filters);
+  const analyzableOrders = filteredOrders.filter((order) => order.status !== 'CANCELLED');
+  const cancelledOrders = filteredOrders.filter((order) => order.status === 'CANCELLED');
 
   // Summary accumulators
   let paidOrders = 0;
   let reservedOrders = 0;
   let pendingOrders = 0;
   let overdueOrders = 0;
-  let cancelledOrders = 0;
+  const cancelledOrdersCount = cancelledOrders.length;
+  const cancelledAmountBrl = roundMoney(
+    cancelledOrders.reduce((sum, order) => roundMoney(sum + order.amountBrl), 0),
+  );
 
   let paidCostumes = 0;
   let reservedCostumes = 0;
@@ -393,7 +404,6 @@ export async function buildAdminOrdersReport(
   let confirmedRevenueBrl = 0;
   let reservedRevenueBrl = 0;
   let pendingRevenueBrl = 0;
-  let cancelledAmountBrl = 0;
   let totalDiscountBrl = 0;
   let couponsUsedCount = 0;
 
@@ -412,9 +422,9 @@ export async function buildAdminOrdersReport(
     });
   }
 
-  // Status accumulators
+  // Status accumulators (active statuses only; cancelled transactions are reported separately)
   const statusBuckets = new Map<PaymentStatus, AdminStatusBreakdownDto>();
-  for (const status of VALID_STATUSES) {
+  for (const status of ANALYTICS_STATUSES) {
     statusBuckets.set(status, {
       status,
       label: STATUS_LABELS[status],
@@ -455,15 +465,13 @@ export async function buildAdminOrdersReport(
   // Daily sales accumulators (America/Sao_Paulo, active orders)
   const dailyBuckets = new Map<string, AdminDailySaleDto>();
 
-  for (const order of filteredOrders) {
+  for (const order of analyzableOrders) {
     const statusBucket = statusBuckets.get(order.status);
     if (statusBucket) {
       statusBucket.orderCount += 1;
       statusBucket.costumeCount += order.totalQuantity;
       statusBucket.amountBrl = roundMoney(statusBucket.amountBrl + order.amountBrl);
     }
-
-    const isCancelled = order.status === 'CANCELLED';
 
     if (order.status === 'PAID') {
       paidOrders += 1;
@@ -481,58 +489,53 @@ export async function buildAdminOrdersReport(
       overdueOrders += 1;
       pendingCostumes += order.totalQuantity;
       pendingRevenueBrl = roundMoney(pendingRevenueBrl + order.amountBrl);
-    } else {
-      cancelledOrders += 1;
-      cancelledAmountBrl = roundMoney(cancelledAmountBrl + order.amountBrl);
     }
 
-    if (!isCancelled) {
-      totalDiscountBrl = roundMoney(totalDiscountBrl + order.discountBrl);
-      if (order.couponCode || order.discountBrl > 0) {
-        couponsUsedCount += 1;
-      }
+    totalDiscountBrl = roundMoney(totalDiscountBrl + order.discountBrl);
+    if (order.couponCode || order.discountBrl > 0) {
+      couponsUsedCount += 1;
+    }
 
-      const methodBucket = methodBuckets.get(order.method);
-      if (methodBucket) {
-        methodBucket.orderCount += 1;
-        methodBucket.costumeCount += order.totalQuantity;
-        if (order.status === 'PAID') {
-          methodBucket.confirmedRevenueBrl = roundMoney(
-            methodBucket.confirmedRevenueBrl + order.amountBrl,
-          );
-        } else {
-          methodBucket.expectedRevenueBrl = roundMoney(
-            methodBucket.expectedRevenueBrl + order.amountBrl,
-          );
-        }
-        methodBucket.totalRevenueBrl = roundMoney(
-          methodBucket.confirmedRevenueBrl + methodBucket.expectedRevenueBrl,
+    const methodBucket = methodBuckets.get(order.method);
+    if (methodBucket) {
+      methodBucket.orderCount += 1;
+      methodBucket.costumeCount += order.totalQuantity;
+      if (order.status === 'PAID') {
+        methodBucket.confirmedRevenueBrl = roundMoney(
+          methodBucket.confirmedRevenueBrl + order.amountBrl,
+        );
+      } else {
+        methodBucket.expectedRevenueBrl = roundMoney(
+          methodBucket.expectedRevenueBrl + order.amountBrl,
         );
       }
+      methodBucket.totalRevenueBrl = roundMoney(
+        methodBucket.confirmedRevenueBrl + methodBucket.expectedRevenueBrl,
+      );
+    }
 
-      const dateKey = toSaoPauloDateKey(order.createdAt);
-      if (dateKey) {
-        let day = dailyBuckets.get(dateKey);
-        if (!day) {
-          day = {
-            date: dateKey,
-            orderCount: 0,
-            costumeCount: 0,
-            confirmedRevenueBrl: 0,
-            reservedRevenueBrl: 0,
-            pendingRevenueBrl: 0,
-          };
-          dailyBuckets.set(dateKey, day);
-        }
-        day.orderCount += 1;
-        day.costumeCount += order.totalQuantity;
-        if (order.status === 'PAID') {
-          day.confirmedRevenueBrl = roundMoney(day.confirmedRevenueBrl + order.amountBrl);
-        } else if (order.status === 'RESERVED') {
-          day.reservedRevenueBrl = roundMoney(day.reservedRevenueBrl + order.amountBrl);
-        } else {
-          day.pendingRevenueBrl = roundMoney(day.pendingRevenueBrl + order.amountBrl);
-        }
+    const dateKey = toSaoPauloDateKey(order.createdAt);
+    if (dateKey) {
+      let day = dailyBuckets.get(dateKey);
+      if (!day) {
+        day = {
+          date: dateKey,
+          orderCount: 0,
+          costumeCount: 0,
+          confirmedRevenueBrl: 0,
+          reservedRevenueBrl: 0,
+          pendingRevenueBrl: 0,
+        };
+        dailyBuckets.set(dateKey, day);
+      }
+      day.orderCount += 1;
+      day.costumeCount += order.totalQuantity;
+      if (order.status === 'PAID') {
+        day.confirmedRevenueBrl = roundMoney(day.confirmedRevenueBrl + order.amountBrl);
+      } else if (order.status === 'RESERVED') {
+        day.reservedRevenueBrl = roundMoney(day.reservedRevenueBrl + order.amountBrl);
+      } else {
+        day.pendingRevenueBrl = roundMoney(day.pendingRevenueBrl + order.amountBrl);
       }
     }
 
@@ -574,11 +577,9 @@ export async function buildAdminOrdersReport(
         alaBucket.reservedRevenueBrl = roundMoney(alaBucket.reservedRevenueBrl + itemNetRevenue);
       } else if (order.status === 'PENDING' || order.status === 'OVERDUE') {
         alaBucket.pendingUnits += qty;
-      } else {
-        alaBucket.cancelledUnits += qty;
       }
 
-      if (!isCancelled && qty > 0) {
+      if (qty > 0) {
         alaBucket.sizeBreakdown[item.size] = (alaBucket.sizeBreakdown[item.size] ?? 0) + qty;
       }
     }
@@ -591,7 +592,7 @@ export async function buildAdminOrdersReport(
   );
   const averageTicketBrl = activeOrders > 0 ? roundMoney(activeRevenueTotal / activeOrders) : 0;
   const conversionPaidRate =
-    filteredOrders.length > 0 ? roundPercent((paidOrders / filteredOrders.length) * 100) : 0;
+    analyzableOrders.length > 0 ? roundPercent((paidOrders / analyzableOrders.length) * 100) : 0;
 
   const byPaymentMethod = [...methodBuckets.values()].map((bucket) => ({
     ...bucket,
@@ -606,8 +607,8 @@ export async function buildAdminOrdersReport(
   const byStatus = [...statusBuckets.values()].map((bucket) => ({
     ...bucket,
     sharePercent:
-      filteredOrders.length > 0
-        ? roundPercent((bucket.orderCount / filteredOrders.length) * 100)
+      analyzableOrders.length > 0
+        ? roundPercent((bucket.orderCount / analyzableOrders.length) * 100)
         : 0,
   }));
 
@@ -618,13 +619,14 @@ export async function buildAdminOrdersReport(
     storageMode: hasRedisConfig() ? 'redis' : 'local',
     summary: {
       totalOrders: allOrders.length,
-      filteredOrders: filteredOrders.length,
+      filteredOrders: analyzableOrders.length,
+      cancelledFilteredOrders: cancelledOrders.length,
       activeOrders,
       paidOrders,
       reservedOrders,
       pendingOrders,
       overdueOrders,
-      cancelledOrders,
+      cancelledOrders: cancelledOrdersCount,
       totalCostumesActive,
       paidCostumes,
       reservedCostumes,
@@ -642,6 +644,7 @@ export async function buildAdminOrdersReport(
     byStatus,
     byAla: [...alaBuckets.values()],
     dailySales,
-    orders: filteredOrders,
+    orders: analyzableOrders,
+    cancelledOrders,
   };
 }

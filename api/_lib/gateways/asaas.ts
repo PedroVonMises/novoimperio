@@ -145,6 +145,21 @@ export function buildAsaasChargePayload(
 }
 
 /**
+ * Cancels (deletes) a pending Asaas charge so its Pix/boleto can no longer be paid.
+ * Used by the admin panel when the diretoria cancels an unpaid order.
+ */
+export async function cancelAsaasCharge(providerChargeId: string): Promise<boolean> {
+  const id = providerChargeId.trim();
+  if (!id) return false;
+
+  const result = await asaasRequest<{ deleted?: boolean; id?: string }>(
+    `/payments/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+  return result.deleted === true;
+}
+
+/**
  * Primary Payment Provider — Asaas v3 API
  * Explicitly supports cultural non-profit associations (CNPJ 399-9), Checkout Transparente,
  * Pix QR Code + Copia e Cola, Credit Card/Debit (up to 3x), and WhatsApp billing.
