@@ -75,6 +75,7 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
     { status: 'RESERVED', label: 'Reservado (Quadra)', orderCount: 1, costumeCount: 1, amountBrl: 200, sharePercent: 50 },
     { status: 'PENDING', label: 'Pendente', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
     { status: 'OVERDUE', label: 'Vencido', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
+    { status: 'CANCELLED', label: 'Cancelado', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
   ],
   byAla: [
     {

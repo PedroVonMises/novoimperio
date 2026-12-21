@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import '@testing-library/jest-dom';
 import { AdminApp } from '../src/admin/AdminApp';
 import { buildOrdersCsv, sanitizeCsvCell } from '../src/admin/csvExport';
+import * as pdfReportModule from '../src/admin/pdfReport';
 import type { AdminOrderDto, AdminOrdersResponseDto } from '../src/admin/types';
 
 vi.mock('motion/react', async (importOriginal) => {
@@ -242,6 +243,59 @@ describe('csvExport sanitization and formatting', () => {
     expect(unmaskedCsv.startsWith('\uFEFF')).toBe(true);
     expect(unmaskedCsv).toContain('529.982.247-25');
     expect(unmaskedCsv).not.toContain('***.***.247-25');
+  });
+});
+
+describe('pdfReport model generation', () => {
+  it('preserves exact filtered order, includes all order fields, respects maskCpf and summarizes totals', () => {
+    const report = createSampleOrdersReport();
+    const reversedOrders = [...report.orders].reverse();
+
+    const modelMasked = pdfReportModule.buildPdfReportModel(
+      reversedOrders,
+      {
+        maskCpf: true,
+        operator: 'Diretoria Financeira',
+        dataUpdatedAt: report.generatedAt,
+        totalOrdersInPeriod: 5,
+        filters: {
+          status: '',
+          method: 'CASH',
+          alaLabel: 'ALA 04 · Construindo Pontes',
+          search: 'Carlos',
+          sort: 'amount_asc',
+        },
+      },
+      new Date('2026-12-21T15:00:00.000Z'),
+    );
+
+    expect(modelMasked.filename).toBe('novo-imperio-relatorio-pedidos-2026-12-21.pdf');
+    expect(modelMasked.rows).toHaveLength(2);
+    // Exact display order preserved
+    expect(modelMasked.rows[0]?.index).toBe(1);
+    expect(modelMasked.rows[0]?.protocolCell).toContain('NI-2027-C3D4');
+    expect(modelMasked.rows[0]?.cpfCell).toBe('***.***.777-35');
+    expect(modelMasked.rows[1]?.index).toBe(2);
+    expect(modelMasked.rows[1]?.protocolCell).toContain('NI-2027-A1B2');
+    expect(modelMasked.rows[1]?.protocolCell).toContain('Indicação: CARATOIRA');
+    expect(modelMasked.rows[1]?.itemsCell).toContain('Mariana Costa');
+    expect(modelMasked.rows[1]?.amountCell).toContain('Cupom IMPERIO20');
+    expect(modelMasked.rows[1]?.cpfCell).toBe('***.***.247-25');
+
+    expect(modelMasked.summary.ordersCount).toBe(2);
+    expect(modelMasked.summary.totalOrdersInPeriod).toBe(5);
+    expect(modelMasked.summary.totalCostumes).toBe(3);
+    expect(modelMasked.summary.totalAmountBrl).toBe(580);
+    expect(modelMasked.summary.totalDiscountBrl).toBe(20);
+    expect(modelMasked.summary.couponsCount).toBe(1);
+    expect(modelMasked.filtersLine).toContain('Ordenação: Menor valor');
+    expect(modelMasked.filtersLine).toContain('CPFs: Ocultos');
+
+    const modelUnmasked = pdfReportModule.buildPdfReportModel(reversedOrders, {
+      maskCpf: false,
+    });
+    expect(modelUnmasked.rows[0]?.cpfCell).toBe('111.444.777-35');
+    expect(modelUnmasked.rows[1]?.cpfCell).toBe('529.982.247-25');
   });
 });
 
@@ -517,6 +571,7 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     expect(
       await screen.findByRole('heading', { name: /Pedidos de Fantasias 2027/i }),
     ).toBeInTheDocument();
+    expect(await screen.findByText('Maria Helena Santos')).toBeInTheDocument();
 
     // Cancelled transactions live in a separate section, apart from the active table.
     const cancelledRegion = await screen.findByRole('region', {
@@ -561,5 +616,57 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
       ).not.toBeInTheDocument();
     });
     expect(calls.filter((call) => call.url.startsWith('/api/admin/orders')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('replaces Exportar CSV with Exportar relatório and exports the currently filtered and ordered list as PDF', async () => {
+    const report = createSampleOrdersReport();
+    const downloadSpy = vi
+      .spyOn(pdfReportModule, 'downloadOrdersPdfReport')
+      .mockResolvedValue(undefined);
+
+    globalThis.fetch = vi.fn(async (url: unknown) => {
+      const target = String(url);
+      if (target.startsWith('/api/admin/auth')) {
+        return jsonResponse({
+          authenticated: true,
+          operator: 'Diretoria',
+          expiresAt: '2026-12-14T18:00:00.000Z',
+        });
+      }
+      if (target.startsWith('/api/admin/orders')) {
+        return jsonResponse(report);
+      }
+      return jsonResponse({ error: 'Not found' }, 404);
+    }) as unknown as typeof fetch;
+
+    render(<AdminApp />);
+
+    expect(
+      await screen.findByRole('heading', { name: /Pedidos de Fantasias 2027/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Maria Helena Santos')).toBeInTheDocument();
+
+    // "Exportar CSV" was replaced by "Exportar relatório"
+    expect(screen.queryByRole('button', { name: /Exportar CSV/i })).not.toBeInTheDocument();
+    const exportBtn = screen.getByRole('button', { name: /Exportar relatório/i });
+    expect(exportBtn).toBeEnabled();
+
+    // "Cancelado" status card is visible in "Por Status do Pedido"
+    const statusGroup = screen.getByRole('group', { name: /Filtrar pedidos por status/i });
+    expect(within(statusGroup).getByText('Cancelado')).toBeInTheDocument();
+
+    // Sort by lowest amount first (order2 R$200 before order1 R$380) and mask CPFs
+    fireEvent.change(screen.getByLabelText('Ordenação'), { target: { value: 'amount_asc' } });
+    fireEvent.click(screen.getByRole('button', { name: /Ocultar CPFs/i }));
+    fireEvent.click(exportBtn);
+
+    await waitFor(() => {
+      expect(downloadSpy).toHaveBeenCalledTimes(1);
+    });
+
+    const [exportedOrders, exportedOptions] = downloadSpy.mock.calls[0]!;
+    expect(exportedOrders.map((o) => o.protocol)).toEqual(['NI-2027-C3D4', 'NI-2027-A1B2']);
+    expect(exportedOptions.maskCpf).toBe(true);
+    expect(exportedOptions.filters?.sort).toBe('amount_asc');
   });
 });
