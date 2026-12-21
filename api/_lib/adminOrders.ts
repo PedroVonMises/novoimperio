@@ -149,9 +149,9 @@ const VALID_STATUSES: readonly PaymentStatus[] = [
   'CANCELLED',
 ];
 
-// Cancelled orders are excluded from every analytical aggregate (KPIs, charts,
-// payment-method and status breakdowns, daily sales, average ticket, conversion).
-const ANALYTICS_STATUSES: readonly PaymentStatus[] = ['PAID', 'RESERVED', 'PENDING', 'OVERDUE'];
+// Cancelled orders are excluded from financial/operational aggregates (revenue KPIs,
+// payment-method breakdown, daily sales, ala performance, average ticket, conversion)
+// and kept in a separate list, while still appearing in byStatus ("Por Status do Pedido").
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   PIX: 'Pix',
@@ -422,9 +422,10 @@ export async function buildAdminOrdersReport(
     });
   }
 
-  // Status accumulators (active statuses only; cancelled transactions are reported separately)
+  // Status accumulators (includes CANCELLED so "Por Status do Pedido" reflects all statuses,
+  // while cancelled orders remain separated from the active orders list and financial KPIs)
   const statusBuckets = new Map<PaymentStatus, AdminStatusBreakdownDto>();
-  for (const status of ANALYTICS_STATUSES) {
+  for (const status of VALID_STATUSES) {
     statusBuckets.set(status, {
       status,
       label: STATUS_LABELS[status],
@@ -433,6 +434,16 @@ export async function buildAdminOrdersReport(
       amountBrl: 0,
       sharePercent: 0,
     });
+  }
+
+  const cancelledStatusBucket = statusBuckets.get('CANCELLED');
+  if (cancelledStatusBucket) {
+    cancelledStatusBucket.orderCount = cancelledOrdersCount;
+    cancelledStatusBucket.costumeCount = cancelledOrders.reduce(
+      (sum, order) => sum + order.totalQuantity,
+      0,
+    );
+    cancelledStatusBucket.amountBrl = cancelledAmountBrl;
   }
 
   // Ala accumulators seeded from authoritative catalog + reconciled live stock (1:1 with public catalog)
@@ -607,8 +618,8 @@ export async function buildAdminOrdersReport(
   const byStatus = [...statusBuckets.values()].map((bucket) => ({
     ...bucket,
     sharePercent:
-      analyzableOrders.length > 0
-        ? roundPercent((bucket.orderCount / analyzableOrders.length) * 100)
+      filteredOrders.length > 0
+        ? roundPercent((bucket.orderCount / filteredOrders.length) * 100)
         : 0,
   }));
 

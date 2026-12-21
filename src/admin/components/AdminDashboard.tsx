@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
-  Download,
+  FileDown,
   LogOut,
   RefreshCw,
   ShieldCheck,
@@ -14,7 +14,7 @@ import { BrandCrest } from '../../components/ui/BrandCrest';
 import { PavilionStar } from '../../components/ui/PavilionStar';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { AdminApiError, cancelAdminOrder, fetchAdminOrders } from '../api';
-import { downloadOrdersCsv } from '../csvExport';
+import { downloadOrdersPdfReport } from '../pdfReport';
 import type {
   AdminOrderDto,
   AdminOrdersResponseDto,
@@ -147,6 +147,7 @@ export function AdminDashboard({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState<boolean>(false);
+  const [exportingReport, setExportingReport] = useState<boolean>(false);
 
   // Global period filters (fetched from API)
   const [fromDate, setFromDate] = useState<string>('');
@@ -246,6 +247,13 @@ export function AdminDashboard({
   }, [data]);
 
   const handleSelectStatusFromChart = useCallback((status: AdminOrderStatus) => {
+    if (status === 'CANCELLED') {
+      const cancelledSection = document.getElementById('admin-pedidos-cancelados');
+      if (cancelledSection) {
+        cancelledSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
     setStatusFilter((prev) => (prev === status ? '' : status));
     const tableSection = document.getElementById('admin-pedidos-tabela');
     if (tableSection) {
@@ -266,9 +274,49 @@ export function AdminDashboard({
     setToDate('');
   }, []);
 
-  const handleExportCsv = useCallback(() => {
-    downloadOrdersCsv(filteredOrders, { maskCpf: maskCpfs });
-  }, [filteredOrders, maskCpfs]);
+  const handleExportReport = useCallback(async () => {
+    if (!data || filteredOrders.length === 0 || exportingReport) return;
+    setExportingReport(true);
+    setErrorMessage(null);
+    try {
+      const selectedAlaLabel = alaFilter
+        ? alaOptions.find((option) => option.alaId === alaFilter)?.label
+        : undefined;
+      await downloadOrdersPdfReport(filteredOrders, {
+        maskCpf: maskCpfs,
+        operator: session.operator || 'Diretoria',
+        dataUpdatedAt: data.generatedAt,
+        totalOrdersInPeriod: data.orders.length,
+        filters: {
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+          status: statusFilter,
+          method: methodFilter,
+          alaLabel: selectedAlaLabel,
+          search: searchQuery || undefined,
+          sort: sortOrder,
+        },
+      });
+    } catch {
+      setErrorMessage('Não foi possível gerar o relatório em PDF. Tente novamente.');
+    } finally {
+      setExportingReport(false);
+    }
+  }, [
+    alaFilter,
+    alaOptions,
+    data,
+    exportingReport,
+    filteredOrders,
+    fromDate,
+    maskCpfs,
+    methodFilter,
+    searchQuery,
+    session.operator,
+    sortOrder,
+    statusFilter,
+    toDate,
+  ]);
 
   const handleLogoutClick = useCallback(async () => {
     setLoggingOut(true);
@@ -357,11 +405,11 @@ export function AdminDashboard({
             <ActionButton
               intent="confirm"
               size="sm"
-              onClick={handleExportCsv}
-              disabled={!data || filteredOrders.length === 0}
+              onClick={() => void handleExportReport()}
+              disabled={!data || filteredOrders.length === 0 || exportingReport}
             >
-              <Download size={16} aria-hidden="true" />
-              <span>Exportar CSV</span>
+              <FileDown size={16} aria-hidden="true" />
+              <span>{exportingReport ? 'Gerando PDF…' : 'Exportar relatório'}</span>
             </ActionButton>
 
             <ActionButton

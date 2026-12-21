@@ -83,8 +83,9 @@ export function AdminCancelledOrders({
           </div>
           <p className="admin-muted">
             Exibindo <strong>{orders.length}</strong> de <strong>{totalCancelledCount}</strong>{' '}
-            transações canceladas no período. Elas ficam separadas das listas Pagos, Reservas na
-            Quadra, Pendentes e Vencidos e não entram nos indicadores nem nos gráficos.
+            transações canceladas no período. Elas ficam separadas da lista de pedidos ativos
+            (Pagos, Reservas na Quadra, Pendentes e Vencidos) e não entram nos indicadores
+            financeiros nem nos gráficos de receita, pagamento ou alas.
           </p>
         </div>
         {orders.length > 0 && (

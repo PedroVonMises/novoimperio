@@ -221,16 +221,23 @@ describe('admin cancel-order endpoint and analytics exclusion', () => {
     expect(report.summary.averageTicketBrl).toBe(200);
     expect(report.summary.conversionPaidRate).toBe(100);
 
-    // byStatus has no CANCELLED bucket and shares only over active orders.
+    // byStatus includes CANCELLED so "Por Status do Pedido" reflects all statuses,
+    // while active vs cancelled lists and financial KPIs remain strictly separated.
     expect(report.byStatus.map((item) => item.status)).toEqual([
       'PAID',
       'RESERVED',
       'PENDING',
       'OVERDUE',
+      'CANCELLED',
     ]);
     const paidBucket = report.byStatus.find((item) => item.status === 'PAID');
     expect(paidBucket?.orderCount).toBe(1);
-    expect(paidBucket?.sharePercent).toBe(100);
+    expect(paidBucket?.sharePercent).toBe(33.3);
+    const cancelledBucket = report.byStatus.find((item) => item.status === 'CANCELLED');
+    expect(cancelledBucket?.orderCount).toBe(2);
+    expect(cancelledBucket?.costumeCount).toBe(2);
+    expect(cancelledBucket?.amountBrl).toBe(250);
+    expect(cancelledBucket?.sharePercent).toBe(66.7);
 
     // Payment-method breakdown ignores cancelled transactions entirely.
     const methodTotalOrders = report.byPaymentMethod.reduce((sum, item) => sum + item.orderCount, 0);
