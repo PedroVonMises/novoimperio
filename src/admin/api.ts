@@ -165,8 +165,9 @@ export interface CancelAdminOrderResult {
   protocol: string;
   status: 'CANCELLED';
   alreadyCancelled: boolean;
-  providerCancelled: boolean;
-  reservationReleased: boolean;
+  /** `unsupported`: o provedor não permite encerrar a cobrança pelo painel. */
+  chargeOutcome: 'cancelled' | 'failed' | 'unsupported' | 'none';
+  stockReturnFailed?: boolean;
   updatedAt: string;
 }
 

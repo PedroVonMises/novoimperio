@@ -43,6 +43,15 @@ export interface OrderRecord {
   createdAt: string;
   updatedAt: string;
   reservationId?: string;
+  /** Pago sem baixa no estoque: faltou unidade ou a baixa falhou. */
+  stockIssue?: 'SHORTAGE' | 'UNCONFIRMED';
+  /** O pagamento foi confirmado depois de o pedido ter sido cancelado. */
+  paidAfterCancel?: boolean;
+  /** Cancelado aqui, mas a cobrança do provedor ainda pode ser paga. */
+  chargeCancelPending?: boolean;
+  /** Cancelado, mas as unidades ainda não voltaram ao estoque. */
+  stockReturnPending?: boolean;
+  cancelReason?: 'SOLD_OUT';
 }
 
 const SUPPORTED_METHODS = new Set<unknown>(['PIX', 'CREDIT_CARD'] satisfies PaymentMethod[]);
@@ -339,6 +348,24 @@ export async function getOrderRecord(id: string): Promise<OrderRecord | undefine
   return mappedOrderId ? toOrderRecord(store.byOrderId.get(mappedOrderId)) : undefined;
 }
 
+/** Altera campos de um pedido existente; `undefined` remove o campo. */
+export async function patchOrderRecord(
+  orderId: string,
+  patch: Partial<Omit<OrderRecord, 'orderId'>>,
+): Promise<OrderRecord | undefined> {
+  const existing = await getOrderRecord(orderId);
+  if (!existing) return undefined;
+  const updated: OrderRecord = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+  await saveOrderRecord(updated);
+  return updated;
+}
+
+export interface OrderListing {
+  orders: OrderRecord[];
+  /** false quando a lista foi cortada ou algum registro não pôde ser lido. */
+  complete: boolean;
+}
+
 function compareOrdersNewestFirst(a: OrderRecord, b: OrderRecord): number {
   const aMs = Date.parse(a.createdAt);
   const bMs = Date.parse(b.createdAt);
@@ -352,19 +379,23 @@ function compareOrdersNewestFirst(a: OrderRecord, b: OrderRecord): number {
  * Lists stored orders sorted from newest to oldest.
  * In Redis mode, combines the ZSET index (ni:orders:index) with a bounded SCAN
  * (max 25 iterations) to discover legacy pre-index orders, fetching via MGET batches of 100.
+ * Throws when Redis fails, so an outage is never shown as "no orders".
  */
-export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> {
+export async function listOrderRecords(limit = 2000): Promise<OrderListing> {
   const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(5000, Math.trunc(limit))) : 2000;
 
   if (hasRedisConfig()) {
     const orderIdSet = new Set<string>();
+    let complete = true;
 
-    const indexedRes = await redisCommand(['ZREVRANGE', ORDERS_INDEX_KEY, 0, safeLimit - 1]);
-    if (indexedRes.ok && Array.isArray(indexedRes.result)) {
-      for (const id of indexedRes.result) {
-        if (typeof id === 'string' && id.length > 0) {
-          orderIdSet.add(id);
-        }
+    // Um item além do limite revela se a lista foi cortada.
+    const indexedRes = await redisCommand(['ZREVRANGE', ORDERS_INDEX_KEY, 0, safeLimit]);
+    if (!indexedRes.ok || !Array.isArray(indexedRes.result)) {
+      throw new Error('Falha ao ler o índice de pedidos no Redis.');
+    }
+    for (const id of indexedRes.result) {
+      if (typeof id === 'string' && id.length > 0) {
+        orderIdSet.add(id);
       }
     }
 
@@ -372,7 +403,7 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
     for (let iter = 0; iter < MAX_SCAN_ITERATIONS; iter += 1) {
       const scanRes = await redisCommand(['SCAN', cursor, 'MATCH', 'ni:order:*', 'COUNT', 200]);
       if (!scanRes.ok || !Array.isArray(scanRes.result) || scanRes.result.length < 2) {
-        break;
+        throw new Error('Falha ao procurar pedidos no Redis.');
       }
 
       const nextCursor = String(scanRes.result[0] ?? '0');
@@ -392,6 +423,7 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
         break;
       }
     }
+    if (cursor !== '0') complete = false;
 
     const keys = [...orderIdSet].map((id) => orderKey(id));
     const ordersById = new Map<string, OrderRecord>();
@@ -405,7 +437,9 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
     );
 
     for (const batchRes of batchResults) {
-      if (!batchRes.ok || !Array.isArray(batchRes.result)) continue;
+      if (!batchRes.ok || !Array.isArray(batchRes.result)) {
+        throw new Error('Falha ao ler pedidos no Redis.');
+      }
 
       for (const raw of batchRes.result) {
         if (typeof raw !== 'string') continue;
@@ -415,19 +449,28 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
             ordersById.set(parsed.orderId, parsed);
           }
         } catch {
-          // Skip malformed entries safely
+          complete = false;
+          console.error('[order-store] Registro de pedido ilegível ignorado.');
         }
       }
     }
 
-    return [...ordersById.values()].sort(compareOrdersNewestFirst).slice(0, safeLimit);
+    const orders = [...ordersById.values()].sort(compareOrdersNewestFirst);
+    return {
+      orders: orders.slice(0, safeLimit),
+      complete: complete && orders.length <= safeLimit,
+    };
   }
 
   const store = await ensureLocalLoaded();
-  return [...store.byOrderId.values()]
+  const orders = [...store.byOrderId.values()]
     .filter((order) => toOrderRecord(order) !== undefined)
-    .sort(compareOrdersNewestFirst)
-    .slice(0, safeLimit);
+    .sort(compareOrdersNewestFirst);
+  return { orders: orders.slice(0, safeLimit), complete: orders.length <= safeLimit };
+}
+
+export async function listAllOrderRecords(limit?: number): Promise<OrderRecord[]> {
+  return (await listOrderRecords(limit)).orders;
 }
 
 /**
@@ -448,11 +491,11 @@ export async function updateOrderStatus(
   }
 
   const now = new Date().toISOString();
-  // Once PAID, do not downgrade to PENDING/OVERDUE from an out-of-order event (CANCELLED/refund still allowed)
+  // PAID and CANCELLED never go back to PENDING/OVERDUE from an out-of-order event.
+  // PAID -> CANCELLED (refund) and CANCELLED -> PAID (late payment) are still allowed.
+  const settled = existing.status === 'PAID' || existing.status === 'CANCELLED';
   const effectiveStatus: PaymentStatus =
-    existing.status === 'PAID' && (status === 'PENDING' || status === 'OVERDUE')
-      ? 'PAID'
-      : status;
+    settled && (status === 'PENDING' || status === 'OVERDUE') ? existing.status : status;
 
   const updated: OrderRecord = {
     ...existing,
@@ -464,6 +507,16 @@ export async function updateOrderStatus(
         : existing.paidAt,
     updatedAt: now,
   };
+  if (existing.status === 'CANCELLED' && effectiveStatus === 'PAID') {
+    updated.paidAfterCancel = true;
+    delete updated.chargeCancelPending;
+    delete updated.stockReturnPending;
+    delete updated.cancelReason;
+  }
+  if (existing.status === 'PAID' && effectiveStatus === 'CANCELLED') {
+    delete updated.paidAfterCancel;
+    delete updated.stockIssue;
+  }
 
   await saveOrderRecord(updated);
   return updated;

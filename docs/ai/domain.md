@@ -30,6 +30,8 @@ Formas de pagamento: `PIX` e `CREDIT_CARD` (até 3 parcelas). Qualquer outra rec
 | `OVERDUE` | Cobrança vencida | Webhook ou consulta de status |
 | `CANCELLED` | Cancelado, excluído ou estornado | Webhook, consulta de status ou painel |
 
+`PAID` e `CANCELLED` ignoram avisos de vencido ou pendente que cheguem depois. Um cancelado só volta a `PAID` se a consulta ao Asaas confirmar o pagamento.
+
 O painel não cancela pedido `PAID`: responde 409, e o estorno é feito antes no provedor.
 
 ## Retenção de estoque
@@ -40,6 +42,19 @@ O painel não cancela pedido `PAID`: responde 409, e o estorno é feito antes no
 2. `confirmReservation`: pagamento confirmado, as unidades saem do estoque.
 3. `releaseReservation`: cobrança cancelada antes do pagamento, as unidades voltam.
 4. `restockConfirmedReservation`: devolve unidades de uma retenção já confirmada (estorno).
+
+As rotas não chamam essas funções direto: usam `settlePaidOrderStock` e `returnOrderStock`, em `api/_lib/orderStock.ts`, que registram falhas no pedido.
+
+## Avisos gravados no pedido
+
+| Campo | Significado |
+|---|---|
+| `stockIssue: SHORTAGE` | Pago depois dos 30 minutos e sem unidade livre |
+| `stockIssue: UNCONFIRMED` | Pago, mas a baixa no estoque falhou |
+| `paidAfterCancel` | Pagamento confirmado depois do cancelamento |
+| `chargeCancelPending` | Cancelado aqui, mas a cobrança do Asaas ainda pode ser paga |
+| `stockReturnPending` | Cancelado, mas as unidades não voltaram ao estoque |
+| `cancelReason: SOLD_OUT` | Cobrança encerrada porque outra pessoa pagou a última unidade |
 
 ## Cupom
 

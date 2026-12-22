@@ -51,6 +51,13 @@ export interface AdminOrderDto {
   createdAt: string;
   updatedAt: string;
   paidAt?: string;
+  /** Pago sem baixa no estoque: faltou unidade ou a baixa falhou. */
+  stockIssue?: 'SHORTAGE' | 'UNCONFIRMED';
+  paidAfterCancel?: boolean;
+  /** Cancelado aqui, mas a cobrança do provedor ainda pode ser paga. */
+  chargeCancelPending?: boolean;
+  stockReturnPending?: boolean;
+  cancelReason?: 'SOLD_OUT';
 }
 
 export interface AdminOrdersSummaryDto {
@@ -122,6 +129,8 @@ export interface AdminDailySalesPointDto {
 export interface AdminOrdersResponseDto {
   generatedAt: string;
   storageMode: 'redis' | 'local';
+  /** false quando faltam pedidos no relatório. */
+  dataComplete: boolean;
   summary: AdminOrdersSummaryDto;
   byPaymentMethod: AdminPaymentBreakdownDto[];
   byStatus: AdminStatusBreakdownDto[];

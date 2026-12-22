@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { PixIcon } from '../../components/ui/PaymentMethodsIcons';
+import { AdminOrderAlerts } from './AdminOrderAlerts';
 import type {
   AdminOrderDto,
   AdminOrdersSort,
@@ -465,6 +466,7 @@ export function AdminOrdersTable({
                           <span className={`admin-status-chip admin-status-chip--${statusMod}`}>
                             {STATUS_LABEL[order.status]}
                           </span>
+                          <AdminOrderAlerts order={order} />
                         </td>
 
                         <td>

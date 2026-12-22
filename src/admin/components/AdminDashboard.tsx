@@ -14,7 +14,12 @@ import { BrandCrest } from '../../components/ui/BrandCrest';
 import { PavilionStar } from '../../components/ui/PavilionStar';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { AdminApiError, cancelAdminOrder, fetchAdminOrders } from '../api';
+import {
+  AdminApiError,
+  cancelAdminOrder,
+  fetchAdminOrders,
+  type CancelAdminOrderResult,
+} from '../api';
 import { downloadOrdersPdfReport } from '../pdfReport';
 import type {
   AdminOrderDto,
@@ -58,6 +63,24 @@ function formatDateTime(iso: string | undefined): string {
     timeStyle: 'short',
     timeZone: 'America/Sao_Paulo',
   }).format(date);
+}
+
+function describeCancelProblem(result: CancelAdminOrderResult): string | null {
+  const problems: string[] = [];
+  if (result.chargeOutcome === 'failed') {
+    problems.push('a cobrança no Asaas não foi encerrada e ainda pode ser paga');
+  }
+  if (result.chargeOutcome === 'unsupported') {
+    problems.push('a InfinitePay não permite encerrar a cobrança por aqui, e o link ainda pode ser pago');
+  }
+  if (result.stockReturnFailed) problems.push('as fantasias não voltaram ao estoque');
+  if (problems.length === 0) return null;
+
+  const retry =
+    result.chargeOutcome === 'failed' || result.stockReturnFailed
+      ? ' Use "Tentar de novo" em Transações canceladas.'
+      : '';
+  return `Pedido ${result.protocol} cancelado, mas ${problems.join(' e ')}.${retry}`;
 }
 
 function normalizeDigits(value: string): string {
@@ -147,6 +170,7 @@ export function AdminDashboard({
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState<boolean>(false);
   const [exportingReport, setExportingReport] = useState<boolean>(false);
 
@@ -231,8 +255,12 @@ export function AdminDashboard({
   const handleCancelOrder = useCallback(
     async (orderId: string): Promise<void> => {
       const result = await cancelAdminOrder(orderId);
+      const problem = describeCancelProblem(result);
+      setWarningMessage(problem);
       setNoticeMessage(
-        `Pedido ${result.protocol} cancelado. Ele saiu dos indicadores e dos gráficos e foi movido para Transações canceladas.`,
+        problem
+          ? null
+          : `Pedido ${result.protocol} cancelado. Ele saiu dos indicadores e dos gráficos e foi movido para Transações canceladas.`,
       );
       await loadOrders('refresh');
     },
@@ -477,6 +505,23 @@ export function AdminDashboard({
           </div>
         )}
 
+        {warningMessage && (
+          <div className="admin-alert admin-alert--warning" role="alert">
+            <AlertTriangle size={18} className="admin-alert__icon" aria-hidden="true" />
+            <p>{warningMessage}</p>
+          </div>
+        )}
+
+        {data?.dataComplete === false && (
+          <div className="admin-alert admin-alert--warning" role="alert">
+            <AlertTriangle size={18} className="admin-alert__icon" aria-hidden="true" />
+            <p>
+              <strong>Dados parciais.</strong> Nem todos os pedidos puderam ser lidos, então os
+              totais abaixo podem estar menores que o real.
+            </p>
+          </div>
+        )}
+
         {errorMessage && (
           <div className="admin-alert admin-alert--danger" role="alert">
             <AlertTriangle size={18} className="admin-alert__icon" aria-hidden="true" />
@@ -587,6 +632,7 @@ export function AdminDashboard({
               orders={filteredCancelledOrders}
               totalCancelledCount={cancelledOrders.length}
               maskCpfs={maskCpfs}
+              onRetryCancel={handleCancelOrder}
             />
           </>
         ) : null}

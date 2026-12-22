@@ -11,11 +11,8 @@ import {
   type StoredOrderBuyer,
 } from '../_lib/orderStore.js';
 import { encryptCpfForStorage } from '../_lib/adminAuth.js';
-import {
-  confirmReservation,
-  releaseReservation,
-  reserveStock,
-} from '../_lib/inventoryStore.js';
+import { releaseReservation, reserveStock } from '../_lib/inventoryStore.js';
+import { settlePaidOrderStock } from '../_lib/orderStock.js';
 import { isMagicLinkAla } from '../../shared/costumeCatalog.js';
 import {
   buildOrderId,
@@ -257,8 +254,6 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       ...(buyerEmail ? { email: buyerEmail } : {}),
     };
 
-    let charge: CreateChargeOutput;
-
     const provider = getPaymentProvider();
 
     // TRANSACTIONAL CHECKOUT: persist PENDING order record BEFORE charging the gateway
@@ -288,7 +283,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     await saveOrderRecord(initialOrderRecord);
     persistedOrderId = orderId;
 
-    charge = await provider.createCharge({
+    const charge: CreateChargeOutput = await provider.createCharge({
       orderId,
       protocol,
       description,
@@ -331,9 +326,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         amountBrl: charge.amountBrl,
         referralCode,
       });
-      await confirmReservation(reservationId).catch((e) =>
-        console.error('[checkout/create] Failed to confirm reservation:', e),
-      );
+      await settlePaidOrderStock(updatedOrder);
     }
 
     await appendKpiEvent({

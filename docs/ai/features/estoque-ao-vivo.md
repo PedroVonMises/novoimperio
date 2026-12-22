@@ -39,4 +39,5 @@ As regras são testadas em `tests/catalog-stock-sync.test.ts`.
 - Se o endpoint falhar, o site usa em silêncio a cota fixa do catálogo. Quem barra venda sem estoque é a API.
 - O restante é o menor valor entre o estoque salvo e a cota menos os pedidos pagos. Aumentar só um dos dois pode não mudar nada.
 - `reserved` em `InventoryItem` é retenção temporária, sem relação com forma de pagamento.
+- Retenção vencida não garante a unidade: ver "pagamento depois dos 30 minutos" em `docs/ai/decisions.md`.
 - Retenções vencidas são limpas na próxima operação de estoque, não por uma tarefa agendada.

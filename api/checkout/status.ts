@@ -11,8 +11,8 @@ import {
   type ServerlessRes,
 } from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
+import { returnOrderStock, settlePaidOrderStock } from '../_lib/orderStock.js';
 import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
-import { confirmReservation, releaseReservation } from '../_lib/inventoryStore.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
@@ -125,15 +125,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         referralCode: updated.referralCode,
       });
 
-      if (updated.reservationId) {
-        await confirmReservation(updated.reservationId).catch((e) =>
-          console.error('[checkout/status] Failed to confirm reservation:', e),
-        );
-      }
-    } else if (gatewayStatus.status === 'CANCELLED' && updated.reservationId) {
-      await releaseReservation(updated.reservationId).catch((e) =>
-        console.error('[checkout/status] Failed to release reservation:', e),
-      );
+      await settlePaidOrderStock(updated);
+    } else if (gatewayStatus.status === 'CANCELLED') {
+      await returnOrderStock(updated);
     }
 
     res.status(200).json({

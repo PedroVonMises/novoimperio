@@ -1334,6 +1334,32 @@ html[data-senior-light='true'] .admin-shell {
   color: var(--admin-paid-ink);
 }
 
+.admin-alert--warning {
+  border-color: var(--admin-pending-border);
+  background-color: var(--admin-pending-bg);
+  color: var(--admin-pending-ink);
+}
+
+.admin-order-alerts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-order-alerts li {
+  padding: 2px 8px;
+  border-left: 3px solid var(--admin-pending-border);
+  background-color: var(--admin-pending-bg);
+  color: var(--admin-pending-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
 .admin-row-expanded-parent {
   background-color: var(--admin-accent-soft);
 }

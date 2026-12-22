@@ -251,13 +251,15 @@ export const asaasProvider: PaymentProvider = {
     const payment = await asaasRequest<{
       id: string;
       status: string;
+      deleted?: boolean;
       paymentDate?: string | null;
       confirmedDate?: string | null;
     }>(`/payments/${encodeURIComponent(providerChargeId)}`);
 
     return {
       providerChargeId: payment.id,
-      status: mapAsaasStatus(payment.status),
+      // Cobrança excluída continua com o status antigo e apenas `deleted: true`.
+      status: payment.deleted === true ? 'CANCELLED' : mapAsaasStatus(payment.status),
       paidAt: payment.paymentDate ?? payment.confirmedDate ?? undefined,
     };
   },

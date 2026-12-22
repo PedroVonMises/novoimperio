@@ -7,7 +7,7 @@ import { decryptCpfFromStorage, formatCpf, maskCpf } from './adminAuth.js';
 import type { PaymentMethod, PaymentStatus } from './gateways/types.js';
 import { getAllStock } from './inventoryStore.js';
 import {
-  listAllOrderRecords,
+  listOrderRecords,
   type OrderRecord,
   type StoredCartItem,
 } from './orderStore.js';
@@ -54,6 +54,11 @@ export interface AdminOrderDto {
   createdAt: string;
   updatedAt: string;
   paidAt?: string;
+  stockIssue?: OrderRecord['stockIssue'];
+  paidAfterCancel?: boolean;
+  chargeCancelPending?: boolean;
+  stockReturnPending?: boolean;
+  cancelReason?: OrderRecord['cancelReason'];
 }
 
 export interface AdminOrdersSummaryDto {
@@ -125,6 +130,8 @@ export interface AdminDailySaleDto {
 export interface AdminOrdersResponseDto {
   generatedAt: string;
   storageMode: 'redis' | 'local';
+  /** false quando faltam pedidos no relatório (lista cortada ou registro ilegível). */
+  dataComplete: boolean;
   summary: AdminOrdersSummaryDto;
   byPaymentMethod: AdminPaymentMethodBreakdownDto[];
   byStatus: AdminStatusBreakdownDto[];
@@ -258,6 +265,11 @@ export function serializeOrderRecord(record: OrderRecord): AdminOrderDto {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     ...(record.paidAt ? { paidAt: record.paidAt } : {}),
+    ...(record.stockIssue ? { stockIssue: record.stockIssue } : {}),
+    ...(record.paidAfterCancel ? { paidAfterCancel: true } : {}),
+    ...(record.chargeCancelPending ? { chargeCancelPending: true } : {}),
+    ...(record.stockReturnPending ? { stockReturnPending: true } : {}),
+    ...(record.cancelReason ? { cancelReason: record.cancelReason } : {}),
   };
 }
 
@@ -371,7 +383,10 @@ function applyFilters(orders: AdminOrderDto[], filters: AdminOrdersFilters): Adm
 export async function buildAdminOrdersReport(
   filters: AdminOrdersFilters = {},
 ): Promise<AdminOrdersResponseDto> {
-  const [rawOrders, stockItems] = await Promise.all([listAllOrderRecords(), getAllStock()]);
+  const [{ orders: rawOrders, complete }, stockItems] = await Promise.all([
+    listOrderRecords(),
+    getAllStock(),
+  ]);
 
   const allOrders = rawOrders.map(serializeOrderRecord);
   const filteredOrders = applyFilters(allOrders, filters);
@@ -600,6 +615,7 @@ export async function buildAdminOrdersReport(
   return {
     generatedAt: new Date().toISOString(),
     storageMode: hasRedisConfig() ? 'redis' : 'local',
+    dataComplete: complete,
     summary: {
       totalOrders: allOrders.length,
       filteredOrders: analyzableOrders.length,

@@ -2,7 +2,7 @@ import {
   getAdminConfigStatus,
   readAdminSessionFromRequest,
 } from '../_lib/adminAuth.js';
-import { cancelAsaasCharge } from '../_lib/gateways/asaas.js';
+import { asaasProvider, cancelAsaasCharge } from '../_lib/gateways/asaas.js';
 import {
   clientIp,
   failInternal,
@@ -13,8 +13,13 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
-import { releaseReservation, restockConfirmedReservation } from '../_lib/inventoryStore.js';
-import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
+import { returnOrderStock } from '../_lib/orderStock.js';
+import {
+  getOrderRecord,
+  patchOrderRecord,
+  updateOrderStatus,
+  type OrderRecord,
+} from '../_lib/orderStore.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 interface CancelOrderBody {
@@ -23,13 +28,39 @@ interface CancelOrderBody {
 
 const MAX_ORDER_ID_LENGTH = 128;
 
+/** `unsupported`: o provedor não permite encerrar a cobrança pela API. */
+type ChargeOutcome = 'cancelled' | 'failed' | 'unsupported' | 'none' | 'paid';
+
+async function closeCharge(order: OrderRecord): Promise<ChargeOutcome> {
+  if (!order.providerChargeId) return 'none';
+  if (order.provider !== 'asaas') return 'unsupported';
+  try {
+    if (await cancelAsaasCharge(order.providerChargeId)) return 'cancelled';
+  } catch (error) {
+    console.error(
+      '[admin/cancel-order] Falha ao cancelar cobranca no Asaas:',
+      error instanceof Error ? error.message : error,
+    );
+  }
+  // O Asaas recusa excluir cobrança já excluída ou já paga: consulta para saber qual é o caso.
+  try {
+    const { status } = await asaasProvider.getChargeStatus(order.providerChargeId);
+    if (status === 'CANCELLED') return 'cancelled';
+    if (status === 'PAID') return 'paid';
+  } catch {
+    // Asaas fora do ar: fica registrado como falha para tentar de novo.
+  }
+  return 'failed';
+}
+
 /**
  * POST /api/admin/cancel-order
  *
  * Cancels a single order from the admin dashboard:
  * - blocks PAID orders (revenue already confirmed) and is idempotent for CANCELLED ones;
- * - best-effort cancels the pending Asaas charge so its Pix/boleto can no longer be paid;
- * - releases the inventory reservation so the costume returns to the public stock;
+ * - cancels the pending Asaas charge; a failure never blocks the local cancellation, but is
+ *   stored on the order (`chargeCancelPending`) and can be retried by calling this route again;
+ * - releases the inventory reservation (`stockReturnPending` when that fails);
  * - persists status CANCELLED, which removes the order from every analytical aggregate
  *   and moves it to the separate "Transações canceladas" list.
  */
@@ -95,12 +126,14 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
       return;
     }
 
-    if (existing.status === 'CANCELLED') {
+    const wasCancelled = existing.status === 'CANCELLED';
+    if (wasCancelled && !existing.chargeCancelPending && !existing.stockReturnPending) {
       res.status(200).json({
         orderId: existing.orderId,
         protocol: existing.protocol,
         status: 'CANCELLED',
         alreadyCancelled: true,
+        chargeOutcome: 'none',
         providerCancelled: false,
         reservationReleased: false,
         updatedAt: existing.updatedAt,
@@ -116,48 +149,37 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
       return;
     }
 
-    // Best-effort provider cancellation: never block the local cancellation if Asaas is unreachable.
-    let providerCancelled = false;
-    if (existing.provider === 'asaas' && existing.providerChargeId) {
-      try {
-        providerCancelled = await cancelAsaasCharge(existing.providerChargeId);
-      } catch (error) {
-        console.error(
-          '[admin/cancel-order] Falha ao cancelar cobranca no Asaas:',
-          error instanceof Error ? error.message : error,
-        );
-      }
+    const chargeOutcome: ChargeOutcome =
+      wasCancelled && !existing.chargeCancelPending ? 'none' : await closeCharge(existing);
+    if (chargeOutcome === 'paid') {
+      res.status(409).json({
+        error:
+          'Esta cobranca acabou de ser paga no Asaas. O pedido sera atualizado em instantes; para desfazer, estorne no provedor.',
+      });
+      return;
     }
+    const providerCancelled = chargeOutcome === 'cancelled';
 
-    const updated = await updateOrderStatus({ orderId: existing.orderId }, 'CANCELLED');
+    const cancelled = await updateOrderStatus({ orderId: existing.orderId }, 'CANCELLED');
+    const updated =
+      cancelled &&
+      (await patchOrderRecord(cancelled.orderId, {
+        chargeCancelPending: chargeOutcome === 'failed' ? true : undefined,
+      }));
     if (!updated) {
       res.status(404).json({ error: 'Pedido nao encontrado.' });
       return;
     }
 
-    let reservationReleased = false;
-    if (updated.reservationId) {
-      try {
-        const released = await releaseReservation(updated.reservationId);
-        // A confirmed reservation cannot be released: its units already left the stock.
-        const settled = released.ok
-          ? released
-          : await restockConfirmedReservation(updated.reservationId);
-        reservationReleased = settled.ok;
-      } catch (error) {
-        console.error(
-          '[admin/cancel-order] Falha ao liberar reserva de estoque:',
-          error instanceof Error ? error.message : error,
-        );
-      }
-    }
+    const stockReturned = await returnOrderStock(updated);
+    const reservationReleased = Boolean(updated.reservationId) && stockReturned;
 
     console.info('[admin/cancel-order] Pedido cancelado', {
       orderId: updated.orderId,
       protocol: updated.protocol,
       operator: session.operator,
       provider: updated.provider,
-      providerCancelled,
+      chargeOutcome,
       reservationReleased,
     });
 
@@ -165,9 +187,11 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
       orderId: updated.orderId,
       protocol: updated.protocol,
       status: 'CANCELLED',
-      alreadyCancelled: false,
+      alreadyCancelled: wasCancelled,
+      chargeOutcome,
       providerCancelled,
       reservationReleased,
+      stockReturnFailed: !stockReturned,
       updatedAt: updated.updatedAt,
     });
   } catch (error) {
