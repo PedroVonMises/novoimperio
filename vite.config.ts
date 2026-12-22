@@ -17,7 +17,6 @@ export default defineConfig({
         // O próprio app (src/) fica no chunk principal da entry.
         manualChunks: {
           vendor: ['react', 'react-dom', 'lucide-react', 'motion'],
-          libs: ['canvas-confetti', 'qrcode', '@formkit/auto-animate'],
         },
       },
     },

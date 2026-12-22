@@ -56,7 +56,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 03',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala3.jpeg',
+    image: '/assets/cinema/ala3-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Homenagem aos migrantes que trouxeram esperança e força para o morro, construindo a identidade da escola.',
@@ -69,7 +69,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 04',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala4.jpeg',
+    image: '/assets/cinema/ala4-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Ala que celebra a união entre comunidades, construindo pontes de arte e solidariedade.',
@@ -82,7 +82,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 06',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala6.jpeg',
+    image: '/assets/cinema/ala6-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Cada janela do morro é um sonho: esta ala abre as janelas da Vila Rubim para o mundo.',
@@ -95,7 +95,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 07',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala7.jpeg',
+    image: '/assets/cinema/ala7-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Noite de botequim, chorões e serestas: tradição viva do samba de roda do morro.',
@@ -108,7 +108,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 10',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala10.jpeg',
+    image: '/assets/cinema/ala10-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Homenagem ao Senhor Gentileza e sua mensagem de amor e gentileza nas ruas do Rio.',
@@ -121,7 +121,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 12',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala12.jpeg',
+    image: '/assets/cinema/ala12-v2.webp',
     objectPosition: '50% 18%',
     description:
       'O morro é pura arte: pintura, música e dança que nascem nas ladeiras e escadarias.',
@@ -134,7 +134,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 13',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala13.jpeg',
+    image: '/assets/cinema/ala13-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Homenagem ao Olodum e à força afro-baiana que inspira o carnaval do Novo Império.',
@@ -147,7 +147,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 14',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala14.jpeg',
+    image: '/assets/cinema/ala14-v2.webp',
     objectPosition: '50% 18%',
     description:
       'Coletivo de arte que transforma o território em palco de criação.',
@@ -160,7 +160,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 15',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala15.jpeg',
+    image: '/assets/cinema/ala15-v2.webp',
     objectPosition: '50% 18%',
     description:
       "Serenata D'Favela: música e poesia que embalam as noites do morro.",
@@ -173,7 +173,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 16',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala16.jpeg',
+    image: '/assets/cinema/ala16-v2.webp',
     objectPosition: '50% 18%',
     description:
       'O funk como expressão cultural do morro e sua influência no carnaval.',
@@ -186,7 +186,7 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala 18',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/ala18.jpeg',
+    image: '/assets/cinema/ala18-v2.webp',
     objectPosition: '50% 18%',
     description:
       'O folião imperiano: a alma da escola que desfila com alegria e orgulho.',
@@ -199,24 +199,24 @@ export const ALL_ALAS_2027: readonly AlaItem[] = [
     category: 'Comerciais',
     chapter: 'Ala Especial · 70 Anos',
     pixAdvantage: PIX_ADVANTAGE,
-    image: '/assets/cinema/alaamigosilustra.jpeg',
+    image: '/assets/cinema/alaamigosilustra-v2.webp',
     objectPosition: '50% 18%',
     gallery: [
       {
         label: 'Ilustração',
-        src: '/assets/cinema/alaamigosilustra.jpeg',
+        src: '/assets/cinema/alaamigosilustra-v2.webp',
         alt: 'Ilustração oficial da Ala Amigos do Império (70 Anos) assinada por Cahê Rodrigues',
         objectPosition: '50% 18%',
       },
       {
         label: 'Frente',
-        src: '/assets/cinema/alaamigosfrente.jpeg',
+        src: '/assets/cinema/alaamigosfrente-v2.webp',
         alt: 'Frente da camisa oficial Ala Amigos do Império — 70 Anos Novo Império',
         objectPosition: '50% 15%',
       },
       {
         label: 'Verso',
-        src: '/assets/cinema/alaamigosverso.jpeg',
+        src: '/assets/cinema/alaamigosverso-v2.webp',
         alt: 'Verso da camisa oficial Ala Amigos do Império — A.C.S.E.G.R.E.S. Novo Império',
         objectPosition: '50% 15%',
       },
