@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Banknote, BarChart3, CreditCard, Layers, PieChart, TrendingUp } from 'lucide-react';
+import { BarChart3, CreditCard, Layers, PieChart, TrendingUp } from 'lucide-react';
 import { PixIcon } from '../../components/ui/PaymentMethodsIcons';
 import type {
   AdminAlaBreakdownDto,
@@ -40,8 +40,6 @@ function renderMethodIcon(method: AdminPaymentMethod) {
       return <PixIcon size={17} />;
     case 'CREDIT_CARD':
       return <CreditCard size={17} strokeWidth={1.85} aria-hidden="true" />;
-    case 'CASH':
-      return <Banknote size={17} strokeWidth={1.85} aria-hidden="true" />;
   }
 }
 
@@ -49,8 +47,6 @@ function statusModifier(status: AdminOrderStatus): string {
   switch (status) {
     case 'PAID':
       return 'paid';
-    case 'RESERVED':
-      return 'reserved';
     case 'PENDING':
       return 'pending';
     case 'OVERDUE':
@@ -86,7 +82,7 @@ export function AdminSalesCharts({
   const maxDailyTotal = useMemo(() => {
     let max = 0;
     for (const point of visibleDailySales) {
-      const total = point.confirmedRevenueBrl + point.reservedRevenueBrl + point.pendingRevenueBrl;
+      const total = point.confirmedRevenueBrl + point.pendingRevenueBrl;
       if (total > max) max = total;
     }
     return max > 0 ? max : 100;
@@ -97,9 +93,9 @@ export function AdminSalesCharts({
       return 'Gráfico de evolução diária de vendas de fantasias sem movimentação no período selecionado.';
     }
     const totalConfirmed = visibleDailySales.reduce((acc, p) => acc + p.confirmedRevenueBrl, 0);
-    const totalReserved = visibleDailySales.reduce((acc, p) => acc + p.reservedRevenueBrl, 0);
+    const totalPending = visibleDailySales.reduce((acc, p) => acc + p.pendingRevenueBrl, 0);
     const totalCostumes = visibleDailySales.reduce((acc, p) => acc + p.costumeCount, 0);
-    return `Evolução diária de vendas nos últimos ${visibleDailySales.length} dias com movimento: ${totalCostumes} fantasias, ${formatBrl(totalConfirmed)} confirmados e ${formatBrl(totalReserved)} em reserva na quadra.`;
+    return `Evolução diária de vendas nos últimos ${visibleDailySales.length} dias com movimento: ${totalCostumes} fantasias, ${formatBrl(totalConfirmed)} confirmados e ${formatBrl(totalPending)} pendentes.`;
   }, [visibleDailySales]);
 
   const svgWidth = Math.max(560, visibleDailySales.length * 56 + 64);
@@ -244,10 +240,6 @@ export function AdminSalesCharts({
               <span>Confirmada</span>
             </span>
             <span className="admin-legend-item">
-              <span className="admin-legend-swatch admin-legend-swatch--reserved" aria-hidden="true" />
-              <span>Reserva Quadra</span>
-            </span>
-            <span className="admin-legend-item">
               <span className="admin-legend-swatch admin-legend-swatch--pending" aria-hidden="true" />
               <span>Pendente</span>
             </span>
@@ -288,21 +280,18 @@ export function AdminSalesCharts({
                   const x = chartPadLeft + index * slotWidth + (slotWidth - barWidth) / 2;
 
                   const confirmedH = (point.confirmedRevenueBrl / maxDailyTotal) * plotHeight;
-                  const reservedH = (point.reservedRevenueBrl / maxDailyTotal) * plotHeight;
                   const pendingH = (point.pendingRevenueBrl / maxDailyTotal) * plotHeight;
 
                   const baseY = chartPadTop + plotHeight;
                   const yConfirmed = baseY - confirmedH;
-                  const yReserved = yConfirmed - reservedH;
-                  const yPending = yReserved - pendingH;
+                  const yPending = yConfirmed - pendingH;
 
-                  const totalDay =
-                    point.confirmedRevenueBrl + point.reservedRevenueBrl + point.pendingRevenueBrl;
+                  const totalDay = point.confirmedRevenueBrl + point.pendingRevenueBrl;
 
                   return (
                     <g key={point.date}>
                       <title>
-                        {`${formatShortDay(point.date)}: ${point.orderCount} pedidos, ${point.costumeCount} fantasias · Total ${formatBrl(totalDay)} (Confirmado ${formatBrl(point.confirmedRevenueBrl)}, Reserva ${formatBrl(point.reservedRevenueBrl)}, Pendente ${formatBrl(point.pendingRevenueBrl)})`}
+                        {`${formatShortDay(point.date)}: ${point.orderCount} pedidos, ${point.costumeCount} fantasias · Total ${formatBrl(totalDay)} (Confirmado ${formatBrl(point.confirmedRevenueBrl)}, Pendente ${formatBrl(point.pendingRevenueBrl)})`}
                       </title>
                       {confirmedH > 0 && (
                         <rect
@@ -312,16 +301,6 @@ export function AdminSalesCharts({
                           height={Math.max(2, confirmedH)}
                           rx={2}
                           className="admin-svg-bar admin-svg-bar--confirmed"
-                        />
-                      )}
-                      {reservedH > 0 && (
-                        <rect
-                          x={x}
-                          y={yReserved}
-                          width={barWidth}
-                          height={Math.max(2, reservedH)}
-                          rx={2}
-                          className="admin-svg-bar admin-svg-bar--reserved"
                         />
                       )}
                       {pendingH > 0 && (
@@ -368,7 +347,6 @@ export function AdminSalesCharts({
                       <th scope="col">Pedidos</th>
                       <th scope="col">Fantasias</th>
                       <th scope="col">Confirmada</th>
-                      <th scope="col">Reserva Quadra</th>
                       <th scope="col">Pendente</th>
                     </tr>
                   </thead>
@@ -379,7 +357,6 @@ export function AdminSalesCharts({
                         <td>{point.orderCount}</td>
                         <td>{point.costumeCount}</td>
                         <td className="admin-mono">{formatBrl(point.confirmedRevenueBrl)}</td>
-                        <td className="admin-mono">{formatBrl(point.reservedRevenueBrl)}</td>
                         <td className="admin-mono">{formatBrl(point.pendingRevenueBrl)}</td>
                       </tr>
                     ))}
@@ -399,7 +376,7 @@ export function AdminSalesCharts({
             <h2 className="admin-panel__title">Desempenho &amp; Estoque por Ala (2027)</h2>
           </div>
           <p className="admin-muted">
-            Unidades pagas, reservadas, pendentes, receita e saldo de estoque por tamanho em cada
+            Unidades pagas, pendentes, receita e saldo de estoque por tamanho em cada
             ala.
           </p>
         </header>
@@ -411,11 +388,9 @@ export function AdminSalesCharts({
                 <th scope="col">Ala</th>
                 <th scope="col">Valor</th>
                 <th scope="col">Pagas</th>
-                <th scope="col">Reserv.</th>
                 <th scope="col">Pend.</th>
                 <th scope="col">Receita Conf.</th>
-                <th scope="col">Receita Res.</th>
-                <th scope="col">Estoque Disp. / Res.</th>
+                <th scope="col">Estoque Disp. / Em pagamento</th>
                 <th scope="col">Grade por Tamanho</th>
               </tr>
             </thead>
@@ -443,10 +418,8 @@ export function AdminSalesCharts({
                     </td>
                     <td className="admin-mono">{formatBrl(ala.unitPriceBrl)}</td>
                     <td className="admin-num admin-num--strong">{ala.paidUnits}</td>
-                    <td className="admin-num">{ala.reservedUnits}</td>
                     <td className="admin-num">{ala.pendingUnits}</td>
                     <td className="admin-mono">{formatBrl(ala.confirmedRevenueBrl)}</td>
-                    <td className="admin-mono">{formatBrl(ala.reservedRevenueBrl)}</td>
                     <td className="admin-mono">
                       <strong>{ala.stockAvailable}</strong> / {ala.stockReserved}
                     </td>

@@ -25,10 +25,6 @@
   --admin-paid-ink: #0B5E31;
   --admin-paid-border: rgba(14, 122, 64, 0.35);
 
-  --admin-reserved-bg: #E6F2FB;
-  --admin-reserved-ink: #11538F;
-  --admin-reserved-border: rgba(23, 105, 178, 0.35);
-
   --admin-pending-bg: #FEF4DF;
   --admin-pending-ink: #7A4B00;
   --admin-pending-border: rgba(161, 100, 0, 0.36);
@@ -44,11 +40,9 @@
   /* Chart bar tokens */
   --admin-bar-track: rgba(18, 18, 18, 0.09);
   --admin-bar-confirmed: #0E7A40;
-  --admin-bar-reserved: #1769B2;
   --admin-bar-pending: #B76E00;
   --admin-bar-pix: #0E7A40;
   --admin-bar-card: #1769B2;
-  --admin-bar-cash: #3196CE;
   --admin-gridline: rgba(18, 18, 18, 0.12);
 
   min-height: 100svh;
@@ -75,10 +69,6 @@
   --admin-paid-ink: #7EE2A8;
   --admin-paid-border: rgba(126, 226, 168, 0.4);
 
-  --admin-reserved-bg: rgba(49, 150, 206, 0.24);
-  --admin-reserved-ink: #8CD2FA;
-  --admin-reserved-border: rgba(140, 210, 250, 0.42);
-
   --admin-pending-bg: rgba(217, 146, 0, 0.24);
   --admin-pending-ink: #FCD277;
   --admin-pending-border: rgba(252, 210, 119, 0.42);
@@ -94,11 +84,9 @@
   /* Chart bar tokens (Dark) */
   --admin-bar-track: rgba(243, 242, 247, 0.12);
   --admin-bar-confirmed: #2FB56D;
-  --admin-bar-reserved: #3196CE;
   --admin-bar-pending: #E6A229;
   --admin-bar-pix: #2FB56D;
   --admin-bar-card: #3196CE;
-  --admin-bar-cash: #6BC0F0;
   --admin-gridline: rgba(243, 242, 247, 0.14);
 }
 
@@ -704,10 +692,6 @@ html[data-senior-light='true'] .admin-shell {
   background-color: var(--admin-bar-card);
 }
 
-.admin-bar-fill--method-cash {
-  background-color: var(--admin-bar-cash);
-}
-
 .admin-method-row__stats {
   display: flex;
   flex-wrap: wrap;
@@ -735,10 +719,6 @@ html[data-senior-light='true'] .admin-shell {
 
 .admin-segmented-bar__seg--paid {
   background-color: var(--admin-bar-confirmed);
-}
-
-.admin-segmented-bar__seg--reserved {
-  background-color: var(--admin-bar-reserved);
 }
 
 .admin-segmented-bar__seg--pending {
@@ -847,12 +827,6 @@ html[data-senior-light='true'] .admin-shell {
   border-color: var(--admin-paid-border);
 }
 
-.admin-status-chip--reserved {
-  background-color: var(--admin-reserved-bg);
-  color: var(--admin-reserved-ink);
-  border-color: var(--admin-reserved-border);
-}
-
 .admin-status-chip--pending {
   background-color: var(--admin-pending-bg);
   color: var(--admin-pending-ink);
@@ -897,10 +871,6 @@ html[data-senior-light='true'] .admin-shell {
   background-color: var(--admin-bar-confirmed);
 }
 
-.admin-legend-swatch--reserved {
-  background-color: var(--admin-bar-reserved);
-}
-
 .admin-legend-swatch--pending {
   background-color: var(--admin-bar-pending);
 }
@@ -931,10 +901,6 @@ html[data-senior-light='true'] .admin-shell {
 
 .admin-svg-bar--confirmed {
   fill: var(--admin-bar-confirmed);
-}
-
-.admin-svg-bar--reserved {
-  fill: var(--admin-bar-reserved);
 }
 
 .admin-svg-bar--pending {

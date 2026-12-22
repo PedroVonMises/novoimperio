@@ -168,10 +168,6 @@ export const asaasProvider: PaymentProvider = {
   name: 'asaas',
 
   async createCharge(input: CreateChargeInput): Promise<CreateChargeOutput> {
-    if (input.method === 'CASH') {
-      throw new Error('Reservas em dinheiro não devem ser cobradas via Asaas.');
-    }
-
     // 1. Reuse or create customer by CPF
     const existing = await asaasRequest<{ data?: Array<{ id: string }> }>(
       `/customers?cpfCnpj=${encodeURIComponent(input.buyer.cpf)}`,

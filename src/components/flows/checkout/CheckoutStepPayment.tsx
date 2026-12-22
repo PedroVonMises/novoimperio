@@ -1,4 +1,4 @@
-import { Banknote, CreditCard } from 'lucide-react';
+import { CreditCard } from 'lucide-react';
 import { PixIcon } from '../../ui/PaymentMethodsIcons';
 import { formatBrl } from '../../../data/alas';
 import '../../../styles/alas-social.css';
@@ -149,23 +149,6 @@ export function CheckoutStepPayment({
             </select>
           </div>
         )}
-
-        <button
-          type="button"
-          role="radio"
-          aria-checked={paymentMethod === 'CASH'}
-          className={`payment-method-card ${paymentMethod === 'CASH' ? 'payment-method-card--active' : ''}`}
-          onClick={() => onSelectPaymentMethod('CASH')}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-            <Banknote size={20} className="payment-method-icon" aria-hidden="true" />
-            Dinheiro (na retirada na quadra)
-          </span>
-          <span className="muted" style={{ fontSize: '0.875rem' }}>
-            Reserve sua fantasia com seu nome e CPF e comprometa-se a pagar em dinheiro
-            diretamente na retirada na quadra da escola.
-          </span>
-        </button>
       </div>
 
       {stepError && (

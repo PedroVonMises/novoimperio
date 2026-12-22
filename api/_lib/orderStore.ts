@@ -25,7 +25,7 @@ export interface OrderRecord {
   orderId: string;
   protocol: string;
   statusToken: string;
-  provider: 'asaas' | 'infinitepay' | 'quadra';
+  provider: 'asaas' | 'infinitepay';
   providerChargeId: string;
   method: PaymentMethod;
   status: PaymentStatus;
@@ -43,6 +43,25 @@ export interface OrderRecord {
   createdAt: string;
   updatedAt: string;
   reservationId?: string;
+}
+
+const SUPPORTED_METHODS = new Set<unknown>(['PIX', 'CREDIT_CARD'] satisfies PaymentMethod[]);
+const SUPPORTED_STATUSES = new Set<unknown>([
+  'PENDING',
+  'PAID',
+  'OVERDUE',
+  'CANCELLED',
+] satisfies PaymentStatus[]);
+
+/** Registros com método ou status descontinuado são tratados como inexistentes. */
+function toOrderRecord(value: unknown): OrderRecord | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Partial<OrderRecord>;
+  return typeof record.orderId === 'string' &&
+    SUPPORTED_METHODS.has(record.method) &&
+    SUPPORTED_STATUSES.has(record.status)
+    ? (value as OrderRecord)
+    : undefined;
 }
 
 export class DurableStorageUnavailableError extends Error {
@@ -290,7 +309,7 @@ export async function getOrderRecord(id: string): Promise<OrderRecord | undefine
       const rawDirect = directRes[0];
       if (typeof rawDirect === 'string') {
         try {
-          return JSON.parse(rawDirect) as OrderRecord;
+          return toOrderRecord(JSON.parse(rawDirect));
         } catch {
           return undefined;
         }
@@ -300,7 +319,7 @@ export async function getOrderRecord(id: string): Promise<OrderRecord | undefine
         const lookup = await redisCommand(['GET', orderKey(mappedOrderId)]);
         if (lookup.ok && typeof lookup.result === 'string') {
           try {
-            return JSON.parse(lookup.result) as OrderRecord;
+            return toOrderRecord(JSON.parse(lookup.result));
           } catch {
             return undefined;
           }
@@ -315,9 +334,9 @@ export async function getOrderRecord(id: string): Promise<OrderRecord | undefine
 
   const store = await ensureLocalLoaded();
   const direct = store.byOrderId.get(id);
-  if (direct) return direct;
+  if (direct) return toOrderRecord(direct);
   const mappedOrderId = store.byChargeId.get(id);
-  return mappedOrderId ? store.byOrderId.get(mappedOrderId) : undefined;
+  return mappedOrderId ? toOrderRecord(store.byOrderId.get(mappedOrderId)) : undefined;
 }
 
 function compareOrdersNewestFirst(a: OrderRecord, b: OrderRecord): number {
@@ -391,8 +410,8 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
       for (const raw of batchRes.result) {
         if (typeof raw !== 'string') continue;
         try {
-          const parsed = JSON.parse(raw) as OrderRecord;
-          if (parsed && typeof parsed.orderId === 'string') {
+          const parsed = toOrderRecord(JSON.parse(raw));
+          if (parsed) {
             ordersById.set(parsed.orderId, parsed);
           }
         } catch {
@@ -405,7 +424,10 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
   }
 
   const store = await ensureLocalLoaded();
-  return [...store.byOrderId.values()].sort(compareOrdersNewestFirst).slice(0, safeLimit);
+  return [...store.byOrderId.values()]
+    .filter((order) => toOrderRecord(order) !== undefined)
+    .sort(compareOrdersNewestFirst)
+    .slice(0, safeLimit);
 }
 
 /**
@@ -426,10 +448,9 @@ export async function updateOrderStatus(
   }
 
   const now = new Date().toISOString();
-  // Once PAID, do not downgrade to PENDING/OVERDUE/RESERVED from an out-of-order event (CANCELLED/refund still allowed)
+  // Once PAID, do not downgrade to PENDING/OVERDUE from an out-of-order event (CANCELLED/refund still allowed)
   const effectiveStatus: PaymentStatus =
-    existing.status === 'PAID' &&
-    (status === 'PENDING' || status === 'OVERDUE' || status === 'RESERVED')
+    existing.status === 'PAID' && (status === 'PENDING' || status === 'OVERDUE')
       ? 'PAID'
       : status;
 

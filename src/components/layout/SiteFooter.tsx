@@ -87,7 +87,7 @@ export function SiteFooter({ onScrollToFantasias, onOpenRsvp }: SiteFooterProps)
           <div className="site-footer__col">
             <p className="site-footer__heading">Carnaval 2027</p>
             <p className="muted" style={{ fontSize: '0.875rem' }}>
-              Garanta sua fantasia dos 70 anos via Pix, Cartão ou Dinheiro, ou confirme presença nos
+              Garanta sua fantasia dos 70 anos via Pix ou Cartão, ou confirme presença nos
               ensaios em Caratoíra.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>

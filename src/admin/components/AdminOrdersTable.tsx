@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 import {
   Ban,
-  Banknote,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -59,7 +58,6 @@ const BRL = new Intl.NumberFormat('pt-BR', {
 
 const STATUS_LABEL: Record<AdminOrderStatus, string> = {
   PAID: 'Pago',
-  RESERVED: 'Reserva na Quadra',
   PENDING: 'Pendente',
   OVERDUE: 'Vencido',
   CANCELLED: 'Cancelado',
@@ -68,13 +66,11 @@ const STATUS_LABEL: Record<AdminOrderStatus, string> = {
 const METHOD_LABEL: Record<AdminPaymentMethod, string> = {
   PIX: 'Pix',
   CREDIT_CARD: 'Cartão',
-  CASH: 'Dinheiro',
 };
 
 const PROVIDER_LABEL: Record<AdminOrderDto['provider'], string> = {
   asaas: 'Asaas',
   infinitepay: 'InfinitePay',
-  quadra: 'Quadra (Presencial)',
 };
 
 function formatBrl(value: number): string {
@@ -96,8 +92,6 @@ function statusClassModifier(status: AdminOrderStatus): string {
   switch (status) {
     case 'PAID':
       return 'paid';
-    case 'RESERVED':
-      return 'reserved';
     case 'PENDING':
       return 'pending';
     case 'OVERDUE':
@@ -113,8 +107,6 @@ function renderMethodIcon(method: AdminPaymentMethod) {
       return <PixIcon size={15} />;
     case 'CREDIT_CARD':
       return <CreditCard size={15} strokeWidth={1.85} aria-hidden="true" />;
-    case 'CASH':
-      return <Banknote size={15} strokeWidth={1.85} aria-hidden="true" />;
   }
 }
 
@@ -315,7 +307,6 @@ export function AdminOrdersTable({
           >
             <option value="">Todos os status</option>
             <option value="PAID">Pago</option>
-            <option value="RESERVED">Reserva na Quadra</option>
             <option value="PENDING">Pendente</option>
             <option value="OVERDUE">Vencido</option>
           </select>
@@ -336,7 +327,6 @@ export function AdminOrdersTable({
             <option value="">Todas as formas</option>
             <option value="PIX">Pix</option>
             <option value="CREDIT_CARD">Cartão</option>
-            <option value="CASH">Dinheiro (Retirada)</option>
           </select>
         </div>
 

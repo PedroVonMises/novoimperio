@@ -234,7 +234,7 @@ function AppContent() {
 
   // Leva o usuário para a seção Fantasias para ver as fantasias antes de
   // comprar/preencher os dados. A compra efetiva continua pelo botão de
-  // reserva de cada fantasia (onReserveAla), que abre o checkout já com a ala.
+  // compra de cada fantasia (onReserveAla), que abre o checkout já com a ala.
   const scrollToFantasias = useCallback(() => {
     document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
   }, []);

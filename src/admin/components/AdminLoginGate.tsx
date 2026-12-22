@@ -126,7 +126,7 @@ export function AdminLoginGate({
           </h1>
           <p className="admin-login-card__lead">
             Área exclusiva da diretoria e coordenação de alas para acompanhamento de vendas,
-            reservas na quadra, CPFs e estoque de fantasias 2027.
+            CPFs e estoque de fantasias 2027.
           </p>
 
           {errorMessage && (

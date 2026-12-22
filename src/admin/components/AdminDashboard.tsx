@@ -497,13 +497,8 @@ export function AdminDashboard({
                 </div>
                 <p className="admin-kpi-card__value">{formatBrl(summary.confirmedRevenueBrl)}</p>
                 <p className="admin-kpi-card__sub">
-                  Em reserva na quadra: <strong>{formatBrl(summary.reservedRevenueBrl)}</strong>
+                  Pendente de baixa: <strong>{formatBrl(summary.pendingRevenueBrl)}</strong>
                 </p>
-                {summary.pendingRevenueBrl > 0 && (
-                  <p className="admin-kpi-card__meta">
-                    Pendente de baixa: {formatBrl(summary.pendingRevenueBrl)}
-                  </p>
-                )}
               </article>
 
               <article className="admin-kpi-card">
@@ -516,8 +511,7 @@ export function AdminDashboard({
                   <span className="admin-kpi-card__unit">/ {summary.paidOrders} pagos</span>
                 </p>
                 <p className="admin-kpi-card__sub">
-                  Reserva: <strong>{summary.reservedOrders}</strong> · Pendente:{' '}
-                  <strong>{summary.pendingOrders}</strong> · Vencido:{' '}
+                  Pendente: <strong>{summary.pendingOrders}</strong> · Vencido:{' '}
                   <strong>{summary.overdueOrders}</strong>
                 </p>
                 <p className="admin-kpi-card__meta">Cancelados: {summary.cancelledOrders}</p>
@@ -525,7 +519,7 @@ export function AdminDashboard({
 
               <article className="admin-kpi-card">
                 <div className="admin-kpi-card__head">
-                  <span className="admin-kpi-card__label">Fantasias Vendidas / Reservadas</span>
+                  <span className="admin-kpi-card__label">Fantasias Vendidas</span>
                   <span className="admin-kpi-chip">Carnaval 2027</span>
                 </div>
                 <p className="admin-kpi-card__value">
@@ -533,10 +527,9 @@ export function AdminDashboard({
                   <span className="admin-kpi-card__unit">unid. ativas</span>
                 </p>
                 <p className="admin-kpi-card__sub">
-                  Pagas: <strong>{summary.paidCostumes}</strong> · Reservadas:{' '}
-                  <strong>{summary.reservedCostumes}</strong>
+                  Pagas: <strong>{summary.paidCostumes}</strong> · Pendentes:{' '}
+                  <strong>{summary.pendingCostumes}</strong>
                 </p>
-                <p className="admin-kpi-card__meta">Pendentes: {summary.pendingCostumes} unid.</p>
               </article>
 
               <article className="admin-kpi-card">

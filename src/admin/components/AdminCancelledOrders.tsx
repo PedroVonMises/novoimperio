@@ -1,5 +1,4 @@
-import { Ban, History } from 'lucide-react';
-import { Banknote, CreditCard } from 'lucide-react';
+import { Ban, CreditCard, History } from 'lucide-react';
 import { PixIcon } from '../../components/ui/PaymentMethodsIcons';
 import type { AdminOrderDto, AdminPaymentMethod } from '../types';
 
@@ -17,13 +16,11 @@ const BRL = new Intl.NumberFormat('pt-BR', {
 const METHOD_LABEL: Record<AdminPaymentMethod, string> = {
   PIX: 'Pix',
   CREDIT_CARD: 'Cartão',
-  CASH: 'Dinheiro',
 };
 
 const PROVIDER_LABEL: Record<AdminOrderDto['provider'], string> = {
   asaas: 'Asaas',
   infinitepay: 'InfinitePay',
-  quadra: 'Quadra (Presencial)',
 };
 
 function formatBrl(value: number): string {
@@ -47,15 +44,13 @@ function renderMethodIcon(method: AdminPaymentMethod) {
       return <PixIcon size={15} />;
     case 'CREDIT_CARD':
       return <CreditCard size={15} strokeWidth={1.85} aria-hidden="true" />;
-    case 'CASH':
-      return <Banknote size={15} strokeWidth={1.85} aria-hidden="true" />;
   }
 }
 
 /**
  * Separate list for cancelled transactions. They are intentionally excluded from every
  * analytical aggregate (KPIs, charts, daily sales) and kept apart from the active lists
- * (Pagos, Reservas na Quadra, Pendentes and Vencidos).
+ * (Pagos, Pendentes and Vencidos).
  */
 export function AdminCancelledOrders({
   orders,
@@ -84,7 +79,7 @@ export function AdminCancelledOrders({
           <p className="admin-muted">
             Exibindo <strong>{orders.length}</strong> de <strong>{totalCancelledCount}</strong>{' '}
             transações canceladas no período. Elas ficam separadas da lista de pedidos ativos
-            (Pagos, Reservas na Quadra, Pendentes e Vencidos) e não entram nos indicadores
+            (Pagos, Pendentes e Vencidos) e não entram nos indicadores
             financeiros nem nos gráficos de receita, pagamento ou alas.
           </p>
         </div>

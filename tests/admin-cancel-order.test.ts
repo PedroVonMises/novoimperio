@@ -70,9 +70,9 @@ function makeOrder(overrides: Partial<OrderRecord> & { orderId: string; protocol
     orderId: overrides.orderId,
     protocol: overrides.protocol,
     statusToken: overrides.statusToken ?? `secret_status_token_${overrides.orderId}`,
-    provider: overrides.provider ?? 'quadra',
+    provider: overrides.provider ?? 'infinitepay',
     providerChargeId: overrides.providerChargeId ?? `charge_${overrides.orderId}`,
-    method: overrides.method ?? 'CASH',
+    method: overrides.method ?? 'PIX',
     status: overrides.status ?? 'PENDING',
     amountBrl: overrides.amountBrl ?? 200,
     subtotalBrl: overrides.subtotalBrl ?? overrides.amountBrl ?? 200,
@@ -148,8 +148,8 @@ describe('admin cancel-order endpoint and analytics exclusion', () => {
       makeOrder({
         orderId: 'ORD-PEND',
         protocol: 'NI-2027-PEND',
-        provider: 'quadra',
-        method: 'CASH',
+        provider: 'infinitepay',
+        method: 'PIX',
         status: 'PENDING',
         amountBrl: 150,
         createdAt: '2026-12-15T16:00:00.000Z',
@@ -159,8 +159,8 @@ describe('admin cancel-order endpoint and analytics exclusion', () => {
       makeOrder({
         orderId: 'ORD-ALREADY',
         protocol: 'NI-2027-CANC',
-        provider: 'quadra',
-        method: 'CASH',
+        provider: 'infinitepay',
+        method: 'PIX',
         status: 'CANCELLED',
         amountBrl: 100,
         createdAt: '2026-12-15T17:00:00.000Z',
@@ -226,7 +226,6 @@ describe('admin cancel-order endpoint and analytics exclusion', () => {
     // while active vs cancelled lists and financial KPIs remain strictly separated.
     expect(report.byStatus.map((item) => item.status)).toEqual([
       'PAID',
-      'RESERVED',
       'PENDING',
       'OVERDUE',
       'CANCELLED',
@@ -319,9 +318,9 @@ describe('admin cancel-order endpoint and analytics exclusion', () => {
       makeOrder({
         orderId: 'ORD-RES',
         protocol: 'NI-2027-RES',
-        provider: 'quadra',
-        method: 'CASH',
-        status: 'RESERVED',
+        provider: 'infinitepay',
+        method: 'PIX',
+        status: 'PENDING',
         amountBrl: 400,
         reservationId: reservation.reservationId,
         items: [

@@ -20,7 +20,7 @@ beforeAll(() => {
 });
 
 describe('AlasShowcaseSection — ícones de pagamento', () => {
-  it('exibe 3 ícones acessíveis de pagamento (Pix, Cartão de Crédito/Débito e Dinheiro)', () => {
+  it('exibe 2 ícones acessíveis de pagamento (Pix e Cartão de Crédito/Débito)', () => {
     const { container } = render(
       <AlasShowcaseSection onInspectAla={() => {}} onReserveAla={() => {}} />,
     );
@@ -31,20 +31,18 @@ describe('AlasShowcaseSection — ícones de pagamento', () => {
     expect(list).not.toBeNull();
     expect(list).toHaveAttribute(
       'aria-label',
-      'Formas de pagamento aceitas: Pix, Cartão e Dinheiro',
+      'Formas de pagamento aceitas: Pix e Cartão',
     );
 
     const items = list!.querySelectorAll('.payment-icons__item');
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(2);
     expect(items[0]).toHaveAttribute('title', 'Pix');
     expect(items[1]).toHaveAttribute('title', 'Cartão de Crédito/Débito');
-    expect(items[2]).toHaveAttribute('title', 'Dinheiro (na retirada)');
     expect(Array.from(items).map((item) => item.querySelector('.sr-only')?.textContent)).toEqual([
       'Pix',
       'Cartão de Crédito/Débito',
-      'Dinheiro',
     ]);
-    expect(list!.querySelectorAll('svg')).toHaveLength(3);
+    expect(list!.querySelectorAll('svg')).toHaveLength(2);
   });
 
   it('não exibe a Ala Amigos do Império enquanto estiver temporariamente desativada', () => {

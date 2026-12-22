@@ -117,8 +117,8 @@ export function AlasShowcaseSection({
               Fantasias & Alas 2027
             </h2>
             <p className="t-lead muted">
-              Escolha sua fantasia para os 70 anos da escola. Pagamento simples por Pix, Cartão ou
-              Dinheiro: você revisa tudo com calma antes de pagar.
+              Escolha sua fantasia para os 70 anos da escola. Pagamento simples por Pix ou
+              Cartão: você revisa tudo com calma antes de pagar.
             </p>
           </div>
         </div>

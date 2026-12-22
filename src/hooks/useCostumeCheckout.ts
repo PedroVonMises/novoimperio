@@ -27,7 +27,7 @@ import {
 import { formatPhoneInput } from '../utils/phones';
 import type { VoucherCostumeItem } from '../components/flows/WithdrawalVoucher';
 
-export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'CASH';
+export type PaymentMethod = 'PIX' | 'CREDIT_CARD';
 
 export interface CartItemEntry {
   uid: string;
@@ -36,13 +36,13 @@ export interface CartItemEntry {
   participantName: string;
 }
 
-export type CheckoutChargeStatus = 'PENDING' | 'RESERVED' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+export type CheckoutChargeStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
 
 export interface CheckoutChargeResult {
   orderId: string;
   protocol: string;
   statusToken?: string;
-  provider: 'asaas' | 'infinitepay' | 'quadra' | 'demo';
+  provider: 'asaas' | 'infinitepay' | 'demo';
   method: PaymentMethod;
   amountBrl: number;
   subtotalBrl?: number;
@@ -57,7 +57,7 @@ export interface CheckoutChargeResult {
 }
 
 function normalizeChargeStatus(raw?: string): CheckoutChargeStatus {
-  if (raw === 'PAID' || raw === 'RESERVED' || raw === 'OVERDUE' || raw === 'CANCELLED') {
+  if (raw === 'PAID' || raw === 'OVERDUE' || raw === 'CANCELLED') {
     return raw;
   }
   return 'PENDING';
@@ -195,7 +195,7 @@ export function useCostumeCheckout(
     idempotencyKeyRef.current = createUid('idem');
   }, []);
 
-  // Restore charge from sessionStorage for ?pedido= redirect recovery (Pix/Cartão/Reserva)
+  // Restore charge from sessionStorage for ?pedido= redirect recovery (Pix/Cartão)
   const restoreFromRedirect = useCallback(async (protocol: string): Promise<boolean> => {
     const session = getCheckoutSession(protocol);
     if (!session) return false;
@@ -238,17 +238,17 @@ export function useCostumeCheckout(
       orderId: session.orderId,
       protocol: session.protocol,
       statusToken: session.statusToken,
-      provider: session.provider ?? (session.method === 'CASH' ? 'quadra' : 'infinitepay'),
+      provider: session.provider ?? 'infinitepay',
       method: session.method,
       amountBrl: session.amountBrl,
       subtotalBrl: session.subtotalBrl,
       discountBrl: session.discountBrl,
       couponCode: session.couponCode,
-      status: session.method === 'CASH' ? 'RESERVED' : 'PENDING',
+      status: 'PENDING',
       pixPayload: session.pixPayload,
       pixQrCodeBase64: session.pixQrCodeBase64,
       checkoutUrl: session.checkoutUrl,
-      expiresInMinutes: session.method === 'CASH' ? 0 : 30,
+      expiresInMinutes: 30,
     };
 
     // Show restored step 4 immediately while polling live gateway status
@@ -266,7 +266,7 @@ export function useCostumeCheckout(
       const data = (await response.json()) as {
         status?: string;
         paidAt?: string;
-        provider?: 'asaas' | 'infinitepay' | 'quadra';
+        provider?: 'asaas' | 'infinitepay';
         method?: PaymentMethod;
         amountBrl?: number;
         subtotalBrl?: number;
@@ -353,7 +353,6 @@ export function useCostumeCheckout(
       if (
         !charge ||
         charge.provider === 'demo' ||
-        charge.provider === 'quadra' ||
         (charge.status !== 'PENDING' && charge.status !== 'OVERDUE') ||
         !charge.statusToken
       ) {
@@ -429,7 +428,6 @@ export function useCostumeCheckout(
       step !== 4 ||
       !charge ||
       charge.provider === 'demo' ||
-      charge.provider === 'quadra' ||
       (charge.status !== 'PENDING' && charge.status !== 'OVERDUE') ||
       !charge.statusToken
     ) {
@@ -480,13 +478,9 @@ export function useCostumeCheckout(
     }
   }, [charge, cartItems.length, referralCode]);
 
-  // Refresh live public stock once a real order is confirmed (CASH -> RESERVED or PIX/CARD -> PAID)
+  // Refresh live public stock once a real order is confirmed (PAID)
   useEffect(() => {
-    if (
-      charge &&
-      charge.provider !== 'demo' &&
-      (charge.status === 'PAID' || charge.status === 'RESERVED')
-    ) {
+    if (charge && charge.provider !== 'demo' && charge.status === 'PAID') {
       const notificationKey = `${charge.orderId}:${charge.status}`;
       if (stockNotifiedOrderRef.current !== notificationKey) {
         stockNotifiedOrderRef.current = notificationKey;
@@ -686,7 +680,7 @@ export function useCostumeCheckout(
       return;
     }
     if (!isValidCpfDigits(cpfDigits)) {
-      setStepError('CPF inválido. Confira os 11 números digitados (obrigatório para Pix, Cartão ou Reserva em Dinheiro).');
+      setStepError('CPF inválido. Confira os 11 números digitados (obrigatório para Pix e Cartão).');
       return;
     }
     if (phoneDigits.length < 10) {
@@ -767,7 +761,7 @@ export function useCostumeCheckout(
           referralCode,
         });
         fireImperialConfetti();
-        // Store checkout session for ?pedido= redirect recovery (Pix/Cartão/Reserva)
+        // Store checkout session for ?pedido= redirect recovery (Pix/Cartão)
         if (data.statusToken) {
           storeCheckoutSession({
             orderId: data.orderId,
@@ -836,9 +830,9 @@ export function useCostumeCheckout(
       subtotalBrl: subtotalAmount,
       discountBrl: discountAmount > 0 ? discountAmount : undefined,
       couponCode: discountAmount > 0 ? appliedCouponCode : undefined,
-      status: paymentMethod === 'CASH' ? 'RESERVED' : 'PENDING',
+      status: 'PENDING',
       pixPayload: paymentMethod === 'PIX' ? demoPixPayload : undefined,
-      expiresInMinutes: paymentMethod === 'CASH' ? 0 : 30,
+      expiresInMinutes: 30,
     };
 
     setCharge(demoCharge);

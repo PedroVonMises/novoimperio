@@ -25,7 +25,7 @@ O objetivo central é celebrar os **70 anos da Família Imperiana** (fundada em 
 | **Testes** | Vitest | `^5.1.2` | Suíte de testes unitários e de integração de execução instantânea |
 | **Serverless API** | Vercel Functions | Node.js ESM | 6 endpoints serverless em `api/` para checkout e telemetria |
 | **Banco de Dados** | Upstash Redis | REST API | Armazenamento de pedidos, locks, rate limiting e KPIs |
-| **Gateway Pagamentos** | Asaas v3 / InfinitePay | REST API | Processamento de Pix e Cartão de Crédito/Débito (Asaas para CNPJ 399-9), além de reserva em Dinheiro (na retirada) |
+| **Gateway Pagamentos** | Asaas v3 / InfinitePay | REST API | Processamento de Pix e Cartão de Crédito/Débito (Asaas para CNPJ 399-9) |
 
 ---
 
@@ -142,7 +142,7 @@ novoimperio/
 │   │   │       ├── CheckoutStepCart.tsx   # Etapa 1: Seleção de ala, tamanhos, quantidades e medidas
 │   │   │       ├── CheckoutStepBuyer.tsx  # Etapa 2: Coleta de nome, CPF, WhatsApp e e-mail
 │   │   │       ├── CheckoutStepPayment.tsx# Etapa 3: Seleção do método de pagamento e avisos
-│   │   │       └── CheckoutStepCharge.tsx # Etapa 4: Apresentação do Pix, link Cartão ou comprovante de reserva em Dinheiro e polling
+│   │   │       └── CheckoutStepCharge.tsx # Etapa 4: Apresentação do Pix, link Cartão ou comprovante e polling
 │   │   │
 │   │   ├── layout/             # Estruturas persistentes de navegação
 │   │   │   ├── SiteHeader.tsx  # Cabeçalho fixo com navegação, toggle sênior e atalho de alas
@@ -163,7 +163,7 @@ novoimperio/
 │   │       ├── BrandCrest.tsx             # Renderizador do brasão oficial em SVG
 │   │       ├── MotionPrimitives.tsx       # Provedores e utilitários de animação (FestiveMarquee)
 │   │       ├── PavilionStar.tsx           # Estrela emblemática do pavilhão (sem rotação 360°, tokens azuis)
-│   │       ├── PaymentMethodsIcons.tsx    # Ícones minimalistas acessíveis de Pix (simple-icons), Cartão de Crédito/Débito e Dinheiro (lucide-react)
+│   │       ├── PaymentMethodsIcons.tsx    # Ícones minimalistas acessíveis de Pix (simple-icons) e Cartão de Crédito/Débito (lucide-react)
 │   │       ├── ProtocolQr.tsx             # Gerador de QR Code vetorial escaneável para protocolos
 │   │       ├── SambaAudioPlayer.tsx       # Player interativo com síntese Web Audio API (140 BPM, faixa única)
 │   │       ├── SectionShell.tsx           # Envelope padronizado para seções com espaçamentos
@@ -296,7 +296,7 @@ Projetada com base nas diretrizes WCAG 2.2 níveis AA e AAA e pesquisas de consu
 
 A SPA organiza a narrativa da escola através dos seguintes blocos estruturados:
 1. `SiteHeader`: Navegação fixa com indicador de contagem de dias, alternador de acessibilidade e links diretos.
-2. `HeroSection`: Impacto visual com fotografia cinematográfica da Ala 13 - Olodum (`/assets/cinema/ala13.jpeg`), com as camadas de brilho/scrim e animações preservadas, contagem regressiva para 30/01/2027 e CTA principal para as fantasias.
+2. `HeroSection`: Impacto visual com fotografia cinematográfica da Ala 13 - Olodum (`/assets/cinema/hero-v2.webp`), com as camadas de brilho/scrim e animações preservadas, contagem regressiva para 30/01/2027 e CTA principal para as fantasias.
 3. `Enredo2027Section`: Apresentação cultural do enredo "O Império da Arte Desce o Morro", com sinopse assinada e galeria de referências artísticas.
 4. `AlasShowcaseSection`: Catálogo comercial das 12 alas de 2027 (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18 a R$ 200,00, mais a ala especial Amigos do Império — 70 Anos a R$ 180,00 com galeria multi-imagem) com filtro "Apenas fantasias disponíveis", ordenação crescente/decrescente pelo número da ala, indicativo de lote e acionamento do checkout. Cards sem estoque exibem badge **ESGOTADO** e desabilitam o botão de compra; a Ala 16 - Funk e Rap é a primeira aplicação (estoque zero em todos os tamanhos).
 5. `FAQSection`: Perguntas frequentes em accordion acessível, com dados em `src/data/faq.ts` (10 perguntas sobre a escola, compra, formas de pagamento, retirada, tamanhos, cancelamento, ensaios, quadra, voluntariado e contato), inspiradas em dúvidas do Instagram oficial `@novoimperio`. Substitui a antiga `OrquestraSection` na página; o componente `SambaAudioPlayer` segue disponível em `src/components/ui/`.
@@ -315,10 +315,10 @@ O fluxo de aquisição de fantasias é gerenciado pelo hook `useCostumeCheckout`
 - **Etapa 2 — Dados do Comprador (`CheckoutStepBuyer.tsx`):**
   - Coleta de Nome Completo, CPF (com validação estrita dos dígitos verificadores via algoritmo oficial), WhatsApp e E-mail de contato.
 - **Etapa 3 — Forma de Pagamento (`CheckoutStepPayment.tsx`):**
-  - Escolha entre **Pix** (aprovação instantânea), **Cartão de Crédito/Débito** (em até 3x) ou **Dinheiro (na retirada na quadra)** (reserva pelo site com nome e CPF para pagamento presencial na retirada).
+  - Escolha entre **Pix** (aprovação instantânea) e **Cartão de Crédito/Débito** (em até 3x).
   - Exibição de banner anti-golpe alertando que o recebedor oficial é a A.C.S.E.G.R.E.S. Novo Império.
 - **Etapa 4 — Cobrança e Conclusão (`CheckoutStepCharge.tsx`):**
-  - Exibição de QR Code Pix (código copia e cola com botão de cópia com um clique), link de cartão ou emissão imediata do comprovante de reserva para pagamento em **Dinheiro (na retirada)**.
+  - Exibição de QR Code Pix (código copia e cola com botão de cópia com um clique) ou link de cartão, e comprovante de retirada após a confirmação do pagamento.
   - Polling reativo consultando `/api/checkout/status` a cada 5 segundos (via cabeçalho `x-order-token`).
   - Assim que a API confirma o status `PAID`, dispara efeito comemorativo de confetes (`celebrate.ts`) e renderiza o `WithdrawalVoucher.tsx`.
 - **Comprovante de Retirada (`WithdrawalVoucher.tsx`):**
@@ -547,7 +547,7 @@ A suíte cobre regras de negócio, acessibilidade e renderização. A contagem f
 - `tests/brandLogos.test.tsx`: Integridade de logotipos, brasões oficiais e fidelidade visual.
 - `tests/marquee.test.tsx`: Faixa festiva contínua com pause acessível e estrelas do pavilhão.
 - `tests/themeMode.test.tsx`: Alternância de modo Claro/Escuro, integração com ThemeProvider e detecção de SO.
-- `tests/alasAndInstagram.test.tsx`: Ícones minimalistas de pagamento (Pix, Cartão de Crédito/Débito, Dinheiro) e CTA de Instagram no cabeçalho editorial.
+- `tests/alasAndInstagram.test.tsx`: Ícones minimalistas de pagamento (Pix e Cartão de Crédito/Débito) e CTA de Instagram no cabeçalho editorial.
 - `tests/heroAndNewsResponsive.test.tsx`: Imagens responsivas com `srcSet` e `sizes` no Hero e nos cards de Destaques.
 - `tests/e2e/`: Testes ponta a ponta com Playwright (`novo-imperio.e2e.ts`, `a11y-check.e2e.ts`).
 
