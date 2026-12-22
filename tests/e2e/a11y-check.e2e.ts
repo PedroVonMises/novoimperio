@@ -1,11 +1,7 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 
-test('senior mode a11y tokens @ 1440x900', async ({ page }) => {
-  const vp = page.viewportSize();
-  test.skip(
-    !vp || vp.width < 768,
-    'senior toggle unreachable in this Chrome mobile-layout emulation (837px layout viewport); verificar em dispositivo real',
-  );
+test('senior mode a11y tokens', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   const toggle = page.getByRole('button', { name: /Ativar Modo Leitura Ampliada/ });
@@ -45,11 +41,6 @@ test('senior mode a11y tokens @ 1440x900', async ({ page }) => {
 });
 
 test('focus trap mantém foco no diálogo e Escape fecha (a11y)', async ({ page }) => {
-  const vp = page.viewportSize();
-  test.skip(
-    !vp || vp.width < 768,
-    'idem: viewport de layout permanece em 837px neste emulador; verificar em dispositivo real',
-  );
   await page.goto('/');
   await expect(page.locator('div#ni-skeleton-screen')).toBeHidden({ timeout: 10000 });
   // O CTA "Comprar Fantasia 2027" agora faz scroll para a seção Fantasias (#alas);
@@ -79,3 +70,20 @@ test('focus trap mantém foco no diálogo e Escape fecha (a11y)', async ({ page 
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`sem violações graves de acessibilidade (${theme})`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('ni_theme_mode', value), theme);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.locator('#hero-heading')).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa'])
+      .analyze();
+    const serious = violations
+      .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+      .flatMap(({ id, nodes }) => nodes.map((node) => `${id}: ${node.target} ${node.any[0]?.message ?? ''}`));
+    expect(serious).toEqual([]);
+  });
+}

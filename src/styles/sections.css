@@ -128,7 +128,12 @@
   display: none;
 }
 
+/* Entre 1024 e 1199px não cabem os links e o botão; a compra segue no destaque inicial. */
 @media (max-width: 1199px) and (min-width: 1024px) {
+  .site-header__desktop-cta {
+    display: none;
+  }
+
   .site-header__inner {
     gap: var(--space-4);
   }
@@ -484,6 +489,14 @@
 }
 
 /* --- Section 03: Fantasias & Alas 2027 --- */
+.ala-card__soldout-badge {
+  color: var(--ni-rose-contrast);
+}
+
+[data-polarity='dark'] .ala-card__soldout-badge {
+  color: var(--ni-rose);
+}
+
 .alas-briefing {
   display: grid;
   grid-template-columns: 1fr;

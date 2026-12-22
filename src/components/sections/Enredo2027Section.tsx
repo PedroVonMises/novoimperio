@@ -443,9 +443,9 @@ export function Enredo2027Section({
               <dd className="t-h3" style={{ marginTop: '4px' }}>
                 {ENREDO_2027.paradeDate}
               </dd>
-              <p className="muted" style={{ fontSize: '0.875rem', marginTop: '2px' }}>
+              <dd className="muted" style={{ fontSize: '0.875rem', margin: '2px 0 0' }}>
                 {ENREDO_2027.paradeSlot} · {ENREDO_2027.venue}
-              </p>
+              </dd>
             </div>
           </dl>
 

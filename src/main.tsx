@@ -10,6 +10,7 @@ import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/jetbrains-mono/500.css';
 
 import './styles/tokens.css';
+import './styles/skeleton.css';
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/controls.css';

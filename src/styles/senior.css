@@ -161,6 +161,23 @@ html[data-senior='true'] .ni-modal__foot {
   }
 }
 
+/* Em telas muito estreitas o rótulo empurrava o botão de menu para fora da tela. */
+@media (max-width: 389px) {
+  html[data-senior='true'] .site-header .senior-toggle-btn {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  html[data-senior='true'] .site-header .senior-toggle-btn > span {
+    display: none;
+  }
+
+  html[data-senior='true'] .site-header .senior-toggle-btn > svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 /* === 3. Optional "Fundo Claro de Alto Contraste" (Astigmatism/Halation Comfort) === */
 html[data-senior-light='true'] .band--dark,
 html[data-senior-light='true'] .site-footer {
@@ -1463,10 +1480,6 @@ html[data-senior-light='true'] .withdrawal-voucher__qr-wrap {
     padding: 0 2px;
     gap: 0;
     font-size: 0.625rem;
-  }
-
-  html[data-senior='true'] .site-header .senior-toggle-btn > svg {
-    display: none;
   }
 
   html[data-senior='true'] .ni-btn {

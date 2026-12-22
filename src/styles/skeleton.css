@@ -1,0 +1,83 @@
+/* Telas de carregamento. O bloco inicial está no HTML, então aparece antes do JavaScript. */
+.ni-skel {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  padding: 24px clamp(16px, 4vw, 48px);
+}
+
+#ni-skeleton-screen {
+  min-height: 100vh;
+}
+
+.ni-skel__label {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ni-skel__block {
+  min-height: 180px;
+  border-radius: 8px;
+  background-color: rgba(120, 120, 130, 0.22);
+  animation: ni-skel-pulse 1.4s ease-in-out infinite;
+}
+
+.ni-skel__block--bar {
+  min-height: 48px;
+}
+
+.ni-skel__block--hero {
+  min-height: min(56vh, 480px);
+}
+
+.ni-skel__grid {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+/* Só aparece se o modal demorar, para não piscar em conexões rápidas. */
+.ni-skel--overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: min(560px, 100%);
+  background-color: rgba(18, 18, 18, 0.72);
+  animation: ni-skel-appear 1ms linear 200ms both;
+}
+
+.ni-skel--overlay .ni-skel__block {
+  background-color: rgba(243, 242, 247, 0.22);
+}
+
+@keyframes ni-skel-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes ni-skel-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* O tema salvo só é lido pelo JavaScript; até lá, segue a preferência do aparelho. */
+@media (prefers-color-scheme: dark) {
+  #ni-skeleton-screen {
+    background-color: #121212;
+    color: #f3f2f7;
+  }
+}
+
+html[data-senior='true'] .ni-skel__block {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ni-skel__block {
+    animation: none;
+  }
+}
