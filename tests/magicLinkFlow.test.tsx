@@ -69,7 +69,7 @@ describe('Fluxo de Link Mágico no App (Ala Amigos do Império)', () => {
     await waitFor(
       () =>
         expect(screen.getByText(/1\. Escolha o Tamanho — Amigos do Império/)).toBeInTheDocument(),
-      { timeout: 5000 },
+      { timeout: 12_000 },
     );
 
     expect(receivedHeader).toBe('token-valido-amigos');

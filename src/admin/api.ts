@@ -132,6 +132,7 @@ export async function logoutAdmin(): Promise<void> {
 
 export async function fetchAdminOrders(
   query: AdminOrdersQuery = {},
+  signal?: AbortSignal,
 ): Promise<AdminOrdersResponseDto> {
   const params = new URLSearchParams();
   if (query.status) params.set('status', query.status);
@@ -147,6 +148,7 @@ export async function fetchAdminOrders(
 
   const response = await fetch(url, {
     method: 'GET',
+    signal,
     credentials: 'same-origin',
     cache: 'no-store',
     headers: {

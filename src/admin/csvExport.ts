@@ -1,23 +1,14 @@
-import type { AdminOrderDto, AdminOrderStatus, AdminPaymentMethod } from './types';
+import { METHOD_LABEL, STATUS_LABEL } from './format';
+import type { AdminOrderDto } from './types';
 
 export interface CsvExportOptions {
   maskCpf: boolean;
   filename?: string;
 }
 
+/** O Excel em português separa colunas por ponto e vírgula; com vírgula, tudo cai numa coluna só. */
+const DELIMITER = ';';
 const FORMULA_INJECTION_PREFIX = /^[=+\-@\t\r]/;
-
-const STATUS_LABELS: Record<AdminOrderStatus, string> = {
-  PAID: 'Pago',
-  PENDING: 'Pendente',
-  OVERDUE: 'Vencido',
-  CANCELLED: 'Cancelado',
-};
-
-const METHOD_LABELS: Record<AdminPaymentMethod, string> = {
-  PIX: 'Pix',
-  CREDIT_CARD: 'Cartão',
-};
 
 export function sanitizeCsvCell(value: string | number | undefined | null): string {
   if (value === null || value === undefined) {
@@ -26,7 +17,7 @@ export function sanitizeCsvCell(value: string | number | undefined | null): stri
   const raw = String(value);
   const safe = FORMULA_INJECTION_PREFIX.test(raw) ? `'${raw}` : raw;
   const escaped = safe.replace(/"/g, '""');
-  if (/[",\r\n]/.test(escaped)) {
+  if (/[",;\r\n]/.test(escaped)) {
     return `"${escaped}"`;
   }
   return escaped;
@@ -78,7 +69,7 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
     'Pago em',
   ];
 
-  const lines: string[] = [headers.map((header) => sanitizeCsvCell(header)).join(',')];
+  const lines: string[] = [headers.map((header) => sanitizeCsvCell(header)).join(DELIMITER)];
 
   for (const order of orders) {
     const cpfValue = options.maskCpf
@@ -89,8 +80,8 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
       order.protocol,
       order.orderId,
       formatIsoToBrDateTime(order.createdAt),
-      STATUS_LABELS[order.status] ?? order.status,
-      METHOD_LABELS[order.method] ?? order.method,
+      STATUS_LABEL[order.status],
+      METHOD_LABEL[order.method],
       order.provider,
       order.buyer.name,
       cpfValue,
@@ -106,7 +97,7 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
       formatIsoToBrDateTime(order.paidAt),
     ];
 
-    lines.push(row.map((cell) => sanitizeCsvCell(cell)).join(','));
+    lines.push(row.map((cell) => sanitizeCsvCell(cell)).join(DELIMITER));
   }
 
   return `\uFEFF${lines.join('\r\n')}`;

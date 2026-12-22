@@ -47,6 +47,7 @@ export function createSampleOrdersReport(): AdminOrdersResponseDto {
   const order1 = createSampleOrder();
   const order2 = createSampleOrder({
     orderId: 'NI-2027-ORD-02',
+    createdAt: '2026-12-14T15:20:00.000Z',
     protocol: 'NI-2027-C3D4',
     provider: 'infinitepay',
     providerChargeId: 'inv_NI-2027-C3D4',

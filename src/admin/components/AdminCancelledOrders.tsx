@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Ban, CreditCard, History, RotateCcw } from 'lucide-react';
-import { PixIcon } from '../../components/ui/PaymentMethodsIcons';
-import type { AdminOrderDto, AdminPaymentMethod } from '../types';
+import { Ban, History, RotateCcw } from 'lucide-react';
+import { formatBrl, formatDateTime, PROVIDER_LABEL } from '../format';
+import type { AdminOrderDto } from '../types';
+import { AdminMethodBadge } from './AdminMethodBadge';
 import { AdminOrderAlerts } from './AdminOrderAlerts';
 
 interface AdminCancelledOrdersProps {
@@ -9,45 +10,6 @@ interface AdminCancelledOrdersProps {
   totalCancelledCount: number;
   maskCpfs: boolean;
   onRetryCancel: (orderId: string) => Promise<void>;
-}
-
-const BRL = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-});
-
-const METHOD_LABEL: Record<AdminPaymentMethod, string> = {
-  PIX: 'Pix',
-  CREDIT_CARD: 'Cartão',
-};
-
-const PROVIDER_LABEL: Record<AdminOrderDto['provider'], string> = {
-  asaas: 'Asaas',
-  infinitepay: 'InfinitePay',
-};
-
-function formatBrl(value: number): string {
-  return BRL.format(Number.isFinite(value) ? value : 0);
-}
-
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return '-';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  }).format(date);
-}
-
-function renderMethodIcon(method: AdminPaymentMethod) {
-  switch (method) {
-    case 'PIX':
-      return <PixIcon size={15} />;
-    case 'CREDIT_CARD':
-      return <CreditCard size={15} strokeWidth={1.85} aria-hidden="true" />;
-  }
 }
 
 /**
@@ -125,32 +87,32 @@ export function AdminCancelledOrders({
           role="region"
           aria-label="Tabela de transações canceladas"
         >
-          <table className="admin-table admin-table--orders admin-table--cancelled">
-            <thead>
-              <tr>
-                <th scope="col">Protocolo</th>
-                <th scope="col">Data/Hora</th>
-                <th scope="col">Comprador</th>
-                <th scope="col">CPF</th>
-                <th scope="col">Pagamento</th>
-                <th scope="col">Status</th>
-                <th scope="col">Fantasias</th>
-                <th scope="col">Valor</th>
+          <table role="table" className="admin-table admin-table--cards admin-table--orders admin-table--cancelled">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Protocolo</th>
+                <th role="columnheader" scope="col">Data/Hora</th>
+                <th role="columnheader" scope="col">Comprador</th>
+                <th role="columnheader" scope="col">CPF</th>
+                <th role="columnheader" scope="col">Pagamento</th>
+                <th role="columnheader" scope="col">Status</th>
+                <th role="columnheader" scope="col">Fantasias</th>
+                <th role="columnheader" scope="col">Valor</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {orders.map((order) => {
                 const displayCpf = maskCpfs
                   ? order.buyer.cpfMasked
                   : order.buyer.cpfFormatted || order.buyer.cpf || 'Não registrado';
 
                 return (
-                  <tr key={order.orderId}>
-                    <td>
+                  <tr role="row" key={order.orderId}>
+                    <td role="cell" data-label="Protocolo">
                       <span className="admin-mono admin-protocol-code">{order.protocol}</span>
                     </td>
-                    <td className="admin-mono admin-nowrap">{formatDateTime(order.createdAt)}</td>
-                    <td>
+                    <td role="cell" data-label="Data/Hora" className="admin-mono admin-nowrap">{formatDateTime(order.createdAt)}</td>
+                    <td role="cell" data-label="Comprador">
                       <div className="admin-buyer-cell">
                         <strong className="admin-buyer-name">{order.buyer.name}</strong>
                         {order.buyer.whatsapp && (
@@ -158,14 +120,11 @@ export function AdminCancelledOrders({
                         )}
                       </div>
                     </td>
-                    <td className="admin-mono admin-nowrap">{displayCpf}</td>
-                    <td>
-                      <span className="admin-method-badge">
-                        {renderMethodIcon(order.method)}
-                        <span>{METHOD_LABEL[order.method]}</span>
-                      </span>
+                    <td role="cell" data-label="CPF" className="admin-mono admin-nowrap">{displayCpf}</td>
+                    <td role="cell" data-label="Pagamento">
+                      <AdminMethodBadge method={order.method} />
                     </td>
-                    <td>
+                    <td role="cell" data-label="Status">
                       <span className="admin-status-chip admin-status-chip--cancelled">
                         Cancelado
                       </span>
@@ -190,7 +149,7 @@ export function AdminCancelledOrders({
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td role="cell" data-label="Fantasias">
                       <div className="admin-items-summary">
                         <span>
                           <strong>{order.totalQuantity}</strong>{' '}
@@ -201,7 +160,7 @@ export function AdminCancelledOrders({
                         </span>
                       </div>
                     </td>
-                    <td className="admin-nowrap">
+                    <td role="cell" data-label="Valor" className="admin-nowrap">
                       <strong className="admin-mono">{formatBrl(order.amountBrl)}</strong>
                     </td>
                   </tr>

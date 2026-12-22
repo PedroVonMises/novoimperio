@@ -3,6 +3,7 @@ import {
   type CostumeAlaId,
   type CostumePricingEntry,
 } from '../../shared/costumeCatalog.js';
+import { filterAndSortOrders, type OrdersSort } from '../../shared/orderFilters.js';
 import { decryptCpfFromStorage, formatCpf, maskCpf } from './adminAuth.js';
 import type { PaymentMethod, PaymentStatus } from './gateways/types.js';
 import { getAllStock } from './inventoryStore.js';
@@ -13,8 +14,6 @@ import {
 } from './orderStore.js';
 import { hasRedisConfig } from './redis.js';
 import { computeReconciledStockSnapshot } from './stockSnapshot.js';
-
-export type AdminOrdersSort = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
 
 export interface AdminOrdersFilters {
   status?: string;
@@ -182,14 +181,6 @@ function roundPercent(value: number): number {
   return Math.round((value + Number.EPSILON) * 10) / 10;
 }
 
-function normalizeSearchText(raw: string): string {
-  return raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
 export function toSaoPauloDateKey(isoTimestamp: string): string {
   const parsed = Date.parse(isoTimestamp);
   if (!Number.isFinite(parsed)) {
@@ -273,60 +264,11 @@ export function serializeOrderRecord(record: OrderRecord): AdminOrderDto {
   };
 }
 
-function matchesSearch(order: AdminOrderDto, queryText: string, queryDigits: string): boolean {
-  if (queryDigits.length >= 3) {
-    if (order.buyer.cpf && order.buyer.cpf.includes(queryDigits)) return true;
-    const whatsappDigits = order.buyer.whatsapp?.replace(/\D/g, '') ?? '';
-    if (whatsappDigits && whatsappDigits.includes(queryDigits)) return true;
-  }
-
-  const haystackParts: string[] = [
-    order.protocol,
-    order.orderId,
-    order.buyer.name,
-    order.buyer.cpf,
-    order.buyer.cpfFormatted,
-    order.buyer.email ?? '',
-    order.couponCode ?? '',
-    order.referralCode ?? '',
-    order.description,
-  ];
-
-  for (const item of order.items) {
-    haystackParts.push(item.alaId, item.code, item.title, item.participantName ?? '');
-  }
-
-  const normalizedHaystack = normalizeSearchText(haystackParts.join(' '));
-  return normalizedHaystack.includes(queryText);
-}
-
-function parseSort(raw: string | undefined): AdminOrdersSort {
+function parseSort(raw: string | undefined): OrdersSort {
   if (raw === 'oldest' || raw === 'amount_desc' || raw === 'amount_asc') {
     return raw;
   }
   return 'newest';
-}
-
-function sortOrders(orders: AdminOrderDto[], sort: AdminOrdersSort): AdminOrderDto[] {
-  const copy = [...orders];
-  copy.sort((a, b) => {
-    const aMs = Number.isFinite(Date.parse(a.createdAt)) ? Date.parse(a.createdAt) : 0;
-    const bMs = Number.isFinite(Date.parse(b.createdAt)) ? Date.parse(b.createdAt) : 0;
-
-    if (sort === 'oldest') {
-      return aMs !== bMs ? aMs - bMs : a.orderId.localeCompare(b.orderId);
-    }
-    if (sort === 'amount_desc') {
-      if (b.amountBrl !== a.amountBrl) return b.amountBrl - a.amountBrl;
-      return bMs !== aMs ? bMs - aMs : b.orderId.localeCompare(a.orderId);
-    }
-    if (sort === 'amount_asc') {
-      if (a.amountBrl !== b.amountBrl) return a.amountBrl - b.amountBrl;
-      return bMs !== aMs ? bMs - aMs : b.orderId.localeCompare(a.orderId);
-    }
-    return bMs !== aMs ? bMs - aMs : b.orderId.localeCompare(a.orderId);
-  });
-  return copy;
 }
 
 function applyFilters(orders: AdminOrderDto[], filters: AdminOrdersFilters): AdminOrderDto[] {
@@ -354,30 +296,23 @@ function applyFilters(orders: AdminOrderDto[], filters: AdminOrdersFilters): Adm
   const toFilter =
     filters.to && ISO_DATE_RE.test(filters.to.trim()) ? filters.to.trim() : undefined;
 
-  const searchRaw = filters.search?.trim() ?? '';
-  const searchNormalized = searchRaw ? normalizeSearchText(searchRaw) : '';
-  const searchDigits = searchRaw ? searchRaw.replace(/\D/g, '') : '';
-
-  const filtered = orders.filter((order) => {
-    if (statusFilter && order.status !== statusFilter) return false;
-    if (methodFilter && order.method !== methodFilter) return false;
-    if (alaIdFilter && !order.items.some((item) => item.alaId === alaIdFilter)) return false;
-
+  const inPeriod = orders.filter((order) => {
     if (fromFilter || toFilter) {
       const dateKey = toSaoPauloDateKey(order.createdAt);
       if (!dateKey) return false;
       if (fromFilter && dateKey < fromFilter) return false;
       if (toFilter && dateKey > toFilter) return false;
     }
-
-    if (searchNormalized && !matchesSearch(order, searchNormalized, searchDigits)) {
-      return false;
-    }
-
     return true;
   });
 
-  return sortOrders(filtered, parseSort(filters.sort));
+  return filterAndSortOrders(inPeriod, {
+    status: statusFilter,
+    method: methodFilter,
+    alaId: alaIdFilter,
+    search: filters.search,
+    sort: parseSort(filters.sort),
+  });
 }
 
 export async function buildAdminOrdersReport(
