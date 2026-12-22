@@ -1372,6 +1372,7 @@ html[data-senior-light='true'] .admin-shell {
   gap: 8px;
   min-height: 48px;
   padding: 0 16px;
+  text-align: left;
   border: 1.5px solid var(--admin-border-strong);
   border-radius: var(--radius-sm);
   background-color: var(--admin-surface);
@@ -1460,6 +1461,58 @@ html[data-senior='true'] .admin-nav__item {
 .admin-pickup-card__blocked {
   color: var(--admin-overdue-ink);
   font-weight: 700;
+}
+
+.admin-stock-table {
+  max-width: 460px;
+}
+
+.admin-stock-table tbody th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--admin-border);
+  text-align: left;
+}
+
+.admin-stock-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.admin-stock-form .ni-field {
+  flex: 1 1 140px;
+}
+
+.admin-stock-form .admin-stock-form__reason {
+  flex: 3 1 260px;
+}
+
+.admin-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-funnel li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+}
+
+.admin-funnel__track {
+  grid-column: 1 / -1;
+  height: 12px;
+  background-color: var(--admin-surface-alt);
+}
+
+.admin-funnel__track > span {
+  display: block;
+  height: 100%;
+  background-color: var(--admin-accent);
 }
 
 .admin-attention-group {

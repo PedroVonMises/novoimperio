@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { AdminApiError, fetchAdminHistory, type AdminAuditAction, type AdminAuditEntry } from '../api';
+import { fetchAdminHistory, type AdminAuditAction } from '../api';
 import { formatDateTime } from '../format';
+import { useOperationsView } from '../hooks/useOperationsView';
 
 const ACTION_LABEL: Record<AdminAuditAction, string> = {
   LOGIN: 'Entrou no painel',
@@ -10,25 +10,11 @@ const ACTION_LABEL: Record<AdminAuditAction, string> = {
   DELIVERY_UNDONE: 'Desfez a entrega',
   STOCK_SETTLED: 'Baixou o estoque do pedido',
   STOCK_RESOLVED: 'Marcou como resolvido o pedido',
+  STOCK_ADJUSTED: 'Ajustou o estoque',
 };
 
 export function HistoryView({ onUnauthorized }: { onUnauthorized: (message?: string) => void }) {
-  const [entries, setEntries] = useState<AdminAuditEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetchAdminHistory()
-      .then((list) => active && setEntries(list))
-      .catch((err: unknown) => {
-        if (!active) return;
-        if (err instanceof AdminApiError && err.status === 401) onUnauthorized();
-        else setError('Não foi possível carregar o histórico. Abra a tela de novo.');
-      });
-    return () => {
-      active = false;
-    };
-  }, [onUnauthorized]);
+  const { data: entries, error } = useOperationsView(fetchAdminHistory, onUnauthorized);
 
   return (
     <section className="admin-panel" aria-labelledby="admin-history-heading">

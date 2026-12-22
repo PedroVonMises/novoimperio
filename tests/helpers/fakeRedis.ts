@@ -204,7 +204,14 @@ export function createFakeRedis(baseUrl = 'https://fake-redis.local'): FakeRedis
       case 'SCAN': {
         const pattern = args[args.indexOf('MATCH') + 1] ?? '*';
         const prefix = pattern.replace(/\*$/, '');
-        return ['0', [...kv.keys()].filter((key) => key.startsWith(prefix))];
+        // Como no Redis, COUNT limita as chaves visitadas, não as encontradas.
+        const start = Number(args[0]);
+        const end = start + Number(args[args.indexOf('COUNT') + 1] ?? 10);
+        const keys = [...kv.keys()];
+        return [
+          end < keys.length ? String(end) : '0',
+          keys.slice(start, end).filter((key) => key.startsWith(prefix)),
+        ];
       }
       case 'RPUSH':
         list(args[0]).push(...args.slice(1));

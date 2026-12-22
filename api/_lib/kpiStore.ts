@@ -341,29 +341,27 @@ export async function readWindowKpiData(
       ['LRANGE', REDIS_SNAPSHOTS_KEY, -MAX_SNAPSHOTS, -1],
     ]);
 
-    if (indexRes) {
-      const activeDaysRaw = Array.isArray(indexRes[0]) ? indexRes[0] : [];
-      const activeDays = activeDaysRaw
-        .filter((d): d is string => typeof d === 'string' && windowDaysSet.has(d))
-        .sort();
-      const snapshots = parseJsonList<WeeklyKpiSnapshot>(indexRes[1]).slice(-MAX_SNAPSHOTS);
+    // Falha não pode virar "nenhuma visita" no painel nem no resumo semanal.
+    if (!indexRes) throw new Error('Falha ao ler as visitas no Redis.');
+    const activeDaysRaw = Array.isArray(indexRes[0]) ? indexRes[0] : [];
+    const activeDays = activeDaysRaw
+      .filter((d): d is string => typeof d === 'string' && windowDaysSet.has(d))
+      .sort();
+    const snapshots = parseJsonList<WeeklyKpiSnapshot>(indexRes[1]).slice(-MAX_SNAPSHOTS);
 
-      const events: KpiEvent[] = [];
-      for (let i = 0; i < activeDays.length; i += MAX_LRANGE_PIPELINE_CHUNK) {
-        const chunk = activeDays.slice(i, i + MAX_LRANGE_PIPELINE_CHUNK);
-        const chunkRes = await redisPipeline(
-          chunk.map((day) => ['LRANGE', redisDayEventsKey(day), -MAX_EVENTS_PER_DAY, -1]),
-        );
-        if (!chunkRes) {
-          return { events, snapshots };
-        }
-        for (const rawList of chunkRes) {
-          events.push(...parseJsonList<KpiEvent>(rawList));
-        }
+    const events: KpiEvent[] = [];
+    for (let i = 0; i < activeDays.length; i += MAX_LRANGE_PIPELINE_CHUNK) {
+      const chunk = activeDays.slice(i, i + MAX_LRANGE_PIPELINE_CHUNK);
+      const chunkRes = await redisPipeline(
+        chunk.map((day) => ['LRANGE', redisDayEventsKey(day), -MAX_EVENTS_PER_DAY, -1]),
+      );
+      if (!chunkRes) throw new Error('Falha ao ler as visitas no Redis.');
+      for (const rawList of chunkRes) {
+        events.push(...parseJsonList<KpiEvent>(rawList));
       }
-
-      return { events, snapshots };
     }
+
+    return { events, snapshots };
   }
 
   const local = await ensureLocalLoaded();

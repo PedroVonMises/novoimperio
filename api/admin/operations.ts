@@ -9,7 +9,8 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
-import { resolveOrderStock, retryOrderStock } from '../_lib/stockOps.js';
+import { getSalesFunnel } from '../_lib/salesFunnel.js';
+import { adjustStock, listStock, resolveOrderStock, retryOrderStock } from '../_lib/stockOps.js';
 
 const MAX_ORDER_ID_LENGTH = 128;
 
@@ -26,8 +27,9 @@ const ORDER_ACTIONS = new Map<
 /**
  * Operações do painel em uma rota só: o plano gratuito da Vercel aceita 12 funções, e esta é a 12ª.
  *
- * GET  ?view=history
+ * GET  ?view=history | stock | funnel&days=7
  * POST { action, orderId }, com uma ação de ORDER_ACTIONS
+ * POST { action: 'adjust_stock', alaId, size, delta, reason }
  */
 export default async function handler(req: ServerlessReq, res: ServerlessRes): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -43,12 +45,22 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
 
   try {
     if (req.method === 'GET') {
-      if (readQuery(req.query, 'view') === 'history') {
-        res.status(200).json({ entries: await listAudit() });
-        return;
+      switch (readQuery(req.query, 'view')) {
+        case 'history':
+          res.status(200).json({ entries: await listAudit() });
+          return;
+        case 'stock':
+          res.status(200).json({ alas: await listStock() });
+          return;
+        case 'funnel': {
+          const days = Math.trunc(Number(readQuery(req.query, 'days') ?? 7)) || 7;
+          res.status(200).json(await getSalesFunnel(Math.min(90, Math.max(1, days))));
+          return;
+        }
+        default:
+          res.status(400).json({ error: 'Consulta desconhecida.' });
+          return;
       }
-      res.status(400).json({ error: 'Consulta desconhecida.' });
-      return;
     }
 
     const body = parseJsonBody(req.body);
@@ -65,6 +77,15 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
         return;
       }
       res.status(200).json({ order: serializeOrderRecord(result.order) });
+      return;
+    }
+    if (body?.action === 'adjust_stock') {
+      const result = await adjustStock(body, session.operator);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.status(200).json({ alas: await listStock() });
       return;
     }
     res.status(400).json({ error: 'Acao desconhecida.' });

@@ -169,7 +169,8 @@ export type AdminAuditAction =
   | 'ORDER_DELIVERED'
   | 'DELIVERY_UNDONE'
   | 'STOCK_SETTLED'
-  | 'STOCK_RESOLVED';
+  | 'STOCK_RESOLVED'
+  | 'STOCK_ADJUSTED';
 
 export interface AdminAuditEntry {
   id: string;
@@ -180,18 +181,46 @@ export interface AdminAuditEntry {
   detail?: string;
 }
 
-export async function fetchAdminHistory(): Promise<AdminAuditEntry[]> {
-  const response = await fetch('/api/admin/operations?view=history', {
+async function getOperation<T>(query: string): Promise<T> {
+  const response = await fetch(`/api/admin/operations?${query}`, {
     credentials: 'same-origin',
     cache: 'no-store',
     headers: { Accept: 'application/json' },
   });
-  const { entries } = await handleApiResponse<{ entries: AdminAuditEntry[] }>(
-    response,
-    'Não foi possível carregar o histórico.',
-  );
-  return entries;
+  return handleApiResponse<T>(response, 'Não foi possível carregar os dados.');
 }
+
+export async function fetchAdminHistory(): Promise<AdminAuditEntry[]> {
+  return (await getOperation<{ entries: AdminAuditEntry[] }>('view=history')).entries;
+}
+
+export interface AdminAlaStock {
+  alaId: string;
+  code: string;
+  title: string;
+  sizes: Array<{ size: string; available: number; held: number }>;
+}
+
+export async function fetchAdminStock(): Promise<AdminAlaStock[]> {
+  return (await getOperation<{ alas: AdminAlaStock[] }>('view=stock')).alas;
+}
+
+export type AdminFunnelStep =
+  | 'page_view'
+  | 'ala_detail_view'
+  | 'checkout_opened'
+  | 'step_2'
+  | 'step_3'
+  | 'charge_created'
+  | 'paid';
+
+export interface AdminFunnel {
+  windowDays: number;
+  steps: Array<{ step: AdminFunnelStep; visits: number }>;
+}
+
+export const fetchAdminFunnel = (days: number): Promise<AdminFunnel> =>
+  getOperation<AdminFunnel>(`view=funnel&days=${days}`);
 
 async function postOperation<T>(body: Record<string, unknown>): Promise<T> {
   const response = await fetch('/api/admin/operations', {
@@ -202,6 +231,19 @@ async function postOperation<T>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   });
   return handleApiResponse<T>(response, 'Não foi possível concluir a operação.');
+}
+
+export async function adjustAdminStock(adjustment: {
+  alaId: string;
+  size: string;
+  delta: number;
+  reason: string;
+}): Promise<AdminAlaStock[]> {
+  const { alas } = await postOperation<{ alas: AdminAlaStock[] }>({
+    action: 'adjust_stock',
+    ...adjustment,
+  });
+  return alas;
 }
 
 type OrderAction = 'deliver' | 'undo_delivery' | 'retry_stock' | 'resolve_stock';
