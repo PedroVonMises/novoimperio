@@ -124,6 +124,11 @@
   gap: var(--space-3);
 }
 
+/* Sem isto, o cabeçalho apertado espreme os ícones, às vezes até sumirem. */
+.site-header button > svg {
+  flex-shrink: 0;
+}
+
 .mobile-menu-toggle {
   display: none;
 }
