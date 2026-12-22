@@ -31,6 +31,17 @@ summary: Decisões vigentes com data, motivo e arquivos - fim do dinheiro, estoq
 - **Motivo:** a queda do Redis aparecia como "nenhum pedido".
 - **Onde:** `listOrderRecords` em `api/_lib/orderStore.ts`.
 
+## 2026-12-22: operações do painel em uma rota só
+
+- **Decisão:** retirada, histórico e as próximas ações ficam em `api/admin/operations.ts`, separadas por `action` e `view`.
+- **Motivo:** o plano gratuito da Vercel aceita 12 funções por deploy, e esta é a 12ª. Rota nova exige juntar rotas ou mudar de plano.
+
+## 2026-12-22: chave compartilhada continua
+
+- **Decisão:** o acesso segue com uma chave única e nome digitado; o histórico mostra "Nome informado".
+- **Motivo:** contas individuais não foram pedidas. O nome não prova autoria. `ADMIN_ALLOWED_OPERATORS` limita os nomes aceitos.
+- **Onde:** `api/_lib/auditLog.ts`, que guarda as últimas 1000 ações sem dados de compradores.
+
 ## 2026-12-22: testes executam o Lua real
 
 - **Decisão:** `tests/helpers/fakeRedis.ts` simula a API do Upstash e roda os scripts `EVAL` com `fengari`.

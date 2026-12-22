@@ -13,6 +13,7 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
+import { recordAudit } from '../_lib/auditLog.js';
 import { returnOrderStock } from '../_lib/orderStock.js';
 import {
   getOrderRecord,
@@ -173,6 +174,13 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
 
     const stockReturned = await returnOrderStock(updated);
     const reservationReleased = Boolean(updated.reservationId) && stockReturned;
+
+    await recordAudit({
+      operator: session.operator,
+      action: 'ORDER_CANCELLED',
+      protocol: updated.protocol,
+      ...(chargeOutcome === 'failed' ? { detail: 'cobrança não encerrada no Asaas' } : {}),
+    });
 
     console.info('[admin/cancel-order] Pedido cancelado', {
       orderId: updated.orderId,

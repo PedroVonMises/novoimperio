@@ -8,6 +8,9 @@ function alertsFor(order: AdminOrderDto): string[] {
   if (order.chargeCancelPending) alerts.push('Cobrança ainda aberta');
   if (order.stockReturnPending) alerts.push('Estoque não devolvido');
   if (order.cancelReason === 'SOLD_OUT') alerts.push('Esgotou antes do pagamento');
+  if (order.deliveredAt) {
+    alerts.push(order.status === 'PAID' ? 'Entregue' : 'Cancelado depois de entregue');
+  }
   return alerts;
 }
 

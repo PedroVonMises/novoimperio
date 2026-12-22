@@ -67,6 +67,8 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
     'Cupom',
     'Indicação',
     'Pago em',
+    'Entregue em',
+    'Entregue por',
   ];
 
   const lines: string[] = [headers.map((header) => sanitizeCsvCell(header)).join(DELIMITER)];
@@ -95,6 +97,8 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
       order.couponCode ?? '',
       order.referralCode ?? '',
       formatIsoToBrDateTime(order.paidAt),
+      formatIsoToBrDateTime(order.deliveredAt),
+      order.deliveredBy ?? '',
     ];
 
     lines.push(row.map((cell) => sanitizeCsvCell(cell)).join(DELIMITER));

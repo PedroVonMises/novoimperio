@@ -58,6 +58,9 @@ export interface AdminOrderDto {
   chargeCancelPending?: boolean;
   stockReturnPending?: boolean;
   cancelReason?: 'SOLD_OUT';
+  deliveredAt?: string;
+  /** Nome informado no login; a chave é compartilhada. */
+  deliveredBy?: string;
 }
 
 export interface AdminOrdersSummaryDto {

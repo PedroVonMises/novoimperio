@@ -21,6 +21,7 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
+import { recordAudit } from '../_lib/auditLog.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 interface AdminLoginBody {
@@ -160,6 +161,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
 
   const { token, session, expiresAt } = createAdminSession(operatorResult.operator);
   setAdminSessionCookie(res, token);
+  await recordAudit({ operator: session.operator, action: 'LOGIN' });
 
   res.status(200).json({
     authenticated: true,

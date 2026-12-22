@@ -10,6 +10,7 @@ summary: Painel /admin/ da diretoria - login, indicadores, filtros, atualizaçã
 - Indicadores e gráficos: `src/admin/components/AdminDashboard.tsx` e `src/admin/components/AdminSalesCharts.tsx`.
 - Lista: `src/admin/components/AdminOrdersTable.tsx`, com filtros em `src/admin/components/AdminOrderFilters.tsx` e cada pedido em `src/admin/components/AdminOrderRow.tsx`; cancelados à parte em `src/admin/components/AdminCancelledOrders.tsx`.
 - Busca, filtro e ordenação: regra única em `shared/orderFilters.ts`, usada pelo painel e pela API. Ignora acentos e exige todas as palavras.
+- Menu em `src/admin/components/AdminNav.tsx`. O período vale só para "Pedidos"; os dados vêm de `src/admin/hooks/useAdminReport.ts`.
 - Relatório calculado em `api/_lib/adminOrders.ts`; cancelamento em `api/admin/cancel-order.ts`.
 - Exportação: `src/admin/pdfReport.ts` e `src/admin/csvExport.ts`.
 
