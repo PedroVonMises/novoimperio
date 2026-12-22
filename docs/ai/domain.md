@@ -60,6 +60,10 @@ As rotas não chamam essas funções direto: usam `settlePaidOrderStock` e `retu
 
 `deliveredAt` e `deliveredBy` marcam o pedido inteiro como entregue; não há entrega parcial. Só pedido `PAID` pode ser entregue. Se um pedido entregue for estornado, as unidades não voltam ao estoque, porque a fantasia já saiu.
 
+## Pedido pago sem estoque
+
+`stockIssue` aparece em "Precisa de atenção". "Tentar baixa de novo" repete a baixa; "Já resolvi" grava `stockResolvedAt`, e o sistema não mexe mais no estoque daquele pedido.
+
 ## Cupom
 
 Definidos em `shared/costumeCatalog.ts` e válidos só para alas numeradas:

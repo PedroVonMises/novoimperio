@@ -8,6 +8,8 @@ const ACTION_LABEL: Record<AdminAuditAction, string> = {
   ORDER_CANCELLED: 'Cancelou o pedido',
   ORDER_DELIVERED: 'Entregou o pedido',
   DELIVERY_UNDONE: 'Desfez a entrega',
+  STOCK_SETTLED: 'Baixou o estoque do pedido',
+  STOCK_RESOLVED: 'Marcou como resolvido o pedido',
 };
 
 export function HistoryView({ onUnauthorized }: { onUnauthorized: (message?: string) => void }) {

@@ -1462,6 +1462,87 @@ html[data-senior='true'] .admin-nav__item {
   font-weight: 700;
 }
 
+.admin-attention-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.admin-attention-group h3,
+.admin-production__ala h3 {
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.admin-attention-actions,
+.admin-production__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-production__ala {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--admin-border-strong);
+}
+
+.admin-production__ala dl {
+  margin: 8px 0 0;
+}
+
+.admin-production__size {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.admin-production__size dt {
+  font-weight: 800;
+}
+
+.admin-production__size dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.admin-production__size ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* senior.css esconde `main` na impressão, por causa do comprovante do site. */
+@media print {
+  .admin-header,
+  .admin-alert {
+    display: none !important;
+  }
+
+  .admin-main {
+    display: block !important;
+  }
+
+  .admin-panel {
+    border: 0;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .admin-panel * {
+    color: #000000 !important;
+  }
+
+  .admin-production__size {
+    break-inside: avoid;
+  }
+}
+
 .admin-row-expanded-parent {
   background-color: var(--admin-accent-soft);
 }

@@ -45,6 +45,8 @@ export interface OrderRecord {
   reservationId?: string;
   /** Pago sem baixa no estoque: faltou unidade ou a baixa falhou. */
   stockIssue?: 'SHORTAGE' | 'UNCONFIRMED';
+  /** A diretoria tratou a falta de estoque por fora; não avisar de novo. */
+  stockResolvedAt?: string;
   /** O pagamento foi confirmado depois de o pedido ter sido cancelado. */
   paidAfterCancel?: boolean;
   /** Cancelado aqui, mas a cobrança do provedor ainda pode ser paga. */
@@ -518,6 +520,7 @@ export async function updateOrderStatus(
   if (existing.status === 'PAID' && effectiveStatus === 'CANCELLED') {
     delete updated.paidAfterCancel;
     delete updated.stockIssue;
+    delete updated.stockResolvedAt;
   }
 
   await saveOrderRecord(updated);

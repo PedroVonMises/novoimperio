@@ -20,8 +20,10 @@ import { downloadOrdersCsv } from '../csvExport';
 import { formatBrl, formatDateTime } from '../format';
 import { downloadOrdersPdfReport } from '../pdfReport';
 import { useAdminReport } from '../hooks/useAdminReport';
+import { AttentionView } from '../views/AttentionView';
 import { HistoryView } from '../views/HistoryView';
 import { PickupView } from '../views/PickupView';
+import { ProductionView } from '../views/ProductionView';
 import { filterAndSortOrders } from '../../../shared/orderFilters';
 import type {
   AdminOrdersSort,
@@ -432,6 +434,10 @@ export function AdminDashboard({
           <LoadingSkeleton label="Carregando demonstrativos" />
         ) : data && view === 'retirada' ? (
           <PickupView orders={[...data.orders, ...data.cancelledOrders]} onChanged={refresh} />
+        ) : data && view === 'atencao' ? (
+          <AttentionView orders={[...data.orders, ...data.cancelledOrders]} onChanged={refresh} />
+        ) : data && view === 'producao' ? (
+          <ProductionView orders={data.orders} />
         ) : data && summary ? (
           <>
             {/* Faixa de 4 KPIs principais */}

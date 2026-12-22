@@ -10,12 +10,13 @@ import {
   resetInventoryStoreForTests,
   setStockQuantity,
 } from '../api/_lib/inventoryStore.js';
-import { returnOrderStock } from '../api/_lib/orderStock.js';
+import { returnOrderStock, settlePaidOrderStock } from '../api/_lib/orderStock.js';
 import {
   getOrderRecord,
   patchOrderRecord,
   resetOrderStoreForTests,
   saveOrderRecord,
+  updateOrderStatus,
   type OrderRecord,
 } from '../api/_lib/orderStore.js';
 import { resetMemoryRateLimits } from '../api/_lib/rateLimit.js';
@@ -177,6 +178,45 @@ describe('POST /api/admin/operations: retirada', () => {
     await patchOrderRecord('ORD-1', { status: 'CANCELLED' });
     await call({ action: 'undo_delivery', orderId: 'ORD-1' });
     expect((await checkStock('olodum', 'M', 1)).available).toBe(2);
+  });
+});
+
+describe('POST /api/admin/operations: estoque de pedido pago', () => {
+  async function paidWithoutStock(): Promise<OrderRecord> {
+    await setStockQuantity('olodum', 'M', 2);
+    const { reservationId } = await reserveStock([{ alaId: 'olodum', size: 'M', quantity: 2 }]);
+    await setStockQuantity('olodum', 'M', 0);
+    await saveOrderRecord(order({ reservationId }));
+    await settlePaidOrderStock((await getOrderRecord('ORD-1'))!);
+    const saved = (await getOrderRecord('ORD-1'))!;
+    expect(saved.stockIssue).toBe('SHORTAGE');
+    return saved;
+  }
+
+  it('repete a baixa depois de repor as unidades', async () => {
+    await paidWithoutStock();
+    expect((await call({ action: 'retry_stock', orderId: 'ORD-1' })).statusCode).toBe(409);
+
+    await setStockQuantity('olodum', 'M', 3);
+    expect((await call({ action: 'retry_stock', orderId: 'ORD-1' })).statusCode).toBe(200);
+    expect((await getOrderRecord('ORD-1'))?.stockIssue).toBeUndefined();
+    expect((await checkStock('olodum', 'M', 1)).available).toBe(1);
+    expect((await listAudit()).map((entry) => entry.action)).toEqual(['STOCK_SETTLED']);
+  });
+
+  it('pedido resolvido não volta a ser marcado por um novo aviso de pagamento', async () => {
+    await paidWithoutStock();
+    await patchOrderRecord('ORD-1', { paidAfterCancel: true });
+    expect((await call({ action: 'resolve_stock', orderId: 'ORD-1' })).statusCode).toBe(200);
+
+    await settlePaidOrderStock((await getOrderRecord('ORD-1'))!);
+    const resolved = await getOrderRecord('ORD-1');
+    expect(resolved?.stockIssue).toBeUndefined();
+    expect(resolved?.paidAfterCancel).toBeUndefined();
+
+    // Estornado e pago de novo é outra história: volta a valer a conferência.
+    await updateOrderStatus({ orderId: 'ORD-1' }, 'CANCELLED');
+    expect((await getOrderRecord('ORD-1'))?.stockResolvedAt).toBeUndefined();
   });
 });
 

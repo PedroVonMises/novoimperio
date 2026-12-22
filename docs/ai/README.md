@@ -20,6 +20,7 @@ O texto completo de cada fato vive aqui, junto do código. As memórias (ai-memo
 | `features/link-amigos.md` | Venda da Ala Amigos do Império por link exclusivo |
 | `features/painel-pedidos.md` | `/admin/`: pedidos, cancelamento, PDF e CSV |
 | `features/retirada.md` | Entrega das fantasias, leitura do QR e histórico de ações |
+| `features/atencao-e-producao.md` | Fila de pedidos que pedem ação e lista de produção por ala e tamanho |
 | `features/estoque-ao-vivo.md` | Quantidade disponível, esgotado, retenção de unidades |
 | `features/modo-senior.md` | Leitura ampliada, contraste e largura de tela |
 

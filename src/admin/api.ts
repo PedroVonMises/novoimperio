@@ -167,7 +167,9 @@ export type AdminAuditAction =
   | 'LOGIN'
   | 'ORDER_CANCELLED'
   | 'ORDER_DELIVERED'
-  | 'DELIVERY_UNDONE';
+  | 'DELIVERY_UNDONE'
+  | 'STOCK_SETTLED'
+  | 'STOCK_RESOLVED';
 
 export interface AdminAuditEntry {
   id: string;
@@ -202,16 +204,21 @@ async function postOperation<T>(body: Record<string, unknown>): Promise<T> {
   return handleApiResponse<T>(response, 'Não foi possível concluir a operação.');
 }
 
-export async function setOrderDelivered(
-  orderId: string,
-  delivered: boolean,
-): Promise<AdminOrderDto> {
-  const { order } = await postOperation<{ order: AdminOrderDto }>({
-    action: delivered ? 'deliver' : 'undo_delivery',
-    orderId,
-  });
+type OrderAction = 'deliver' | 'undo_delivery' | 'retry_stock' | 'resolve_stock';
+
+async function runOrderAction(action: OrderAction, orderId: string): Promise<AdminOrderDto> {
+  const { order } = await postOperation<{ order: AdminOrderDto }>({ action, orderId });
   return order;
 }
+
+export const setOrderDelivered = (orderId: string, delivered: boolean): Promise<AdminOrderDto> =>
+  runOrderAction(delivered ? 'deliver' : 'undo_delivery', orderId);
+
+export const retryOrderStock = (orderId: string): Promise<AdminOrderDto> =>
+  runOrderAction('retry_stock', orderId);
+
+export const resolveOrderStock = (orderId: string): Promise<AdminOrderDto> =>
+  runOrderAction('resolve_stock', orderId);
 
 export interface CancelAdminOrderResult {
   orderId: string;

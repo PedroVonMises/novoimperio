@@ -1,7 +1,9 @@
-import { History, PackageCheck, ReceiptText, type LucideIcon } from 'lucide-react';
+import { BellRing, History, PackageCheck, ReceiptText, Scissors, type LucideIcon } from 'lucide-react';
 
 const VIEWS = [
   { id: 'pedidos', label: 'Pedidos', Icon: ReceiptText },
+  { id: 'atencao', label: 'Precisa de atenção', Icon: BellRing },
+  { id: 'producao', label: 'Produção', Icon: Scissors },
   { id: 'retirada', label: 'Retirada', Icon: PackageCheck },
   { id: 'historico', label: 'Histórico', Icon: History },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; Icon: LucideIcon }>;
@@ -15,7 +17,7 @@ interface AdminNavProps {
 
 export function AdminNav({ view, onChange }: AdminNavProps) {
   return (
-    <nav className="admin-nav" aria-label="Seções do painel">
+    <nav className="admin-nav no-print" aria-label="Seções do painel">
       {VIEWS.map(({ id, label, Icon }) => (
         <button
           key={id}
