@@ -1,10 +1,21 @@
-import { BellRing, History, PackageCheck, ReceiptText, Scissors, type LucideIcon } from 'lucide-react';
+import {
+  BellRing,
+  Boxes,
+  Filter,
+  History,
+  PackageCheck,
+  ReceiptText,
+  Scissors,
+  type LucideIcon,
+} from 'lucide-react';
 
 const VIEWS = [
   { id: 'pedidos', label: 'Pedidos', Icon: ReceiptText },
   { id: 'atencao', label: 'Precisa de atenção', Icon: BellRing },
   { id: 'producao', label: 'Produção', Icon: Scissors },
   { id: 'retirada', label: 'Retirada', Icon: PackageCheck },
+  { id: 'estoque', label: 'Estoque', Icon: Boxes },
+  { id: 'funil', label: 'Funil', Icon: Filter },
   { id: 'historico', label: 'Histórico', Icon: History },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; Icon: LucideIcon }>;
 

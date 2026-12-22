@@ -18,7 +18,7 @@ import {
 import { getAllStock, type InventoryItem } from './inventoryStore.js';
 import { listAllOrderRecords, type OrderRecord } from './orderStore.js';
 
-export type OrderStockInput = Pick<OrderRecord, 'status' | 'items'>;
+export type OrderStockInput = Pick<OrderRecord, 'status' | 'items' | 'stockResolvedAt'>;
 
 export interface ReconciledAlaStock {
   alaId: CostumeAlaId;
@@ -56,6 +56,7 @@ function toSafeNonNegativeInt(raw: unknown, fallback: number): number {
  * Reconciles live catalog stock per ala/size from authoritative catalog quotas,
  * inventoryStore entries, and confirmed orders (PAID).
  *
+ * catalogQty already includes the adjustments made in the admin panel.
  * Uses Math.min(invQty, catalogQty - confirmedSold) so legacy/drift orders are
  * reflected immediately without double-deducting when inventoryStore already decremented.
  */
@@ -67,7 +68,8 @@ export function computeReconciledStockSnapshot(
   const confirmedSoldByKey = new Map<string, number>();
 
   for (const order of orders) {
-    if (order.status !== 'PAID') {
+    // Resolvido pela diretoria fora do estoque: não ocupa unidade.
+    if (order.status !== 'PAID' || order.stockResolvedAt) {
       continue;
     }
     if (!Array.isArray(order.items)) {
@@ -105,8 +107,8 @@ export function computeReconciledStockSnapshot(
 
     for (const size of getAlaAvailableSizes(alaId)) {
       const key = `${alaId}:${size}`;
-      const catalogQty = getAlaSizeStock(alaId, size);
       const stored = storedByKey.get(key);
+      const catalogQty = getAlaSizeStock(alaId, size) + (stored?.adjusted ?? 0);
       const invQty = stored ? toSafeNonNegativeInt(stored.quantity, catalogQty) : catalogQty;
       const confirmedSold = confirmedSoldByKey.get(key) ?? 0;
       const orderBasedRemaining = Math.max(0, catalogQty - confirmedSold);

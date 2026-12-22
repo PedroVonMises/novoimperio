@@ -123,6 +123,8 @@ interface PathLike {
 
 const STORE_KEY = '__niDurableOrderStore2027';
 const ORDERS_INDEX_KEY = 'ni:orders:index';
+/** 'done' ou o ponto em que parou a varredura que põe pedidos antigos no índice. */
+const INDEX_BACKFILL_KEY = 'ni:orders:index:backfill';
 const ORDER_TTL_SECONDS = 180 * 86_400; // 180 days (15552000s, covers pre-sale through Carnival pickup)
 const IDEMPOTENCY_TTL_SECONDS = 86_400; // 24 hours
 const IDEMPOTENCY_LOCK_SECONDS = 60;
@@ -381,8 +383,9 @@ function compareOrdersNewestFirst(a: OrderRecord, b: OrderRecord): number {
 
 /**
  * Lists stored orders sorted from newest to oldest.
- * In Redis mode, combines the ZSET index (ni:orders:index) with a bounded SCAN
- * (max 25 iterations) to discover legacy pre-index orders, fetching via MGET batches of 100.
+ * In Redis mode, reads the ZSET index (ni:orders:index) and fetches via MGET batches of 100.
+ * Orders saved before the index existed are added to it once, by a SCAN limited to 25 steps
+ * per call and resumed where it stopped.
  * Throws when Redis fails, so an outage is never shown as "no orders".
  */
 export async function listOrderRecords(limit = 2000): Promise<OrderListing> {
@@ -393,7 +396,10 @@ export async function listOrderRecords(limit = 2000): Promise<OrderListing> {
     let complete = true;
 
     // Um item além do limite revela se a lista foi cortada.
-    const indexedRes = await redisCommand(['ZREVRANGE', ORDERS_INDEX_KEY, 0, safeLimit]);
+    const [indexedRes, backfillRes] = await Promise.all([
+      redisCommand(['ZREVRANGE', ORDERS_INDEX_KEY, 0, safeLimit]),
+      redisCommand(['GET', INDEX_BACKFILL_KEY]),
+    ]);
     if (!indexedRes.ok || !Array.isArray(indexedRes.result)) {
       throw new Error('Falha ao ler o índice de pedidos no Redis.');
     }
@@ -403,8 +409,11 @@ export async function listOrderRecords(limit = 2000): Promise<OrderListing> {
       }
     }
 
-    let cursor = '0';
-    for (let iter = 0; iter < MAX_SCAN_ITERATIONS; iter += 1) {
+    const backfill = backfillRes.ok && typeof backfillRes.result === 'string' ? backfillRes.result : '0';
+    const scanning = backfill !== 'done';
+    const scannedIds = new Set<string>();
+    let cursor = scanning ? backfill : '0';
+    for (let iter = 0; scanning && iter < MAX_SCAN_ITERATIONS; iter += 1) {
       const scanRes = await redisCommand(['SCAN', cursor, 'MATCH', 'ni:order:*', 'COUNT', 200]);
       if (!scanRes.ok || !Array.isArray(scanRes.result) || scanRes.result.length < 2) {
         throw new Error('Falha ao procurar pedidos no Redis.');
@@ -418,12 +427,13 @@ export async function listOrderRecords(limit = 2000): Promise<OrderListing> {
         if (!rawKey.startsWith('ni:order:') || rawKey.startsWith('ni:order_charge:')) continue;
         const extractedId = rawKey.slice('ni:order:'.length);
         if (extractedId.length > 0) {
+          if (!orderIdSet.has(extractedId)) scannedIds.add(extractedId);
           orderIdSet.add(extractedId);
         }
       }
 
       cursor = nextCursor;
-      if (cursor === '0' || orderIdSet.size >= safeLimit * 2) {
+      if (cursor === '0') {
         break;
       }
     }
@@ -457,6 +467,24 @@ export async function listOrderRecords(limit = 2000): Promise<OrderListing> {
           console.error('[order-store] Registro de pedido ilegível ignorado.');
         }
       }
+    }
+
+    if (scanning) {
+      const missing = [...scannedIds].flatMap((id) => {
+        const order = ordersById.get(id);
+        return order ? [Date.parse(order.createdAt) || 0, id] : [];
+      });
+      // Se falhar, a próxima leitura refaz este trecho.
+      await redisPipeline([
+        ...(missing.length > 0 ? [['ZADD', ORDERS_INDEX_KEY, 'NX', ...missing]] : []),
+        [
+          'SET',
+          INDEX_BACKFILL_KEY,
+          cursor === '0' ? 'done' : cursor,
+          'EX',
+          ORDER_TTL_SECONDS,
+        ],
+      ]);
     }
 
     const orders = [...ordersById.values()].sort(compareOrdersNewestFirst);

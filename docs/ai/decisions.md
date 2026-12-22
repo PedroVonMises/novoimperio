@@ -36,6 +36,12 @@ summary: Decisões vigentes com data, motivo e arquivos - fim do dinheiro, estoq
 - **Decisão:** retirada, histórico e as próximas ações ficam em `api/admin/operations.ts`, separadas por `action` e `view`.
 - **Motivo:** o plano gratuito da Vercel aceita 12 funções por deploy, e esta é a 12ª. Rota nova exige juntar rotas ou mudar de plano.
 
+## 2026-12-22: pedidos lidos só pelo índice
+
+- **Decisão:** a listagem usa `ni:orders:index`. Na primeira leitura após a publicação, uma varredura inclui os pedidos antigos e grava `done` em `ni:orders:index:backfill`.
+- **Motivo:** a varredura repetia até 25 consultas em sequência a cada abertura do painel e do estoque.
+- **Se faltar pedido na lista:** apague `ni:orders:index:backfill`, e a próxima leitura varre de novo.
+
 ## 2026-12-22: chave compartilhada continua
 
 - **Decisão:** o acesso segue com uma chave única e nome digitado; o histórico mostra "Nome informado".

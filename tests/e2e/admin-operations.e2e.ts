@@ -11,12 +11,23 @@ interface HistoryEntry {
   detail?: string;
 }
 
-type PanelView = 'Retirada' | 'Precisa de atenção' | 'Produção';
+type PanelView = 'Retirada' | 'Precisa de atenção' | 'Produção' | 'Estoque' | 'Funil';
 
 async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void> {
   const report = structuredClone(MOCK_ORDERS_REPORT);
   report.orders[0].stockIssue = 'SHORTAGE';
   const entries: HistoryEntry[] = [];
+  const alas = [
+    {
+      alaId: 'olodum',
+      code: 'ALA 14',
+      title: 'Olodum',
+      sizes: [
+        { size: 'M', available: 3, held: 1 },
+        { size: 'G', available: 0, held: 0 },
+      ],
+    },
+  ];
 
   await page.route('**/api/admin/**', async (route) => {
     const request = route.request();
@@ -28,9 +39,29 @@ async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void
     } else if (pathname.endsWith('/orders')) {
       await route.fulfill({ json: report });
     } else if (request.method() === 'GET') {
-      await route.fulfill({ json: { entries } });
+      const visits = [200, 120, 60, 40, 30, 25, 20];
+      const steps = [
+        'page_view',
+        'ala_detail_view',
+        'checkout_opened',
+        'step_2',
+        'step_3',
+        'charge_created',
+        'paid',
+      ].map((step, index) => ({ step, visits: visits[index] }));
+      await route.fulfill({ json: { entries, alas, steps, windowDays: 7 } });
     } else {
-      const body = request.postDataJSON() as { action: string; orderId: string };
+      const body = request.postDataJSON() as {
+        action: string;
+        orderId: string;
+        size?: string;
+        delta?: number;
+      };
+      if (body.action === 'adjust_stock') {
+        alas[0].sizes.find((entry) => entry.size === body.size)!.available += body.delta!;
+        await route.fulfill({ json: { alas } });
+        return;
+      }
       const order = report.orders.find((item) => item.orderId === body.orderId)!;
       if (body.action === 'resolve_stock') {
         delete order.stockIssue;
@@ -165,6 +196,27 @@ test('lista de produção aparece na tela, na impressão e no CSV', async ({ pag
   await expect(heading).toBeVisible();
   await expect(page.getByRole('button', { name: 'Imprimir' })).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Seções do painel' })).toBeHidden();
+});
+
+test('ajusta o estoque com motivo obrigatório', async ({ page }) => {
+  await openPanel(page, 'Estoque');
+  await page.getByLabel('Tamanho', { exact: true }).selectOption('G');
+  await page.getByLabel('Somar ou retirar').fill('5');
+  await page.getByRole('button', { name: 'Ajustar estoque' }).click();
+  await expect(page.getByRole('alert')).toContainText('motivo');
+
+  await page.getByLabel('Motivo').fill('Chegaram do ateliê');
+  await page.getByRole('button', { name: 'Ajustar estoque' }).click();
+  await expect(page.getByText('Estoque de Olodum, tamanho G, ajustado em +5.')).toBeVisible();
+  await expect(page.getByRole('row', { name: 'G 5 0' })).toBeVisible();
+  await expectNoSideScroll(page);
+});
+
+test('funil mostra cada etapa e a proporção de visitas', async ({ page }) => {
+  await openPanel(page, 'Funil');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Abriu o site' })).toContainText('200');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Pagou' })).toContainText('20 · 10%');
+  await expectNoSideScroll(page);
 });
 
 test('câmera negada orienta a digitar o protocolo', async ({ page }) => {

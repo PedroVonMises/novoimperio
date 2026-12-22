@@ -62,7 +62,7 @@ As rotas não chamam essas funções direto: usam `settlePaidOrderStock` e `retu
 
 ## Pedido pago sem estoque
 
-`stockIssue` aparece em "Precisa de atenção". "Tentar baixa de novo" repete a baixa; "Já resolvi" grava `stockResolvedAt`, e o sistema não mexe mais no estoque daquele pedido.
+`stockIssue` aparece em "Precisa de atenção". "Tentar baixa de novo" repete a baixa; "Já resolvi" grava `stockResolvedAt`, o sistema não mexe mais no estoque daquele pedido e ele deixa de ocupar uma unidade da cota.
 
 ## Cupom
 

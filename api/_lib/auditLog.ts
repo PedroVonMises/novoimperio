@@ -7,7 +7,8 @@ export type AuditAction =
   | 'ORDER_DELIVERED'
   | 'DELIVERY_UNDONE'
   | 'STOCK_SETTLED'
-  | 'STOCK_RESOLVED';
+  | 'STOCK_RESOLVED'
+  | 'STOCK_ADJUSTED';
 
 /** Nunca guarde aqui nome, CPF ou contato de quem comprou: o protocolo basta para localizar. */
 export interface AuditEntry {

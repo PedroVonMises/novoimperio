@@ -21,9 +21,11 @@ import { formatBrl, formatDateTime } from '../format';
 import { downloadOrdersPdfReport } from '../pdfReport';
 import { useAdminReport } from '../hooks/useAdminReport';
 import { AttentionView } from '../views/AttentionView';
+import { FunnelView } from '../views/FunnelView';
 import { HistoryView } from '../views/HistoryView';
 import { PickupView } from '../views/PickupView';
 import { ProductionView } from '../views/ProductionView';
+import { StockView } from '../views/StockView';
 import { filterAndSortOrders } from '../../../shared/orderFilters';
 import type {
   AdminOrdersSort,
@@ -430,6 +432,10 @@ export function AdminDashboard({
 
         {view === 'historico' ? (
           <HistoryView onUnauthorized={onUnauthorized} />
+        ) : view === 'estoque' ? (
+          <StockView onUnauthorized={onUnauthorized} />
+        ) : view === 'funil' ? (
+          <FunnelView onUnauthorized={onUnauthorized} />
         ) : (loading && !data) || (!isOrdersView && data && !matchesPeriod) ? (
           <LoadingSkeleton label="Carregando demonstrativos" />
         ) : data && view === 'retirada' ? (

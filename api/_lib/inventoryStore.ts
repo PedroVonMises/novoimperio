@@ -17,6 +17,14 @@ export interface InventoryItem {
   size: CostumeSize;
   quantity: number;
   reserved: number; // quantities reserved in pending orders
+  /** Soma dos ajustes feitos no painel sobre a cota do catálogo. */
+  adjusted?: number;
+}
+
+export interface StockAdjustResult {
+  ok: boolean;
+  quantity?: number;
+  error?: string;
 }
 
 export interface StockCheckResult {
@@ -858,6 +866,76 @@ export async function getAllStock(): Promise<InventoryItem[]> {
   const store = await ensureLocalLoaded();
   purgeExpiredLocalReservations(store);
   return [...store.items.values()];
+}
+
+/**
+ * Soma ou retira unidades de uma vez só, sem perder uma venda que aconteça no mesmo instante.
+ * Não deixa o estoque abaixo do que está guardado para quem está pagando.
+ */
+export async function adjustStockQuantity(
+  alaId: string,
+  size: string,
+  delta: number,
+): Promise<StockAdjustResult> {
+  assertDurableStorageReady();
+  if (!isValidAlaId(alaId) || !isValidSizeForAla(alaId, size)) {
+    return { ok: false, error: 'Ala ou tamanho inválido.' };
+  }
+  const defaultQuantity = defaultCatalogQuantity(alaId, size);
+  const tooLow = 'Não há tantas unidades livres para retirar.';
+
+  if (hasRedisConfig()) {
+    const luaScript = `
+      ${LUA_PURGE_EXPIRED_RESERVATIONS}
+      local invTtl = tonumber(ARGV[2])
+      local delta = tonumber(ARGV[3])
+      purgeExpired(KEYS[1], tonumber(ARGV[1]), invTtl)
+
+      local data = redis.call('GET', KEYS[2])
+      local stock
+      if data then
+        stock = cjson.decode(data)
+      else
+        stock = { alaId = ARGV[4], size = ARGV[5], quantity = tonumber(ARGV[6]), reserved = 0 }
+      end
+      if stock.quantity + delta < stock.reserved then
+        return cjson.encode({ ok = false, error = ARGV[7] })
+      end
+      stock.quantity = stock.quantity + delta
+      stock.adjusted = (stock.adjusted or 0) + delta
+      redis.call('SET', KEYS[2], cjson.encode(stock), 'EX', invTtl)
+      return cjson.encode({ ok = true, quantity = stock.quantity })
+    `;
+    const res = await redisCommand([
+      'EVAL',
+      luaScript,
+      2,
+      RESERVATION_EXPIRY_ZSET_KEY,
+      inventoryKey(alaId, size),
+      Math.floor(Date.now() / 1000),
+      INVENTORY_TTL_SECONDS,
+      delta,
+      alaId,
+      size,
+      defaultQuantity,
+      tooLow,
+    ]);
+    if (!res.ok || typeof res.result !== 'string') {
+      throw new Error('Falha ao ajustar o estoque no Redis.');
+    }
+    return JSON.parse(res.result) as StockAdjustResult;
+  }
+
+  const store = await ensureLocalLoaded();
+  purgeExpiredLocalReservations(store);
+  const key = `${alaId}:${size}`;
+  const item = store.items.get(key) ?? { alaId, size, quantity: defaultQuantity, reserved: 0 };
+  if (item.quantity + delta < item.reserved) return { ok: false, error: tooLow };
+  item.quantity += delta;
+  item.adjusted = (item.adjusted ?? 0) + delta;
+  store.items.set(key, item);
+  await persistLocalStore(store);
+  return { ok: true, quantity: item.quantity };
 }
 
 /**
