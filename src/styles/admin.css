@@ -1360,6 +1360,108 @@ html[data-senior-light='true'] .admin-shell {
   line-height: 1.35;
 }
 
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-nav__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid var(--admin-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--admin-surface);
+  color: var(--admin-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.admin-nav__item:hover {
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
+}
+
+.admin-nav__item[aria-current='page'] {
+  border-color: var(--admin-accent);
+  background-color: var(--admin-accent);
+  color: var(--admin-accent-ink);
+}
+
+.admin-nav__item:focus-visible {
+  outline: 2px solid var(--admin-focus-ring);
+  outline-offset: 2px;
+}
+
+html[data-senior='true'] .admin-nav__item {
+  min-height: 56px;
+}
+
+.admin-pickup-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.admin-pickup-search .ni-field {
+  flex: 1 1 260px;
+}
+
+.admin-qr-video {
+  width: min(100%, 420px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background-color: var(--ni-obsidian);
+}
+
+.admin-pickup-list,
+.admin-pickup-card__items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-pickup-card__items {
+  gap: 4px;
+}
+
+.admin-pickup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.admin-pickup-card__head,
+.admin-pickup-card__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.admin-pickup-card__name {
+  font-size: 1.125rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.admin-pickup-card__blocked {
+  color: var(--admin-overdue-ink);
+  font-weight: 700;
+}
+
 .admin-row-expanded-parent {
   background-color: var(--admin-accent-soft);
 }
@@ -1575,6 +1677,11 @@ html[data-senior='true'] .admin-copy-btn {
   /* Fixo, o cabeçalho cobriria um terço da tela. */
   .admin-header {
     position: static;
+  }
+
+  .admin-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   .admin-table--cards .admin-items-summary {

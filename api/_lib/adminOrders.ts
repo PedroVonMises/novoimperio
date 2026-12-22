@@ -58,6 +58,8 @@ export interface AdminOrderDto {
   chargeCancelPending?: boolean;
   stockReturnPending?: boolean;
   cancelReason?: OrderRecord['cancelReason'];
+  deliveredAt?: string;
+  deliveredBy?: string;
 }
 
 export interface AdminOrdersSummaryDto {
@@ -261,6 +263,8 @@ export function serializeOrderRecord(record: OrderRecord): AdminOrderDto {
     ...(record.chargeCancelPending ? { chargeCancelPending: true } : {}),
     ...(record.stockReturnPending ? { stockReturnPending: true } : {}),
     ...(record.cancelReason ? { cancelReason: record.cancelReason } : {}),
+    ...(record.deliveredAt ? { deliveredAt: record.deliveredAt } : {}),
+    ...(record.deliveredBy ? { deliveredBy: record.deliveredBy } : {}),
   };
 }
 

@@ -81,7 +81,8 @@ export async function settlePaidOrderStock(order: OrderRecord): Promise<void> {
 
 /** Devolve as unidades de um pedido cancelado ou estornado e registra no pedido se falhar. */
 export async function returnOrderStock(order: OrderRecord): Promise<boolean> {
-  if (!order.reservationId) return true;
+  // Fantasia já entregue não volta sozinha ao estoque: depende de devolução física.
+  if (!order.reservationId || order.deliveredAt) return true;
 
   let returned = false;
   try {

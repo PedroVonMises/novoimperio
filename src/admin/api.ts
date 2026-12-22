@@ -1,4 +1,5 @@
 import type {
+  AdminOrderDto,
   AdminOrdersQuery,
   AdminOrdersResponseDto,
   AdminSessionState,
@@ -160,6 +161,56 @@ export async function fetchAdminOrders(
     response,
     'Não foi possível carregar os pedidos de fantasias.',
   );
+}
+
+export type AdminAuditAction =
+  | 'LOGIN'
+  | 'ORDER_CANCELLED'
+  | 'ORDER_DELIVERED'
+  | 'DELIVERY_UNDONE';
+
+export interface AdminAuditEntry {
+  id: string;
+  at: string;
+  operator: string;
+  action: AdminAuditAction;
+  protocol?: string;
+  detail?: string;
+}
+
+export async function fetchAdminHistory(): Promise<AdminAuditEntry[]> {
+  const response = await fetch('/api/admin/operations?view=history', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  });
+  const { entries } = await handleApiResponse<{ entries: AdminAuditEntry[] }>(
+    response,
+    'Não foi possível carregar o histórico.',
+  );
+  return entries;
+}
+
+async function postOperation<T>(body: Record<string, unknown>): Promise<T> {
+  const response = await fetch('/api/admin/operations', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return handleApiResponse<T>(response, 'Não foi possível concluir a operação.');
+}
+
+export async function setOrderDelivered(
+  orderId: string,
+  delivered: boolean,
+): Promise<AdminOrderDto> {
+  const { order } = await postOperation<{ order: AdminOrderDto }>({
+    action: delivered ? 'deliver' : 'undo_delivery',
+    orderId,
+  });
+  return order;
 }
 
 export interface CancelAdminOrderResult {

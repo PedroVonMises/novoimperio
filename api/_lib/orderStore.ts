@@ -52,6 +52,8 @@ export interface OrderRecord {
   /** Cancelado, mas as unidades ainda não voltaram ao estoque. */
   stockReturnPending?: boolean;
   cancelReason?: 'SOLD_OUT';
+  deliveredAt?: string;
+  deliveredBy?: string;
 }
 
 const SUPPORTED_METHODS = new Set<unknown>(['PIX', 'CREDIT_CARD'] satisfies PaymentMethod[]);

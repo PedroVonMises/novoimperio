@@ -56,6 +56,10 @@ As rotas não chamam essas funções direto: usam `settlePaidOrderStock` e `retu
 | `stockReturnPending` | Cancelado, mas as unidades não voltaram ao estoque |
 | `cancelReason: SOLD_OUT` | Cobrança encerrada porque outra pessoa pagou a última unidade |
 
+## Retirada
+
+`deliveredAt` e `deliveredBy` marcam o pedido inteiro como entregue; não há entrega parcial. Só pedido `PAID` pode ser entregue. Se um pedido entregue for estornado, as unidades não voltam ao estoque, porque a fantasia já saiu.
+
 ## Cupom
 
 Definidos em `shared/costumeCatalog.ts` e válidos só para alas numeradas:

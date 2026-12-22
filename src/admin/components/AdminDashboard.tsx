@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -15,18 +15,15 @@ import { BrandCrest } from '../../components/ui/BrandCrest';
 import { PavilionStar } from '../../components/ui/PavilionStar';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import {
-  AdminApiError,
-  cancelAdminOrder,
-  fetchAdminOrders,
-  type CancelAdminOrderResult,
-} from '../api';
+import { cancelAdminOrder, type CancelAdminOrderResult } from '../api';
 import { downloadOrdersCsv } from '../csvExport';
 import { formatBrl, formatDateTime } from '../format';
 import { downloadOrdersPdfReport } from '../pdfReport';
+import { useAdminReport } from '../hooks/useAdminReport';
+import { HistoryView } from '../views/HistoryView';
+import { PickupView } from '../views/PickupView';
 import { filterAndSortOrders } from '../../../shared/orderFilters';
 import type {
-  AdminOrdersResponseDto,
   AdminOrdersSort,
   AdminOrderStatus,
   AdminPaymentMethod,
@@ -34,6 +31,7 @@ import type {
 } from '../types';
 import { AdminCancelledOrders } from './AdminCancelledOrders';
 import { AdminOrdersTable } from './AdminOrdersTable';
+import { AdminNav, type AdminView } from './AdminNav';
 import { AdminSalesCharts } from './AdminSalesCharts';
 
 interface AdminDashboardProps {
@@ -66,8 +64,6 @@ function describeCancelProblem(result: CancelAdminOrderResult): string | null {
   return `Pedido ${result.protocol} cancelado, mas ${problems.join(' e ')}.${retry}`;
 }
 
-const AUTO_REFRESH_MS = 60_000;
-
 export function AdminDashboard({
   session,
   polarity,
@@ -79,10 +75,8 @@ export function AdminDashboard({
   onUnauthorized,
   onLogout,
 }: AdminDashboardProps) {
-  const [data, setData] = useState<AdminOrdersResponseDto | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [view, setView] = useState<AdminView>('pedidos');
+  const [exportError, setExportError] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState<boolean>(false);
@@ -92,6 +86,21 @@ export function AdminDashboard({
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
 
+  // O período vale só para a lista de pedidos; as outras telas usam tudo o que foi vendido.
+  const isOrdersView = view === 'pedidos';
+  const {
+    data,
+    matchesPeriod,
+    loading,
+    refreshing,
+    errorMessage: loadError,
+    refresh,
+  } = useAdminReport(
+    { from: isOrdersView ? fromDate : '', to: isOrdersView ? toDate : '' },
+    onUnauthorized,
+  );
+  const errorMessage = loadError ?? exportError;
+
   // Orders table filters (client-side interactive filtering over period dataset)
   const [statusFilter, setStatusFilter] = useState<'' | AdminOrderStatus>('');
   const [methodFilter, setMethodFilter] = useState<'' | AdminPaymentMethod>('');
@@ -99,85 +108,6 @@ export function AdminDashboard({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<AdminOrdersSort>('newest');
   const [maskCpfs, setMaskCpfs] = useState<boolean>(true);
-
-  const requestRef = useRef<AbortController | null>(null);
-
-  const loadOrders = useCallback(
-    async (mode: 'initial' | 'refresh' | 'auto' = 'refresh'): Promise<void> => {
-      // A atualização automática nunca interrompe uma consulta pedida pela pessoa.
-      if (mode === 'auto' && requestRef.current) return;
-      requestRef.current?.abort();
-      const request = new AbortController();
-      requestRef.current = request;
-
-      if (mode === 'initial') setLoading(true);
-      if (mode === 'refresh') setRefreshing(true);
-      if (mode !== 'auto') setErrorMessage(null);
-
-      try {
-        const response = await fetchAdminOrders(
-          { from: fromDate || undefined, to: toDate || undefined },
-          request.signal,
-        );
-        if (requestRef.current !== request) return;
-        setData(response);
-        setErrorMessage(null);
-      } catch (err) {
-        // Resposta de um período que já não está na tela.
-        if (requestRef.current !== request) return;
-        if (err instanceof AdminApiError && err.status === 401) {
-          setData(null);
-          onUnauthorized('Sua sessão expirou. Informe a chave administrativa novamente.');
-          return;
-        }
-        if (err instanceof AdminApiError && err.status === 429) {
-          const wait = err.retryAfterSeconds ? ` Aguarde ${err.retryAfterSeconds}s.` : '';
-          setErrorMessage(`Limite temporário de consultas atingido.${wait}`);
-        } else if (err instanceof AdminApiError) {
-          setErrorMessage(err.message);
-        } else {
-          setErrorMessage('Falha ao carregar pedidos de fantasias. Tente atualizar.');
-        }
-      } finally {
-        if (requestRef.current === request) {
-          requestRef.current = null;
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
-    },
-    [fromDate, toDate, onUnauthorized],
-  );
-
-  useEffect(() => {
-    void loadOrders(data === null ? 'initial' : 'refresh');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fromDate, toDate]);
-
-  useEffect(
-    () => () => {
-      const request = requestRef.current;
-      requestRef.current = null;
-      request?.abort();
-    },
-    [],
-  );
-
-  useEffect(() => {
-    let lastRefresh = Date.now();
-    const refreshIfDue = (): void => {
-      if (document.visibilityState !== 'visible') return;
-      if (Date.now() - lastRefresh < AUTO_REFRESH_MS) return;
-      lastRefresh = Date.now();
-      void loadOrders('auto');
-    };
-    const timer = window.setInterval(refreshIfDue, AUTO_REFRESH_MS);
-    document.addEventListener('visibilitychange', refreshIfDue);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refreshIfDue);
-    };
-  }, [loadOrders]);
 
   const filteredOrders = useMemo(() => {
     if (!data) return [];
@@ -213,9 +143,9 @@ export function AdminDashboard({
           ? null
           : `Pedido ${result.protocol} cancelado. Ele saiu dos indicadores e dos gráficos e foi movido para Transações canceladas.`,
       );
-      await loadOrders('refresh');
+      await refresh();
     },
-    [loadOrders],
+    [refresh],
   );
 
   const alaOptions = useMemo(() => {
@@ -257,7 +187,7 @@ export function AdminDashboard({
   const handleExportReport = useCallback(async () => {
     if (!data || filteredOrders.length === 0 || exportingReport) return;
     setExportingReport(true);
-    setErrorMessage(null);
+    setExportError(null);
     try {
       const selectedAlaLabel = alaFilter
         ? alaOptions.find((option) => option.alaId === alaFilter)?.label
@@ -278,7 +208,7 @@ export function AdminDashboard({
         },
       });
     } catch {
-      setErrorMessage('Não foi possível gerar o relatório em PDF. Tente novamente.');
+      setExportError('Não foi possível gerar o relatório em PDF. Tente novamente.');
     } finally {
       setExportingReport(false);
     }
@@ -300,7 +230,6 @@ export function AdminDashboard({
 
   const handleLogoutClick = useCallback(async () => {
     setLoggingOut(true);
-    setData(null);
     await onLogout();
     setLoggingOut(false);
   }, [onLogout]);
@@ -371,7 +300,7 @@ export function AdminDashboard({
             <ActionButton
               intent="proceed"
               size="sm"
-              onClick={() => void loadOrders('refresh')}
+              onClick={() => void refresh()}
               disabled={loading || refreshing}
             >
               <RefreshCw
@@ -382,25 +311,29 @@ export function AdminDashboard({
               <span>{refreshing ? 'Atualizando…' : 'Atualizar'}</span>
             </ActionButton>
 
-            <ActionButton
-              intent="confirm"
-              size="sm"
-              onClick={() => void handleExportReport()}
-              disabled={!data || filteredOrders.length === 0 || exportingReport}
-            >
-              <FileDown size={16} aria-hidden="true" />
-              <span>{exportingReport ? 'Gerando PDF…' : 'Exportar relatório'}</span>
-            </ActionButton>
+            {isOrdersView && (
+              <>
+                <ActionButton
+                  intent="confirm"
+                  size="sm"
+                  onClick={() => void handleExportReport()}
+                  disabled={!data || filteredOrders.length === 0 || exportingReport}
+                >
+                  <FileDown size={16} aria-hidden="true" />
+                  <span>{exportingReport ? 'Gerando PDF…' : 'Exportar relatório'}</span>
+                </ActionButton>
 
-            <ActionButton
-              intent="proceed"
-              size="sm"
-              onClick={() => downloadOrdersCsv(filteredOrders, { maskCpf: maskCpfs })}
-              disabled={!data || filteredOrders.length === 0}
-            >
-              <FileSpreadsheet size={16} aria-hidden="true" />
-              <span>Exportar CSV</span>
-            </ActionButton>
+                <ActionButton
+                  intent="proceed"
+                  size="sm"
+                  onClick={() => downloadOrdersCsv(filteredOrders, { maskCpf: maskCpfs })}
+                  disabled={!data || filteredOrders.length === 0}
+                >
+                  <FileSpreadsheet size={16} aria-hidden="true" />
+                  <span>Exportar CSV</span>
+                </ActionButton>
+              </>
+            )}
 
             <ActionButton
               intent="cancel"
@@ -416,57 +349,60 @@ export function AdminDashboard({
       </header>
 
       <main id="admin-conteudo-principal" className="wrap admin-main">
-        {/* Barra de período global */}
-        <section className="admin-period-bar" aria-label="Filtro de período global">
-          <div className="admin-period-bar__label">
-            <Calendar size={18} aria-hidden="true" />
-            <div>
-              <h2 className="admin-period-bar__title">Período de apuração</h2>
-              <p className="admin-muted">
-                Aplica-se aos indicadores, demonstrativos de vendas e lista de pedidos.
-              </p>
+        <AdminNav view={view} onChange={setView} />
+
+        {isOrdersView && (
+          <section className="admin-period-bar" aria-label="Filtro de período global">
+            <div className="admin-period-bar__label">
+              <Calendar size={18} aria-hidden="true" />
+              <div>
+                <h2 className="admin-period-bar__title">Período de apuração</h2>
+                <p className="admin-muted">
+                  Aplica-se aos indicadores, demonstrativos de vendas e lista de pedidos.
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="admin-period-bar__controls">
-            <label className="admin-inline-field">
-              <span className="ni-label">De</span>
-              <input
-                type="date"
-                className="ni-input admin-date-input"
-                value={fromDate}
-                max={toDate || undefined}
-                onChange={(event) => setFromDate(event.target.value)}
-              />
-            </label>
+            <div className="admin-period-bar__controls">
+              <label className="admin-inline-field">
+                <span className="ni-label">De</span>
+                <input
+                  type="date"
+                  className="ni-input admin-date-input"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(event) => setFromDate(event.target.value)}
+                />
+              </label>
 
-            <label className="admin-inline-field">
-              <span className="ni-label">Até</span>
-              <input
-                type="date"
-                className="ni-input admin-date-input"
-                value={toDate}
-                min={fromDate || undefined}
-                onChange={(event) => setToDate(event.target.value)}
-              />
-            </label>
+              <label className="admin-inline-field">
+                <span className="ni-label">Até</span>
+                <input
+                  type="date"
+                  className="ni-input admin-date-input"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(event) => setToDate(event.target.value)}
+                />
+              </label>
 
-            {hasPeriodFilter && (
-              <ActionButton intent="cancel" size="sm" onClick={handleClearPeriod}>
-                <X size={15} aria-hidden="true" />
-                <span>Limpar período</span>
-              </ActionButton>
-            )}
-          </div>
-        </section>
+              {hasPeriodFilter && (
+                <ActionButton intent="cancel" size="sm" onClick={handleClearPeriod}>
+                  <X size={15} aria-hidden="true" />
+                  <span>Limpar período</span>
+                </ActionButton>
+              )}
+            </div>
+          </section>
+        )}
 
-        {noticeMessage && (
+        {isOrdersView && noticeMessage && (
           <div className="admin-alert admin-alert--success" role="status">
             <p>{noticeMessage}</p>
           </div>
         )}
 
-        {warningMessage && (
+        {isOrdersView && warningMessage && (
           <div className="admin-alert admin-alert--warning" role="alert">
             <AlertTriangle size={18} className="admin-alert__icon" aria-hidden="true" />
             <p>{warningMessage}</p>
@@ -490,8 +426,12 @@ export function AdminDashboard({
           </div>
         )}
 
-        {loading && !data ? (
+        {view === 'historico' ? (
+          <HistoryView onUnauthorized={onUnauthorized} />
+        ) : (loading && !data) || (!isOrdersView && data && !matchesPeriod) ? (
           <LoadingSkeleton label="Carregando demonstrativos" />
+        ) : data && view === 'retirada' ? (
+          <PickupView orders={[...data.orders, ...data.cancelledOrders]} onChanged={refresh} />
         ) : data && summary ? (
           <>
             {/* Faixa de 4 KPIs principais */}
