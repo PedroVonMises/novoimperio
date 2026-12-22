@@ -30,6 +30,7 @@ import {
   restockConfirmedReservation,
   setStockQuantity,
 } from '../api/_lib/inventoryStore.js';
+import { createFakeRedis } from './helpers/fakeRedis';
 
 function createMockRes() {
   const res = {
@@ -816,237 +817,51 @@ describe('checkout create, status, and webhook security', () => {
     process.env.UPSTASH_REDIS_REST_URL = 'https://mock-upstash.local';
     process.env.UPSTASH_REDIS_REST_TOKEN = 'mock_token';
 
-    const kv = new Map<string, string>();
-    const zset = new Map<string, Map<string, number>>();
-    const evalScripts: string[] = [];
-
-    const purgeExpiredMock = (expKey: string, nowSec: number) => {
-      const members = zset.get(expKey);
-      if (!members) return;
-      for (const [expId, score] of [...members.entries()]) {
-        if (score <= nowSec) {
-          const expResKey = `ni:inventory:res:${expId}`;
-          const expRaw = kv.get(expResKey);
-          if (expRaw) {
-            const expRes = JSON.parse(expRaw) as {
-              items: Array<{ alaId: string; size: string; quantity: number }>;
-              confirmed: boolean;
-              expired?: boolean;
-            };
-            if (!expRes.confirmed && !expRes.expired) {
-              for (const item of expRes.items) {
-                const invKey = `ni:inventory:${item.alaId}:${item.size}`;
-                const invRaw = kv.get(invKey);
-                if (invRaw) {
-                  const stock = JSON.parse(invRaw) as {
-                    alaId: string;
-                    size: string;
-                    quantity: number;
-                    reserved: number;
-                  };
-                  stock.reserved = Math.max(0, stock.reserved - item.quantity);
-                  kv.set(invKey, JSON.stringify(stock));
-                }
-              }
-              expRes.expired = true;
-              kv.set(expResKey, JSON.stringify(expRes));
-            }
-          }
-          members.delete(expId);
-        }
-      }
-    };
-
-    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
-      if (!String(url).endsWith('/pipeline')) {
-        throw new Error(`Unexpected fetch: ${url}`);
-      }
-      const commands = JSON.parse(String(init?.body)) as Array<Array<string | number>>;
-      const results = commands.map((cmd) => {
-        const op = String(cmd[0]).toUpperCase();
-        if (op === 'GET') {
-          return { result: kv.get(String(cmd[1])) ?? null };
-        }
-        if (op === 'SET') {
-          kv.set(String(cmd[1]), String(cmd[2]));
-          return { result: 'OK' };
-        }
-        if (op === 'EVAL') {
-          const script = String(cmd[1]);
-          evalScripts.push(script);
-          const numKeys = Number(cmd[2]);
-          const keys = cmd.slice(3, 3 + numKeys).map(String);
-          const argv = cmd.slice(3 + numKeys);
-
-          // 1) checkStock EVAL
-          if (script.includes("return redis.call('GET', invKey)")) {
-            purgeExpiredMock(keys[0], Number(argv[0]));
-            return { result: kv.get(keys[1]) ?? null };
-          }
-          // 2) reserveStock EVAL
-          if (script.includes("redis.call('ZADD'")) {
-            const expKey = keys[0];
-            const resKey = keys[1];
-            const nowSec = Number(argv[0]);
-            const expiresAtSec = Number(argv[1]);
-            const items = JSON.parse(String(argv[2])) as Array<{
-              alaId: string;
-              size: string;
-              quantity: number;
-              defaultQuantity: number;
-            }>;
-            const resId = String(argv[3]);
-
-            purgeExpiredMock(expKey, nowSec);
-            const loaded = items.map((item, idx) => {
-              const key = keys[idx + 2];
-              const raw = kv.get(key);
-              const stock = raw
-                ? (JSON.parse(raw) as { alaId: string; size: string; quantity: number; reserved: number })
-                : { alaId: item.alaId, size: item.size, quantity: item.defaultQuantity, reserved: 0 };
-              return { key, stock, qty: item.quantity };
-            });
-
-            for (const entry of loaded) {
-              const available = entry.stock.quantity - entry.stock.reserved;
-              if (available < entry.qty) {
-                return {
-                  result: JSON.stringify({
-                    ok: false,
-                    error: `Estoque indisponível para ${entry.stock.alaId}/${entry.stock.size}`,
-                  }),
-                };
-              }
-            }
-
-            const savedItems = loaded.map((entry) => {
-              entry.stock.reserved += entry.qty;
-              kv.set(entry.key, JSON.stringify(entry.stock));
-              return { alaId: entry.stock.alaId, size: entry.stock.size, quantity: entry.qty };
-            });
-
-            kv.set(
-              resKey,
-              JSON.stringify({
-                items: savedItems,
-                confirmed: false,
-                expired: false,
-                expiresAt: expiresAtSec,
-              }),
-            );
-            if (!zset.has(expKey)) zset.set(expKey, new Map());
-            zset.get(expKey)!.set(resId, expiresAtSec);
-            return { result: JSON.stringify({ ok: true, reservationId: resId }) };
-          }
-          // 3) confirmReservation EVAL
-          if (script.includes('reservation.confirmed = true')) {
-            const expKey = keys[0];
-            const resKey = keys[1];
-            const resId = String(argv[0]);
-            zset.get(expKey)?.delete(resId);
-            const raw = kv.get(resKey);
-            if (!raw) return { result: JSON.stringify({ ok: false, error: 'Reserva não encontrada ou expirada.' }) };
-            const reservation = JSON.parse(raw) as {
-              items: Array<{ alaId: string; size: string; quantity: number }>;
-              confirmed: boolean;
-              expired?: boolean;
-            };
-            if (reservation.confirmed) return { result: JSON.stringify({ ok: true }) };
-            for (const item of reservation.items) {
-              const invKey = `ni:inventory:${item.alaId}:${item.size}`;
-              const invRaw = kv.get(invKey);
-              if (!invRaw) return { result: JSON.stringify({ ok: false, error: 'Estoque corrompido' }) };
-              const stock = JSON.parse(invRaw) as { alaId: string; size: string; quantity: number; reserved: number };
-              if (!reservation.expired) {
-                stock.reserved = Math.max(0, stock.reserved - item.quantity);
-              }
-              stock.quantity = Math.max(0, stock.quantity - item.quantity);
-              kv.set(invKey, JSON.stringify(stock));
-            }
-            reservation.confirmed = true;
-            kv.set(resKey, JSON.stringify(reservation));
-            return { result: JSON.stringify({ ok: true }) };
-          }
-          // 4) restockConfirmedReservation EVAL
-          if (script.includes('reservation.restocked = true')) {
-            const expKey = keys[0];
-            const resKey = keys[1];
-            const resId = String(argv[0]);
-            zset.get(expKey)?.delete(resId);
-            const raw = kv.get(resKey);
-            if (!raw) return { result: JSON.stringify({ ok: false, error: 'Reserva confirmada não encontrada para estorno.' }) };
-            const reservation = JSON.parse(raw) as {
-              items: Array<{ alaId: string; size: string; quantity: number }>;
-              confirmed: boolean;
-              restocked?: boolean;
-            };
-            if (reservation.restocked) return { result: JSON.stringify({ ok: true }) };
-            if (!reservation.confirmed) return { result: JSON.stringify({ ok: false, error: 'Reserva não foi confirmada.' }) };
-            for (const item of reservation.items) {
-              const invKey = `ni:inventory:${item.alaId}:${item.size}`;
-              const invRaw = kv.get(invKey);
-              if (invRaw) {
-                const stock = JSON.parse(invRaw) as { alaId: string; size: string; quantity: number; reserved: number };
-                stock.quantity += item.quantity;
-                kv.set(invKey, JSON.stringify(stock));
-              }
-            }
-            reservation.restocked = true;
-            kv.set(resKey, JSON.stringify(reservation));
-            return { result: JSON.stringify({ ok: true }) };
-          }
-        }
-        throw new Error(`Unsupported mock Redis command: ${op}`);
-      });
-
-      return { ok: true, json: async () => results };
-    }) as unknown as typeof fetch;
+    const redis = createFakeRedis('https://mock-upstash.local');
+    globalThis.fetch = redis.fetch;
+    const { kv, zsets } = redis;
 
     const baseNowMs = 1_800_000_000_000;
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(baseNowMs);
 
-    await setStockQuantity('olodum', 'M', 4);
+    await setStockQuantity('olodum', 'M', 5);
     const res1 = await reserveStock([{ alaId: 'olodum', size: 'M', quantity: 3 }]);
     expect(res1.ok).toBe(true);
     expect(res1.reservationId).toBeTruthy();
-    expect(zset.get('ni:inventory:res_exp')?.has(res1.reservationId!)).toBe(true);
-    expect((await checkStock('olodum', 'M', 1)).available).toBe(1);
+    expect(zsets.get('ni:inventory:res_exp')?.has(res1.reservationId!)).toBe(true);
+    expect((await checkStock('olodum', 'M', 1)).available).toBe(2);
 
-    // Avança o relógio além dos 30 minutos (1801s): checkStock purga a reserva expirada e recompõe available para 4
+    // Avança o relógio além dos 30 minutos (1801s): checkStock purga a reserva expirada e recompõe available para 5
     nowSpy.mockReturnValue(baseNowMs + 1801 * 1000);
     const afterExpiry = await checkStock('olodum', 'M', 4);
     expect(afterExpiry.ok).toBe(true);
-    expect(afterExpiry.available).toBe(4);
-    expect(zset.get('ni:inventory:res_exp')?.size).toBe(0);
+    expect(afterExpiry.available).toBe(5);
+    expect(zsets.get('ni:inventory:res_exp')?.size).toBe(0);
 
     // Novo comprador reserva 2 unidades após expiração da primeira
     const res2 = await reserveStock([{ alaId: 'olodum', size: 'M', quantity: 2 }]);
     expect(res2.ok).toBe(true);
-    expect((await checkStock('olodum', 'M', 1)).available).toBe(2);
+    expect((await checkStock('olodum', 'M', 1)).available).toBe(3);
 
-    // Pagamento tardio da reserva expirada res1 (3 unidades): deduz quantity (4 -> 1) SEM decrementar reserved (continua 2 da res2!)
+    // Pagamento tardio da reserva expirada res1 (3 unidades livres): deduz quantity (5 -> 2) SEM decrementar reserved (continua 2 da res2!)
     const lateConfirm = await confirmReservation(res1.reservationId!);
     expect(lateConfirm.ok).toBe(true);
     const rawStockAfterLate = JSON.parse(kv.get('ni:inventory:olodum:M')!) as {
       quantity: number;
       reserved: number;
     };
-    expect(rawStockAfterLate.quantity).toBe(1);
+    expect(rawStockAfterLate.quantity).toBe(2);
     expect(rawStockAfterLate.reserved).toBe(2);
 
-    // Estorno idempotente da reserva confirmada res1 devolve 3 unidades apenas uma vez (1 -> 4)
+    // Estorno idempotente da reserva confirmada res1 devolve 3 unidades apenas uma vez (2 -> 5)
     expect((await restockConfirmedReservation(res1.reservationId!)).ok).toBe(true);
     expect((await restockConfirmedReservation(res1.reservationId!)).ok).toBe(true);
     const rawStockAfterRestock = JSON.parse(kv.get('ni:inventory:olodum:M')!) as {
       quantity: number;
       reserved: number;
     };
-    expect(rawStockAfterRestock.quantity).toBe(4);
+    expect(rawStockAfterRestock.quantity).toBe(5);
     expect(rawStockAfterRestock.reserved).toBe(2);
-
-    // Confirma que os Lua scripts reais usam ZRANGEBYSCORE e ZADD no ZSET
-    expect(evalScripts.some((s) => s.includes("ZRANGEBYSCORE"))).toBe(true);
-    expect(evalScripts.some((s) => s.includes("ZADD"))).toBe(true);
   });
 
   it('rejeita incompatibilidade entre ASAAS_ENV e o prefixo da ASAAS_API_KEY antes de chamar fetch', async () => {

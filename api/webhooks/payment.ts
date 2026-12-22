@@ -9,12 +9,8 @@ import {
   type ServerlessRes,
 } from '../_lib/http.js';
 import { appendKpiEvent } from '../_lib/kpiStore.js';
-import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
-import {
-  confirmReservation,
-  releaseReservation,
-  restockConfirmedReservation,
-} from '../_lib/inventoryStore.js';
+import { returnOrderStock, settlePaidOrderStock } from '../_lib/orderStock.js';
+import { getOrderRecord, patchOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export function mapWebhookStatus(
@@ -203,6 +199,18 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       verifiedPaidAt = checked.paidAt ?? (verifiedStatus === 'PAID' ? verifiedPaidAt : undefined);
     }
 
+    // Um aviso antigo pode chegar depois do cancelamento ou do estorno: só reabre com o status atual.
+    if (
+      provider.name === 'asaas' &&
+      existing.status === 'CANCELLED' &&
+      verifiedStatus === 'PAID'
+    ) {
+      const checked = await provider.getChargeStatus(
+        details.providerChargeId ?? existing.providerChargeId,
+      );
+      verifiedStatus = checked.status;
+    }
+
     const updated =
       (await updateOrderStatus(
         { orderId: existing.orderId, providerChargeId: details.providerChargeId },
@@ -232,22 +240,12 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         referralCode: updated.referralCode,
       });
 
-      // Confirm inventory reservation (convert reserved -> sold)
-      if (updated.reservationId) {
-        await confirmReservation(updated.reservationId).catch((e) =>
-          console.error('[webhook/payment] Failed to confirm reservation:', e),
-        );
+      await settlePaidOrderStock(updated);
+    } else if (verifiedStatus === 'CANCELLED') {
+      if (updated.chargeCancelPending) {
+        await patchOrderRecord(updated.orderId, { chargeCancelPending: undefined });
       }
-    } else if (updated.status === 'CANCELLED' && updated.reservationId) {
-      if (existing.status === 'PAID') {
-        await restockConfirmedReservation(updated.reservationId).catch((e) =>
-          console.error('[webhook/payment] Failed to restock confirmed reservation:', e),
-        );
-      } else {
-        await releaseReservation(updated.reservationId).catch((e) =>
-          console.error('[webhook/payment] Failed to release reservation:', e),
-        );
-      }
+      await returnOrderStock(updated);
     }
 
     res.status(200).json({

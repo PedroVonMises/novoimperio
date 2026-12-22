@@ -1,11 +1,14 @@
-import { Ban, CreditCard, History } from 'lucide-react';
+import { useState } from 'react';
+import { Ban, CreditCard, History, RotateCcw } from 'lucide-react';
 import { PixIcon } from '../../components/ui/PaymentMethodsIcons';
 import type { AdminOrderDto, AdminPaymentMethod } from '../types';
+import { AdminOrderAlerts } from './AdminOrderAlerts';
 
 interface AdminCancelledOrdersProps {
   orders: readonly AdminOrderDto[];
   totalCancelledCount: number;
   maskCpfs: boolean;
+  onRetryCancel: (orderId: string) => Promise<void>;
 }
 
 const BRL = new Intl.NumberFormat('pt-BR', {
@@ -56,7 +59,26 @@ export function AdminCancelledOrders({
   orders,
   totalCancelledCount,
   maskCpfs,
+  onRetryCancel,
 }: AdminCancelledOrdersProps) {
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<{ orderId: string; message: string } | null>(null);
+
+  const handleRetry = async (orderId: string): Promise<void> => {
+    setRetryingId(orderId);
+    setRetryError(null);
+    try {
+      await onRetryCancel(orderId);
+    } catch (error) {
+      setRetryError({
+        orderId,
+        message: error instanceof Error ? error.message : 'Não foi possível concluir. Tente de novo.',
+      });
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
   const totalAmount = orders.reduce(
     (sum, order) => sum + (Number.isFinite(order.amountBrl) ? order.amountBrl : 0),
     0,
@@ -147,6 +169,26 @@ export function AdminCancelledOrders({
                       <span className="admin-status-chip admin-status-chip--cancelled">
                         Cancelado
                       </span>
+                      <AdminOrderAlerts order={order} />
+                      {(order.chargeCancelPending || order.stockReturnPending) && (
+                        <button
+                          type="button"
+                          className="admin-details-btn"
+                          aria-label={`Tentar de novo o cancelamento do pedido ${order.protocol}`}
+                          disabled={retryingId === order.orderId}
+                          onClick={() => void handleRetry(order.orderId)}
+                        >
+                          <RotateCcw size={15} aria-hidden="true" />
+                          <span>
+                            {retryingId === order.orderId ? 'Tentando...' : 'Tentar de novo'}
+                          </span>
+                        </button>
+                      )}
+                      {retryError?.orderId === order.orderId && (
+                        <span className="admin-cancel-error" role="alert">
+                          {retryError.message}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <div className="admin-items-summary">

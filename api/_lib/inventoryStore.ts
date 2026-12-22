@@ -30,12 +30,17 @@ export interface StockCheckResult {
 
 export interface ReservationResult {
   ok: boolean;
+  /** Não há unidades livres suficientes (diferente de falha técnica). */
+  shortage?: boolean;
   reservationId?: string;
   error?: string;
 }
 
 export interface ReleaseResult {
   ok: boolean;
+  shortage?: boolean;
+  /** A retenção não existe: foi devolvida ou nunca foi criada. */
+  missing?: boolean;
   error?: string;
 }
 
@@ -67,7 +72,7 @@ interface FsPromisesLike {
 
 const STORE_KEY = '__niInventoryStore2027';
 const INVENTORY_TTL_SECONDS = 365 * 86_400; // 1 year
-const RESERVATION_TTL_SECONDS = 30 * 60; // 30 minutes for pending checkout reservations
+export const RESERVATION_TTL_SECONDS = 30 * 60; // 30 minutes for pending checkout reservations
 const RESERVATION_EXPIRY_ZSET_KEY = 'ni:inventory:res_exp';
 
 const LUA_PURGE_EXPIRED_RESERVATIONS = `
@@ -412,6 +417,7 @@ export async function reserveStock(
         if available < item.quantity then
           return cjson.encode({
             ok = false,
+            shortage = true,
             error = 'Estoque indisponível para ' .. item.alaId .. '/' .. item.size .. ': ' .. available .. ' disponível, ' .. item.quantity .. ' solicitado'
           })
         end
@@ -483,6 +489,7 @@ export async function reserveStock(
     if (available < item.quantity) {
       return {
         ok: false,
+        shortage: true,
         error: `Estoque indisponível para ${item.alaId}/${item.size}: ${available} disponível, ${item.quantity} solicitado`,
       };
     }
@@ -508,8 +515,8 @@ export async function reserveStock(
 
 /**
  * Confirms a reservation (converts reserved -> sold, decreases total quantity atomically).
- * Supports late Pix/Card payments when the reservation already expired (deducts quantity
- * without double-decrementing reserved).
+ * Supports late Pix/Card payments when the reservation already expired: units are deducted only
+ * if they are not held by someone else; otherwise nothing changes and `shortage` is returned.
  */
 export async function confirmReservation(reservationId: string): Promise<ReleaseResult> {
   if (!reservationId) {
@@ -527,25 +534,37 @@ export async function confirmReservation(reservationId: string): Promise<Release
 
       local resData = redis.call('GET', resKey)
       if not resData then
-        return cjson.encode({ ok = false, error = 'Reserva não encontrada ou expirada.' })
+        return cjson.encode({ ok = false, missing = true, error = 'Reserva não encontrada ou expirada.' })
       end
       local reservation = cjson.decode(resData)
       if reservation.confirmed then
         return cjson.encode({ ok = true })
       end
 
-      for _, item in ipairs(reservation.items) do
+      local loaded = {}
+      for i, item in ipairs(reservation.items) do
         local key = 'ni:inventory:' .. item.alaId .. ':' .. item.size
         local data = redis.call('GET', key)
         if not data then
           return cjson.encode({ ok = false, error = 'Estoque corrompido para ' .. item.alaId .. '/' .. item.size })
         end
         local stock = cjson.decode(data)
-        if not reservation.expired then
-          stock.reserved = math.max(0, stock.reserved - item.quantity)
+        local free = stock.quantity
+        if reservation.expired then
+          free = stock.quantity - stock.reserved
         end
-        stock.quantity = math.max(0, stock.quantity - item.quantity)
-        redis.call('SET', key, cjson.encode(stock), 'EX', invTtl)
+        if free < item.quantity then
+          return cjson.encode({ ok = false, shortage = true, error = 'Sem unidade livre de ' .. item.alaId .. '/' .. item.size })
+        end
+        loaded[i] = { key = key, stock = stock, qty = item.quantity }
+      end
+
+      for _, entry in ipairs(loaded) do
+        if not reservation.expired then
+          entry.stock.reserved = math.max(0, entry.stock.reserved - entry.qty)
+        end
+        entry.stock.quantity = entry.stock.quantity - entry.qty
+        redis.call('SET', entry.key, cjson.encode(entry.stock), 'EX', invTtl)
       end
 
       reservation.confirmed = true
@@ -576,7 +595,7 @@ export async function confirmReservation(reservationId: string): Promise<Release
   const store = await ensureLocalLoaded();
   const reservation = store.reservations.get(reservationId);
   if (!reservation) {
-    return { ok: false, error: 'Reserva não encontrada ou expirada.' };
+    return { ok: false, missing: true, error: 'Reserva não encontrada ou expirada.' };
   }
   if (reservation.confirmed) {
     return { ok: true }; // idempotent on duplicate PAID events
@@ -588,11 +607,18 @@ export async function confirmReservation(reservationId: string): Promise<Release
     if (!stock) {
       return { ok: false, error: `Estoque corrompido para ${item.alaId}/${item.size}` };
     }
+    const free = reservation.expired ? stock.quantity - stock.reserved : stock.quantity;
+    if (free < item.quantity) {
+      return { ok: false, shortage: true, error: `Sem unidade livre de ${item.alaId}/${item.size}` };
+    }
+  }
+
+  for (const item of reservation.items) {
+    const stock = store.items.get(`${item.alaId}:${item.size}`)!;
     if (!reservation.expired) {
       stock.reserved = Math.max(0, stock.reserved - item.quantity);
     }
-    stock.quantity = Math.max(0, stock.quantity - item.quantity);
-    store.items.set(key, stock);
+    stock.quantity -= item.quantity;
   }
 
   reservation.confirmed = true;
@@ -807,7 +833,7 @@ export async function getAllStock(): Promise<InventoryItem[]> {
       }
     }
     const res = await redisPipeline(keys.map((entry) => ['GET', entry.key]));
-    if (!res) return [];
+    if (!res) throw new Error('Falha ao ler o estoque no Redis.');
     const items: InventoryItem[] = [];
     for (let i = 0; i < keys.length; i++) {
       const raw = res[i];

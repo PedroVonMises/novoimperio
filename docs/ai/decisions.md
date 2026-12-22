@@ -18,6 +18,24 @@ summary: Decisões vigentes com data, motivo e arquivos - fim do dinheiro, estoq
 - **Motivo:** cancelar um pedido com retenção confirmada deixava a unidade fora do estoque.
 - **Onde:** `api/admin/cancel-order.ts`, `tests/admin-cancel-order.test.ts`.
 
+## 2026-12-22: pagamento depois dos 30 minutos
+
+- **Decisão:** o pagamento tardio é aceito se houver unidade livre. Sem unidade, o pedido fica `PAID` com `stockIssue`, sem tirar a unidade de quem a está segurando.
+- **Motivo:** a retenção dura 30 minutos e a cobrança do Asaas vence no dia seguinte; a última unidade podia ser vendida duas vezes. Encerrar toda cobrança aos 30 minutos perderia vendas que ainda podem ser atendidas.
+- **Prevenção:** quando uma venda é paga e resta pouco estoque, até 5 cobranças vencidas que não podem mais ser atendidas são encerradas no Asaas (`cancelReason: SOLD_OUT`).
+- **Onde:** `api/_lib/orderStock.ts`, `tests/late-payment.test.ts`.
+
+## 2026-12-22: falha de leitura não vira lista vazia
+
+- **Decisão:** erro do Redis ao listar pedidos ou estoque interrompe a resposta; lista cortada ou registro ilegível marca `dataComplete: false` e o painel avisa.
+- **Motivo:** a queda do Redis aparecia como "nenhum pedido".
+- **Onde:** `listOrderRecords` em `api/_lib/orderStore.ts`.
+
+## 2026-12-22: testes executam o Lua real
+
+- **Decisão:** `tests/helpers/fakeRedis.ts` simula a API do Upstash e roda os scripts `EVAL` com `fengari`.
+- **Motivo:** o teste antigo reescrevia o Lua em JavaScript e não pegaria erro no script de produção.
+
 ## 2026-12-22: skeleton no HTML
 
 - **Decisão:** o esqueleto da tela fica dentro de `#root` no HTML, com uma linha de texto visível; o React o substitui.

@@ -35,6 +35,8 @@ await download;
 ## Gotchas
 
 - Pedido pago não é cancelado aqui (409); estorne antes no provedor.
+- Se o Asaas falhar no cancelamento, o pedido fica cancelado com o aviso "Cobrança ainda aberta" e o botão "Tentar de novo". A InfinitePay não permite encerrar a cobrança pela API.
+- Avisos por pedido ficam em `src/admin/components/AdminOrderAlerts.tsx`; o significado de cada um está em `docs/ai/domain.md`.
 - Cancelados não entram em receita, gráficos nem na lista principal.
 - "Em pagamento" na tabela de alas é `stockReserved`: unidades seguradas por até 30 minutos.
 - Os dias são calculados no fuso de São Paulo, não em UTC.
