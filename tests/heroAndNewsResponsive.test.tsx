@@ -1,8 +1,10 @@
+import { statSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { HeroSection } from '../src/components/sections/HeroSection';
 import { EditorialNewsSection } from '../src/components/sections/EditorialNewsSection';
+import { ACTIVE_ALAS_2027 } from '../src/data/alas';
 import { EDITORIAL_HIGHLIGHTS } from '../src/data/news';
 
 vi.mock('motion/react', async (importOriginal) => {
@@ -18,8 +20,10 @@ describe('Responsive Images (HeroSection & EditorialNewsSection)', () => {
     const { container } = render(<HeroSection onOpenRegistration={vi.fn()} />);
     const heroImg = container.querySelector<HTMLImageElement>('.hero__media img');
     expect(heroImg).not.toBeNull();
-    expect(heroImg?.getAttribute('src')).toBe('/assets/cinema/ala13.jpeg');
-    expect(heroImg?.getAttribute('srcset')).toBe('/assets/cinema/ala13.jpeg 1440w');
+    expect(heroImg?.getAttribute('src')).toBe('/assets/cinema/hero-v2.webp');
+    expect(heroImg?.getAttribute('srcset')).toBe(
+      '/assets/cinema/hero-v2-sm.webp 768w, /assets/cinema/hero-v2.webp 1122w',
+    );
     expect(heroImg?.getAttribute('sizes')).toBe('100vw');
     expect(heroImg?.getAttribute('fetchpriority')).toBe('high');
   });
@@ -42,10 +46,23 @@ describe('Responsive Images (HeroSection & EditorialNewsSection)', () => {
     });
   });
 
-  it('EDITORIAL_HIGHLIGHTS data contract includes valid imageSm pointing to existing -sm.webp files', () => {
+  it('serves every ala and news image as an existing WebP of at most 250 KB', () => {
+    const alaImages = ACTIVE_ALAS_2027.flatMap((ala) => [
+      ala.image,
+      ...(ala.gallery ?? []).map((photo) => photo.src),
+    ]);
+    const paths = [
+      ...alaImages.flatMap((src) => [src, src.replace('.webp', '-sm.webp')]),
+      ...EDITORIAL_HIGHLIGHTS.flatMap((item) => [item.image, item.imageSm]),
+    ];
+
     expect(EDITORIAL_HIGHLIGHTS.length).toBeGreaterThanOrEqual(6);
+    for (const path of paths) {
+      expect(path).toMatch(/\.webp$/);
+      expect(statSync(`public${path}`).size, path).toBeLessThanOrEqual(250_000);
+    }
     for (const item of EDITORIAL_HIGHLIGHTS) {
-      expect(item.imageSm).toBeDefined();
+      expect(item.imageSm).not.toBe(item.image);
     }
   });
 });

@@ -377,9 +377,15 @@ export async function listAllOrderRecords(limit = 2000): Promise<OrderRecord[]> 
     const keys = [...orderIdSet].map((id) => orderKey(id));
     const ordersById = new Map<string, OrderRecord>();
 
+    const batches: string[][] = [];
     for (let i = 0; i < keys.length; i += MGET_BATCH_SIZE) {
-      const batch = keys.slice(i, i + MGET_BATCH_SIZE);
-      const batchRes = await redisCommand(['MGET', ...batch]);
+      batches.push(keys.slice(i, i + MGET_BATCH_SIZE));
+    }
+    const batchResults = await Promise.all(
+      batches.map((batch) => redisCommand(['MGET', ...batch])),
+    );
+
+    for (const batchRes of batchResults) {
       if (!batchRes.ok || !Array.isArray(batchRes.result)) continue;
 
       for (const raw of batchRes.result) {

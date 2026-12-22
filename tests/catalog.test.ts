@@ -144,9 +144,9 @@ describe('shared catalog & cart resolution', () => {
     expect(ala?.priceBrl).toBe(180);
     expect(ala?.isPlaceholderPrice).toBe(false);
     expect(ala?.gallery?.map((g) => g.src)).toEqual([
-      '/assets/cinema/alaamigosilustra.jpeg',
-      '/assets/cinema/alaamigosfrente.jpeg',
-      '/assets/cinema/alaamigosverso.jpeg',
+      '/assets/cinema/alaamigosilustra-v2.webp',
+      '/assets/cinema/alaamigosfrente-v2.webp',
+      '/assets/cinema/alaamigosverso-v2.webp',
     ]);
 
     const blocked = resolveCheckoutCart({
