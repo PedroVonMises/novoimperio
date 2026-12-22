@@ -34,5 +34,5 @@ A cobertura atual está no Vitest: `tests/magicLinkFlow.test.tsx` e `tests/check
 
 - A ala não aparece na vitrine; sem token, a compra dela é recusada pela API.
 - Cupons não valem para essa ala.
-- Existe um token padrão no código do servidor para quando `AMIGOS_MAGIC_LINK_TOKEN` não está configurado. Em produção, configure a variável.
+- `AMIGOS_MAGIC_LINK_TOKEN` precisa estar configurada na Vercel. Trocar o valor invalida os links já enviados.
 - Não importe `api/_lib/magicLink.ts` no site: o token iria para o navegador.
