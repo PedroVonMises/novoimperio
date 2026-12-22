@@ -36,7 +36,7 @@ async function closeCharge(order: OrderRecord): Promise<ChargeOutcome> {
   if (!order.providerChargeId) return 'none';
   if (order.provider !== 'asaas') return 'unsupported';
   try {
-    if (await cancelAsaasCharge(order.providerChargeId)) return 'cancelled';
+    if (await cancelAsaasCharge(order.providerChargeId, order.method)) return 'cancelled';
   } catch (error) {
     console.error(
       '[admin/cancel-order] Falha ao cancelar cobranca no Asaas:',

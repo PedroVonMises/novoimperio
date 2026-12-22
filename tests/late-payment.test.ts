@@ -307,6 +307,23 @@ describe('cancelamento incompleto no painel', () => {
     expect(asaas.deleted).toHaveLength(1);
   });
 
+  it('compra parcelada: encerra o parcelamento inteiro, não só a primeira parcela', async () => {
+    await saveOrderRecord(order('X', { method: 'CREDIT_CARD' }));
+    const asaas = mockAsaas({ charge: { status: 'PENDING', installment: 'parc_1' } });
+    expect((await cancel('X')).body).toMatchObject({ chargeOutcome: 'cancelled' });
+    const deletes = asaas.fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    expect(deletes.map(([url]) => new URL(String(url)).pathname)).toEqual([
+      expect.stringMatching(/\/installments\/parc_1$/),
+    ]);
+  });
+
+  it('cartão à vista: exclui a própria cobrança', async () => {
+    await saveOrderRecord(order('X', { method: 'CREDIT_CARD' }));
+    const asaas = mockAsaas({ charge: { status: 'PENDING', installment: null } });
+    expect((await cancel('X')).body).toMatchObject({ chargeOutcome: 'cancelled' });
+    expect(asaas.deleted).toEqual(['pay_X']);
+  });
+
   it('considera encerrada a cobrança que o Asaas já tinha excluído', async () => {
     await saveOrderRecord(order('X'));
     mockAsaas({ deleteOk: false, charge: { status: 'PENDING', deleted: true } });
