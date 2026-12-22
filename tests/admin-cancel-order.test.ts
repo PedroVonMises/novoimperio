@@ -9,6 +9,7 @@ import {
 import type { AdminOrdersResponseDto } from '../api/_lib/adminOrders.js';
 import type { ServerlessRes } from '../api/_lib/http.js';
 import {
+  confirmReservation,
   getAllStock,
   initializeInventoryFromCatalog,
   reserveStock,
@@ -351,6 +352,38 @@ describe('admin cancel-order endpoint and analytics exclusion', () => {
       (item) => item.alaId === 'migrantes-da-esperanca' && item.size === 'G',
     );
     expect(stockAfterCancel?.reserved).toBe(0);
+  });
+
+  it('restocks a confirmed reservation when the order is cancelled', async () => {
+    const findG = async () =>
+      (await getAllStock()).find(
+        (item) => item.alaId === 'migrantes-da-esperanca' && item.size === 'G',
+      );
+    const before = (await findG())!.quantity;
+    const reservation = await reserveStock([
+      { alaId: 'migrantes-da-esperanca', size: 'G', quantity: 2 },
+    ]);
+    await confirmReservation(reservation.reservationId!);
+    expect((await findG())!.quantity).toBe(before - 2);
+
+    await saveOrderRecord(
+      makeOrder({
+        orderId: 'ORD-CONF',
+        protocol: 'NI-2027-CONF',
+        status: 'PENDING',
+        reservationId: reservation.reservationId,
+      }),
+    );
+
+    const { token } = createAdminSession('Diretoria');
+    const res = createMockRes();
+    await cancelOrderHandler(
+      { method: 'POST', headers: sessionHeaders(token), body: { orderId: 'ORD-CONF' } },
+      res,
+    );
+
+    expect(res.body).toMatchObject({ status: 'CANCELLED', reservationReleased: true });
+    expect((await findG())!.quantity).toBe(before);
   });
 
   it('enforces method, session, CSRF same-origin and input validation', async () => {

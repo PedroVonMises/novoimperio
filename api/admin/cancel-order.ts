@@ -13,7 +13,7 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
-import { releaseReservation } from '../_lib/inventoryStore.js';
+import { releaseReservation, restockConfirmedReservation } from '../_lib/inventoryStore.js';
 import { getOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
@@ -139,7 +139,11 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     if (updated.reservationId) {
       try {
         const released = await releaseReservation(updated.reservationId);
-        reservationReleased = released.ok;
+        // A confirmed reservation cannot be released: its units already left the stock.
+        const settled = released.ok
+          ? released
+          : await restockConfirmedReservation(updated.reservationId);
+        reservationReleased = settled.ok;
       } catch (error) {
         console.error(
           '[admin/cancel-order] Falha ao liberar reserva de estoque:',
