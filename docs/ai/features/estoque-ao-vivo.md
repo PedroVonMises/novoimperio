@@ -1,0 +1,42 @@
+---
+summary: Quantidade disponível por ala e tamanho, calculada da cota, do estoque e dos pedidos pagos, com retenção de 30 minutos.
+---
+
+# Estoque ao vivo
+
+## Sub-features
+
+- Endpoint público `api/catalog/stock.ts`, sem dados pessoais.
+- Cálculo único em `api/_lib/stockSnapshot.ts`, usado pelo site e pelo painel.
+- Retenção, confirmação e devolução em `api/_lib/inventoryStore.ts`.
+- No site, `src/hooks/useLiveCatalogStock.ts` atualiza ao abrir e ao voltar para a janela, no máximo a cada 30 segundos.
+
+## How to get to it (user POV)
+
+1. Na seção Fantasias, uma ala sem unidades mostra "ESGOTADO" e o botão de compra fica desabilitado.
+2. Na compra, só é possível escolher o que está disponível.
+3. No painel, a tabela por ala mostra disponível e em pagamento.
+
+## Driving it with Playwright
+
+Simule o endpoint para controlar a quantidade:
+
+```ts
+await page.route('**/api/catalog/stock', (route) =>
+  route.fulfill({
+    json: {
+      updatedAt: '2026-12-22T00:00:00.000Z',
+      alas: { olodum: { availableBySize: { M: 0, G: 0, GG: 0, EXG: 0 }, totalAvailable: 0, soldOut: true } },
+    },
+  }),
+);
+```
+
+As regras são testadas em `tests/catalog-stock-sync.test.ts`.
+
+## Gotchas
+
+- Se o endpoint falhar, o site usa em silêncio a cota fixa do catálogo. Quem barra venda sem estoque é a API.
+- O restante é o menor valor entre o estoque salvo e a cota menos os pedidos pagos. Aumentar só um dos dois pode não mudar nada.
+- `reserved` em `InventoryItem` é retenção temporária, sem relação com forma de pagamento.
+- Retenções vencidas são limpas na próxima operação de estoque, não por uma tarefa agendada.

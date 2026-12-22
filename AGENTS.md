@@ -1,6 +1,6 @@
 # AGENTS.md — A.C.S.E.G.R.E.S. Novo Império
 
-Instruções de sistema para agentes de código (Claude Code, Codex, Cursor, Copilot) que trabalham no site oficial da agremiação. Arquivo único, commands-first, progressivo. Fonte da verdade: README.md + docs/ARCHITECTURE.md.
+Instruções de sistema para agentes de código (Claude Code, Codex, Cursor, Copilot) que trabalham no site oficial da agremiação. Arquivo único, commands-first, progressivo. Fonte da verdade: README.md + docs/ARCHITECTURE.md. Antes de mexer em um fluxo, leia `docs/ai/README.md` (regras do domínio, decisões e como dirigir cada tela).
 
 ## Contexto do projeto
 
@@ -14,9 +14,12 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (16 arquivos de teste; contagem final pendente do QA da rodada FAQ/sold-out/carousel) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (23 arquivos, 180 testes em 2026-12-22) | Após alterar src/ ou tests/ |
+| `npx playwright test --workers=5` | E2E em 1440, 768 e 390px (exige `npm run build` antes) | Após alterar telas ou fluxos |
+| `npm run perf` | Mede a home em celular lento (exige build) | Após alterar carregamento, imagens ou bundle |
+| `npm run check:ai-docs` | Valida `docs/ai` (caminhos, seções, índice) | Após alterar `docs/ai` ou mover arquivos |
 | `npm run check:prod` | `scripts/check-placeholders.mjs --strict` | Antes de build/deploy; bloqueia placeholders |
-| `npm run build` | check:prod + typecheck + vite build | Pipeline de produção |
+| `npm run build` | check-placeholders + typecheck + vite build | Pipeline de produção |
 | `npm run preview` | Visualiza dist/ localmente | Após build |
 
 ## Stack e convenções
@@ -26,9 +29,10 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 - Ícones: **lucide-react** (substitua `<Star />` por `PavilionStar.tsx` próprio em `src/components/ui/`).
 - Testes: **Vitest** + `@testing-library/react` + `@testing-library/jest-dom`, pasta `tests/`.
 - Estilos: CSS modular em `src/styles/` (`tokens.css`, `base.css`, `layout.css`, `controls.css`, `sections.css`, `senior.css`, `samba-player.css`, `history-stars.css`).
-- Dados: `src/data/` (alas, faq, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM). Catálogo vigente: 11 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16, 18), todas a `priceBrl: 200` e `isPlaceholderPrice: false`; imagens em `/assets/cinema/ala{N}.jpeg`; hero usa `ala13.jpeg`. Ala 16 e o título `Funk e Rap`, com `stockBySize` zerado (sold-out, badge `ESGOTADO` e botão de compra desabilitado). `faq.ts` traz 10 perguntas frequentes; `news.ts` tem 6 destaques paginados em 3 por vez.
-- Hooks: `src/hooks/` (`useCostumeCheckout`, `useDialogFocusTrap`, `useSeniorMode`).
-- API: `api/` (6 rotas Vercel Functions: checkout/create, checkout/status, webhooks/payment, analytics/event, analytics/summary, analytics/cron-snapshot) + `api/_lib/`.
+- Dados: `src/data/` (alas, faq, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM). Catálogo vigente: 12 alas. As 11 numeradas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16, 18) custam `priceBrl: 200`; `amigos-do-imperio` custa `180` e só é vendida pelo link mágico. Imagens em `/assets/cinema/*-v2.webp`, geradas por `scripts/optimize-images.mjs`: `/assets/` tem cache imutável de um ano, então troca de imagem exige nome novo. Ala 16 e o título `Funk e Rap`, com `stockBySize` zerado (sold-out, badge `ESGOTADO` e botão de compra desabilitado). `faq.ts` traz 10 perguntas frequentes; `news.ts` tem 6 destaques paginados em 3 por vez.
+- Hooks: `src/hooks/` (`useCostumeCheckout`, `useDialogFocusTrap`, `useLiveCatalogStock`, `useSeniorMode`, `useThemeMode`).
+- API: `api/` (11 rotas Vercel Functions: checkout/create, checkout/status, checkout/magic-access, catalog/stock, webhooks/payment, admin/auth, admin/orders, admin/cancel-order, analytics/event, analytics/summary, analytics/cron-snapshot) + `api/_lib/`.
+- Pagamento: somente `PIX` e `CREDIT_CARD`. A reserva em dinheiro foi removida; `tests/no-cash-payment.test.ts` impede a volta.
 
 ## Estrutura de pastas (padrão do projeto)
 
@@ -42,14 +46,14 @@ src/
     sections/       # 7 seções: Hero, Enredo2027, AlasShowcase, FAQ, HistoryTimeline, QuadraCommunity, EditorialNews
     ui/             # ActionButton, BrandCrest, PavilionStar, ProtocolQr, SambaAudioPlayer, SectionShell, WhatsAppFloat
   data/             # alas, faq, heritage, news, placeholders
-  hooks/            # useCostumeCheckout, useDialogFocusTrap, useSeniorMode
+  hooks/            # useCostumeCheckout, useDialogFocusTrap, useLiveCatalogStock, useSeniorMode, useThemeMode
   styles/           # tokens, base, layout, controls, sections, senior, samba-player, history-stars
   utils/            # celebrate, phones, qrcode, referral
-api/                # 6 serverless routes + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
+api/                # 11 serverless routes + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
 shared/             # costumeCatalog.ts (preços/cotas autoritativos)
-tests/              # Vitest (16 arquivos, inclui FAQ/sold-out/carousel conforme o QA) + tests/e2e/ (Playwright)
-docs/               # ARCHITECTURE.md, ASAAS-GUIA-NAO-TECNICO.md
-scripts/            # check-placeholders.mjs (guard de production)
+tests/              # Vitest (23 arquivos) + tests/e2e/ (Playwright, 5 arquivos)
+docs/               # ARCHITECTURE.md, ASAAS-GUIA-NAO-TECNICO.md, ai/ (base de conhecimento para agentes)
+scripts/            # check-placeholders, check-ai-docs, optimize-images, perf-probe, verify-asaas
 ```
 
 ## Regras de código
