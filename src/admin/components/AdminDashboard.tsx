@@ -13,6 +13,7 @@ import { ActionButton } from '../../components/ui/ActionButton';
 import { BrandCrest } from '../../components/ui/BrandCrest';
 import { PavilionStar } from '../../components/ui/PavilionStar';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { AdminApiError, cancelAdminOrder, fetchAdminOrders } from '../api';
 import { downloadOrdersPdfReport } from '../pdfReport';
 import type {
@@ -484,12 +485,7 @@ export function AdminDashboard({
         )}
 
         {loading && !data ? (
-          <section className="admin-loading-panel" aria-busy="true">
-            <p className="t-eyebrow t-eyebrow--accent">Carregando demonstrativos</p>
-            <p className="admin-muted">
-              Buscando pedidos de fantasias, estoque por ala e resumo financeiro…
-            </p>
-          </section>
+          <LoadingSkeleton label="Carregando demonstrativos" />
         ) : data && summary ? (
           <>
             {/* Faixa de 4 KPIs principais */}

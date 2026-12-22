@@ -17,7 +17,7 @@ import {
 } from './components/ui/WhatsAppFloat';
 import { BackToTopFloat } from './components/ui/BackToTopFloat';
 import { FestiveMarquee, MotionProvider } from './components/ui/MotionPrimitives';
-import { SkeletonScreen } from './components/ui/SkeletonScreen';
+import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { useDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
@@ -318,9 +318,7 @@ function AppContent() {
       <BackToTopFloat suppressed={anyModalOpen} />
       <WhatsAppFloat suppressed={anyModalOpen} />
 
-      <SkeletonScreen />
-
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingSkeleton overlay label="Abrindo" />}>
         {lightboxIndex >= 0 && (
           <CostumeLightbox
             alas={alas}

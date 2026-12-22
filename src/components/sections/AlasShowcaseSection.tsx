@@ -275,7 +275,7 @@ export function AlasShowcaseSection({
                     <span className="ala-card__meta-chip">
                       {ala.code} · {ala.category}
                     </span>
-                    {soldOut && <span className="ala-card__soldout-badge" style={{ color: 'var(--ni-rose-contrast)' }}>ESGOTADO</span>}
+                    {soldOut && <span className="ala-card__soldout-badge">ESGOTADO</span>}
                   </div>
                   <h3 className="t-h3" style={{ marginTop: '8px' }}>
                     {ala.title}

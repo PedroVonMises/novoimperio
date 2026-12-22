@@ -3,6 +3,7 @@ import { MotionProvider } from '../components/ui/MotionPrimitives';
 import { useSeniorMode } from '../hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from '../hooks/useThemeMode';
 import { AdminApiError, checkAdminSession, logoutAdmin } from './api';
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLoginGate } from './components/AdminLoginGate';
 import type { AdminSessionState } from './types';
@@ -101,12 +102,8 @@ function AdminAppContent() {
       data-senior-active={seniorMode ? 'true' : 'false'}
     >
       {checkingSession ? (
-        <main id="admin-conteudo-principal" className="admin-boot" aria-busy="true">
-          <div className="admin-boot__card">
-            <p className="t-eyebrow t-eyebrow--accent">A.C.S.E.G.R.E.S. Novo Império</p>
-            <h1 className="t-h3">Verificando sessão administrativa…</h1>
-            <p className="admin-muted">Aguarde enquanto validamos suas credenciais com segurança.</p>
-          </div>
+        <main id="admin-conteudo-principal">
+          <LoadingSkeleton label="Verificando sessão administrativa" />
         </main>
       ) : session?.authenticated ? (
         <AdminDashboard

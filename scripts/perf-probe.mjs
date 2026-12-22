@@ -58,6 +58,7 @@ try {
     await page.locator('#hero-heading').waitFor();
     await page.waitForTimeout(1500);
     const timing = await page.evaluate(() => ({
+      firstPaint: Math.round(performance.getEntriesByName('first-paint')[0].startTime),
       fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0].startTime),
       lcp: Math.round(window.__lcp),
     }));
