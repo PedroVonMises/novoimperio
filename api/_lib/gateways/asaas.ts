@@ -4,6 +4,7 @@ import type {
   ChargeStatusOutput,
   CreateChargeInput,
   CreateChargeOutput,
+  PaymentMethod,
   PaymentProvider,
   PaymentStatus,
 } from './types.js';
@@ -148,14 +149,21 @@ export function buildAsaasChargePayload(
  * Cancels (deletes) a pending Asaas charge so its Pix/boleto can no longer be paid.
  * Used by the admin panel when the diretoria cancels an unpaid order.
  */
-export async function cancelAsaasCharge(providerChargeId: string): Promise<boolean> {
+export async function cancelAsaasCharge(
+  providerChargeId: string,
+  method: PaymentMethod,
+): Promise<boolean> {
   const id = providerChargeId.trim();
   if (!id) return false;
+  let path = `/payments/${encodeURIComponent(id)}`;
 
-  const result = await asaasRequest<{ deleted?: boolean; id?: string }>(
-    `/payments/${encodeURIComponent(id)}`,
-    { method: 'DELETE' },
-  );
+  // Compra em 2 ou 3 vezes: excluir uma cobrança não encerra as outras parcelas.
+  if (method === 'CREDIT_CARD') {
+    const { installment } = await asaasRequest<{ installment?: string | null }>(path);
+    if (installment) path = `/installments/${encodeURIComponent(installment)}`;
+  }
+
+  const result = await asaasRequest<{ deleted?: boolean }>(path, { method: 'DELETE' });
   return result.deleted === true;
 }
 

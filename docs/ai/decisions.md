@@ -36,6 +36,12 @@ summary: Decisões vigentes com data, motivo e arquivos - fim do dinheiro, estoq
 - **Decisão:** retirada, histórico e as próximas ações ficam em `api/admin/operations.ts`, separadas por `action` e `view`.
 - **Motivo:** o plano gratuito da Vercel aceita 12 funções por deploy, e esta é a 12ª. Rota nova exige juntar rotas ou mudar de plano.
 
+## 2026-12-22: cancelar compra parcelada encerra o parcelamento
+
+- **Decisão:** no cartão, `cancelAsaasCharge` consulta a cobrança e, se houver `installment`, chama `DELETE /installments/{id}`.
+- **Motivo:** a documentação do Asaas (`docs.asaas.com/reference/excluir-cobranca`) avisa que remover uma cobrança não encerra o parcelamento.
+- **Falta confirmar:** testado só com o Asaas simulado; conferir no sandbox.
+
 ## 2026-12-22: pedidos lidos só pelo índice
 
 - **Decisão:** a listagem usa `ni:orders:index`. Na primeira leitura após a publicação, uma varredura inclui os pedidos antigos e grava `done` em `ni:orders:index:backfill`.

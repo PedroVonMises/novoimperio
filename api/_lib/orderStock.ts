@@ -132,7 +132,7 @@ async function closeUnfulfillableCharges(paidOrder: OrderRecord): Promise<void> 
   await Promise.all(
     candidates.map(async (order) => {
       try {
-        if (!(await cancelAsaasCharge(order.providerChargeId))) return;
+        if (!(await cancelAsaasCharge(order.providerChargeId, order.method))) return;
         const cancelled = await updateOrderStatus({ orderId: order.orderId }, 'CANCELLED');
         if (cancelled?.status !== 'CANCELLED') return;
         await patchOrderRecord(order.orderId, { cancelReason: 'SOLD_OUT' });
