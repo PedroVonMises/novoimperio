@@ -1,0 +1,57 @@
+---
+summary: Vocabulário e regras do Novo Império - alas, pedido, estados de pagamento, retenção de estoque, cupons e link mágico.
+---
+
+# Domínio
+
+## Ala
+
+Grupo do desfile cuja fantasia é vendida. Preço, tamanhos e cota ficam só em `shared/costumeCatalog.ts`, usado pelo site e pela API; textos e imagens ficam em `src/data/alas.ts`.
+
+- 11 alas numeradas a R$ 200, tamanhos M, G, GG e EXG.
+- `amigos-do-imperio` a R$ 180, também em PP e P, fora da vitrine: só pelo link mágico.
+- `funk` (Ala 16) tem cota zero e aparece como esgotada.
+- Máximo de 10 fantasias por pedido (`MAX_COSTUMES_PER_ORDER`).
+
+O servidor recalcula o preço; valor enviado pelo navegador nunca é usado.
+
+## Pedido
+
+Criado por `api/checkout/create.ts` e guardado por `api/_lib/orderStore.ts` no Redis por 180 dias. Tem `orderId`, `protocol` (código `NI2027-...` mostrado a quem compra) e `statusToken` (segredo para consultar o status, enviado só no cabeçalho `x-order-token`). O CPF é cifrado antes de salvar.
+
+Formas de pagamento: `PIX` e `CREDIT_CARD` (até 3 parcelas). Qualquer outra recebe 400.
+
+## Estados do pedido
+
+| Estado | Significado | Quem define |
+|---|---|---|
+| `PENDING` | Cobrança criada, sem pagamento | Criação do pedido |
+| `PAID` | Pagamento confirmado | Webhook ou consulta de status ao provedor |
+| `OVERDUE` | Cobrança vencida | Webhook ou consulta de status |
+| `CANCELLED` | Cancelado, excluído ou estornado | Webhook, consulta de status ou painel |
+
+O painel não cancela pedido `PAID`: responde 409, e o estorno é feito antes no provedor.
+
+## Retenção de estoque
+
+`reservationId` é a retenção temporária das unidades durante o pagamento. Não é forma de pagamento. Vive em `api/_lib/inventoryStore.ts`:
+
+1. `reserveStock`: segura as unidades por 30 minutos.
+2. `confirmReservation`: pagamento confirmado, as unidades saem do estoque.
+3. `releaseReservation`: cobrança cancelada antes do pagamento, as unidades voltam.
+4. `restockConfirmedReservation`: devolve unidades de uma retenção já confirmada (estorno).
+
+## Cupom
+
+Definidos em `shared/costumeCatalog.ts` e válidos só para alas numeradas:
+
+- `OBRIGADO25`: R$ 25 fixos por pedido.
+- `DESCONTO25`: 25% do pedido.
+
+## Link mágico
+
+Endereço com `?acesso=<token>` que abre a compra da Ala Amigos do Império. O token esperado vem de `AMIGOS_MAGIC_LINK_TOKEN` e é validado em `api/_lib/magicLink.ts`. Não escreva o token em notas ou memórias.
+
+## Provedores
+
+`asaas` (principal) e `infinitepay` (alternativo), escolhidos por `PAYMENT_PROVIDER`; adaptadores em `api/_lib/gateways/asaas.ts` e `api/_lib/gateways/infinitepay.ts`. O evento `RECEIVED_IN_CASH` do Asaas significa baixa manual feita no próprio Asaas e conta como `PAID`.

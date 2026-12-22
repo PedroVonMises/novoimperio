@@ -1,0 +1,37 @@
+---
+summary: Decisões vigentes com data, motivo e arquivos - fim do dinheiro, estoque no cancelamento, skeleton no HTML, imagens -v2 e testes por largura.
+---
+
+# Decisões
+
+## 2026-12-22: sem pagamento em dinheiro
+
+- **Decisão:** o site aceita só Pix e cartão. Saíram o método `CASH`, o estado `RESERVED` e o provedor `quadra`.
+- **Motivo:** pedido do Pedro para remover a opção de todo o código e de todas as telas, inclusive do painel.
+- **Efeito nos dados:** pedidos antigos em dinheiro são ignorados na leitura, não apagados; expiram sozinhos no Redis. Antes de publicar, não pode haver pedido ativo em dinheiro no painel.
+- **Onde:** `api/checkout/create.ts`, `api/_lib/orderStore.ts`. `tests/no-cash-payment.test.ts` reprova a volta do termo.
+- **Não confundir:** retenção de estoque (`reservationId`) e o evento `RECEIVED_IN_CASH` do Asaas continuam.
+
+## 2026-12-22: cancelar sempre devolve a fantasia
+
+- **Decisão:** o painel tenta liberar a retenção e, se ela já estava confirmada, recompõe o estoque.
+- **Motivo:** cancelar um pedido com retenção confirmada deixava a unidade fora do estoque.
+- **Onde:** `api/admin/cancel-order.ts`, `tests/admin-cancel-order.test.ts`.
+
+## 2026-12-22: skeleton no HTML
+
+- **Decisão:** o esqueleto da tela fica dentro de `#root` no HTML, com uma linha de texto visível; o React o substitui.
+- **Motivo:** aparece antes do JavaScript. O texto é necessário porque blocos sem texto não contam para o FCP: a medida caiu de cerca de 2,5 s para 1,0 s no teste de celular lento.
+- **Onde:** `src/styles/skeleton.css`, `src/components/ui/LoadingSkeleton.tsx`, `tests/e2e/loading.e2e.ts`, `scripts/perf-probe.mjs`.
+
+## 2026-12-22: imagens com sufixo -v2
+
+- **Decisão:** fotos viraram WebP com nomes novos (`-v2`, e `-v2-sm` para telas pequenas).
+- **Motivo:** `/assets/` é servido com cache imutável de um ano. Sobrescrever um arquivo deixaria quem já visitou com a versão antiga. Na próxima troca, use `-v3`.
+- **Onde:** `scripts/optimize-images.mjs`, `src/data/alas.ts`, `src/data/news.ts`.
+
+## 2026-12-22: corte de tela medido por controle
+
+- **Decisão:** o teste compara cada botão, link, campo e título com as bordas da tela, de 320 a 1440px, com e sem Modo Sênior.
+- **Motivo:** a página usa `overflow-x: clip`, então `scrollWidth` não acusa conteúdo cortado.
+- **Onde:** `tests/e2e/responsive.e2e.ts`.

@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck (frontend + API)
         run: npm run typecheck
 
+      - name: Validate AI knowledge base (docs/ai)
+        run: npm run check:ai-docs
+
       - name: Run unit & integration tests (Vitest)
         run: npm test
 
