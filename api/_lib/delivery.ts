@@ -12,7 +12,7 @@ export type ActionResult =
   | { ok: true; order: OrderRecord }
   | { ok: false; status: number; error: string };
 
-const refuse = (status: number, error: string): ActionResult => ({ ok: false, status, error });
+export const refuse = (status: number, error: string): ActionResult => ({ ok: false, status, error });
 
 /** Marca ou desfaz a retirada. A trava impede que dois aparelhos entreguem o mesmo pedido. */
 export async function setDelivered(

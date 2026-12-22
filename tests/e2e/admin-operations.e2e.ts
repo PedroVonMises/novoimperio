@@ -11,8 +11,11 @@ interface HistoryEntry {
   detail?: string;
 }
 
-async function openPanel(page: Page): Promise<void> {
+type PanelView = 'Retirada' | 'Precisa de atenção' | 'Produção';
+
+async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void> {
   const report = structuredClone(MOCK_ORDERS_REPORT);
+  report.orders[0].stockIssue = 'SHORTAGE';
   const entries: HistoryEntry[] = [];
 
   await page.route('**/api/admin/**', async (route) => {
@@ -29,6 +32,11 @@ async function openPanel(page: Page): Promise<void> {
     } else {
       const body = request.postDataJSON() as { action: string; orderId: string };
       const order = report.orders.find((item) => item.orderId === body.orderId)!;
+      if (body.action === 'resolve_stock') {
+        delete order.stockIssue;
+        await route.fulfill({ json: { order } });
+        return;
+      }
       const at = '2026-12-22T15:00:00.000Z';
       const deliver = body.action === 'deliver';
       order.deliveredAt = deliver ? at : undefined;
@@ -45,7 +53,7 @@ async function openPanel(page: Page): Promise<void> {
   });
 
   await page.goto('/admin/');
-  await page.getByRole('button', { name: 'Retirada', exact: true }).click();
+  await page.getByRole('button', { name: view, exact: true }).click();
 }
 
 async function expectNoSideScroll(page: Page): Promise<void> {
@@ -125,6 +133,38 @@ test('lê o QR do comprovante pela câmera e desliga a câmera', async ({ page }
     () => (window as unknown as { cameraTrack: MediaStreamTrack }).cameraTrack.readyState,
   );
   expect(cameraState).toBe('ended');
+});
+
+test('fila de atenção: resolve o estoque e chama quem não pagou', async ({ page }) => {
+  await openPanel(page, 'Precisa de atenção');
+  const stock = page.getByRole('region', { name: 'Pagos para conferir' });
+  await expect(stock.getByText('Pago sem estoque')).toBeVisible();
+
+  const pending = page.getByRole('region', { name: 'Pendentes há mais de 30 minutos' });
+  const link = pending.getByRole('link', { name: 'Chamar no WhatsApp' });
+  await expect(link).toHaveAttribute('href', /^https:\/\/wa\.me\/5527991112222\?text=Ol/);
+  await expectNoSideScroll(page);
+
+  await stock.getByRole('button', { name: 'Já resolvi' }).click();
+  await expect(stock).toHaveCount(0);
+});
+
+test('lista de produção aparece na tela, na impressão e no CSV', async ({ page }) => {
+  await openPanel(page, 'Produção');
+  const heading = page.getByRole('heading', { name: /ALA 03 Migrantes da Esperança: 2/ });
+  await expect(heading).toBeVisible();
+  await expect(page.getByText('Mariana Costa')).toBeVisible();
+  await expect(page.getByText('Carlos Eduardo')).toHaveCount(0);
+  await expectNoSideScroll(page);
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar CSV' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^novo-imperio-producao-.*\.csv$/);
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Imprimir' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Seções do painel' })).toBeHidden();
 });
 
 test('câmera negada orienta a digitar o protocolo', async ({ page }) => {

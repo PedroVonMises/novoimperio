@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { hasRedisConfig, redisCommand, redisPipeline } from './redis.js';
 
-export type AuditAction = 'LOGIN' | 'ORDER_CANCELLED' | 'ORDER_DELIVERED' | 'DELIVERY_UNDONE';
+export type AuditAction =
+  | 'LOGIN'
+  | 'ORDER_CANCELLED'
+  | 'ORDER_DELIVERED'
+  | 'DELIVERY_UNDONE'
+  | 'STOCK_SETTLED'
+  | 'STOCK_RESOLVED';
 
 /** Nunca guarde aqui nome, CPF ou contato de quem comprou: o protocolo basta para localizar. */
 export interface AuditEntry {

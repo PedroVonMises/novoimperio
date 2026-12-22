@@ -3,7 +3,6 @@ import type { AdminOrderDto } from './types';
 
 export interface CsvExportOptions {
   maskCpf: boolean;
-  filename?: string;
 }
 
 /** O Excel em português separa colunas por ponto e vírgula; com vírgula, tudo cai numa coluna só. */
@@ -47,6 +46,13 @@ function summarizeItems(order: AdminOrderDto): string {
     .join(' | ');
 }
 
+type CsvCell = string | number | undefined | null;
+
+export function toCsv(rows: ReadonlyArray<readonly CsvCell[]>): string {
+  const lines = rows.map((row) => row.map((cell) => sanitizeCsvCell(cell)).join(DELIMITER));
+  return `\uFEFF${lines.join('\r\n')}`;
+}
+
 export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExportOptions): string {
   const headers = [
     'Protocolo',
@@ -71,14 +77,14 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
     'Entregue por',
   ];
 
-  const lines: string[] = [headers.map((header) => sanitizeCsvCell(header)).join(DELIMITER)];
+  const rows: CsvCell[][] = [headers];
 
   for (const order of orders) {
     const cpfValue = options.maskCpf
       ? order.buyer.cpfMasked
       : order.buyer.cpfFormatted || order.buyer.cpf;
 
-    const row = [
+    rows.push([
       order.protocol,
       order.orderId,
       formatIsoToBrDateTime(order.createdAt),
@@ -99,23 +105,25 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
       formatIsoToBrDateTime(order.paidAt),
       formatIsoToBrDateTime(order.deliveredAt),
       order.deliveredBy ?? '',
-    ];
-
-    lines.push(row.map((cell) => sanitizeCsvCell(cell)).join(DELIMITER));
+    ]);
   }
 
-  return `\uFEFF${lines.join('\r\n')}`;
+  return toCsv(rows);
 }
 
 export function downloadOrdersCsv(
   orders: readonly AdminOrderDto[],
   options: CsvExportOptions,
 ): void {
-  const csvContent = buildOrdersCsv(orders, options);
+  downloadCsv(buildOrdersCsv(orders, options), 'novo-imperio-pedidos-fantasias');
+}
+
+/** Baixa o CSV com a data de hoje no nome. */
+export function downloadCsv(csvContent: string, name: string): void {
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const dateStamp = new Date().toISOString().slice(0, 10);
-  const filename = options.filename ?? `novo-imperio-pedidos-fantasias-${dateStamp}.csv`;
+  const filename = `${name}-${dateStamp}.csv`;
 
   const anchor = document.createElement('a');
   anchor.href = url;

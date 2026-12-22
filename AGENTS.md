@@ -14,7 +14,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (28 arquivos, 222 testes em 2026-12-22) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (29 arquivos, 228 testes em 2026-12-22) | Após alterar src/ ou tests/ |
 | `npx playwright test --workers=5` | E2E em 1440, 768 e 390px (exige `npm run build` antes) | Após alterar telas ou fluxos |
 | `npm run perf` | Mede a home em celular lento (exige build) | Após alterar carregamento, imagens ou bundle |
 | `npm run check:ai-docs` | Valida `docs/ai` (caminhos, seções, índice) | Após alterar `docs/ai` ou mover arquivos |
@@ -51,7 +51,7 @@ src/
   utils/            # celebrate, phones, qrcode, referral
 api/                # 12 serverless routes (limite do plano gratuito) + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
 shared/             # costumeCatalog.ts (preços/cotas autoritativos), orderFilters.ts (busca e ordenação de pedidos)
-tests/              # Vitest (28 arquivos) + tests/e2e/ (Playwright, 6 arquivos)
+tests/              # Vitest (29 arquivos) + tests/e2e/ (Playwright, 6 arquivos)
 docs/               # ARCHITECTURE.md, ASAAS-GUIA-NAO-TECNICO.md, ai/ (base de conhecimento para agentes)
 scripts/            # check-placeholders, check-ai-docs, optimize-images, perf-probe, verify-asaas
 ```

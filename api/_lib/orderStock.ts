@@ -46,6 +46,7 @@ export async function settlePaidOrderStock(order: OrderRecord): Promise<void> {
 
   try {
     const current = (await getOrderRecord(order.orderId)) ?? order;
+    if (current.stockResolvedAt) return;
     let reservationId = current.reservationId ?? order.reservationId;
     let result = await confirmReservation(reservationId);
 
