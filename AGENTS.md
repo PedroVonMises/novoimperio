@@ -14,7 +14,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (25 arquivos, 200 testes em 2026-12-22) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (27 arquivos, 214 testes em 2026-12-22) | Após alterar src/ ou tests/ |
 | `npx playwright test --workers=5` | E2E em 1440, 768 e 390px (exige `npm run build` antes) | Após alterar telas ou fluxos |
 | `npm run perf` | Mede a home em celular lento (exige build) | Após alterar carregamento, imagens ou bundle |
 | `npm run check:ai-docs` | Valida `docs/ai` (caminhos, seções, índice) | Após alterar `docs/ai` ou mover arquivos |
@@ -50,8 +50,8 @@ src/
   styles/           # tokens, base, layout, controls, sections, senior, samba-player, history-stars
   utils/            # celebrate, phones, qrcode, referral
 api/                # 11 serverless routes + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
-shared/             # costumeCatalog.ts (preços/cotas autoritativos)
-tests/              # Vitest (25 arquivos) + tests/e2e/ (Playwright, 5 arquivos)
+shared/             # costumeCatalog.ts (preços/cotas autoritativos), orderFilters.ts (busca e ordenação de pedidos)
+tests/              # Vitest (27 arquivos) + tests/e2e/ (Playwright, 5 arquivos)
 docs/               # ARCHITECTURE.md, ASAAS-GUIA-NAO-TECNICO.md, ai/ (base de conhecimento para agentes)
 scripts/            # check-placeholders, check-ai-docs, optimize-images, perf-probe, verify-asaas
 ```

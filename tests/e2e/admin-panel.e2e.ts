@@ -398,14 +398,14 @@ test('hardening HTML em /admin/ e fluxo completo de login (401/403/200), filtros
   // KPIs & orders table visible
   await expect(page.getByText('Receita Confirmada')).toBeVisible();
   await expect(page.getByText('Maria Helena Santos')).toBeVisible();
-  await expect(page.getByText('529.982.247-25')).toBeVisible();
 
-  // Toggle CPF mask
+  // CPF começa oculto e só aparece quando a pessoa pede
   const cpfToggle = page.getByRole('button', { name: /Ocultar CPFs/i });
-  await expect(cpfToggle).toHaveAttribute('aria-pressed', 'false');
-  await cpfToggle.click();
   await expect(cpfToggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('***.***.247-25')).toBeVisible();
+  await cpfToggle.click();
+  await expect(cpfToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('529.982.247-25')).toBeVisible();
 
   // Expand order details
   const firstDetailsBtn = page.getByRole('button', { name: /Detalhes/i }).first();
@@ -587,11 +587,52 @@ test('matriz Mode x Control (Light, Dark, Senior, Senior-Light): overflow, alvos
     });
     expect(focusedInfo.tag).not.toBe('BODY');
 
-    // Reset cpfToggle back to false and clear sticky hover/focus before next mode
-    if (afterPressed === 'true') {
-      await cpfBtn.click();
-    }
+    // Restore the initial state and clear sticky hover/focus before next mode
+    await cpfBtn.click();
     await page.locator('.admin-header__title').click({ force: true });
     await page.mouse.move(0, 0);
   }
+});
+
+test('pedidos cabem na largura da tela e viram cartões no celular', async ({ page }) => {
+  await installAdminApiMock(page, { startAuthenticated: true });
+  await page.goto('/admin/');
+  const buyer = page.getByText('Maria Helena Santos');
+  await expect(buyer).toBeVisible();
+
+  const isPhone = page.viewportSize()!.width < 768;
+  const row = page.getByRole('row').filter({ has: buyer });
+  await expect(row.getByRole('cell').first()).toBeVisible();
+  expect(await row.evaluate((el) => getComputedStyle(el).display)).toBe(
+    isPhone ? 'block' : 'table-row',
+  );
+  if (page.viewportSize()!.width >= 1440) {
+    const table = page.getByRole('region', { name: 'Tabela de pedidos' });
+    expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  if (!isPhone) return;
+
+  const width = page.viewportSize()!.width;
+  for (const control of await row.locator('td, td *:not(svg, svg *)').all()) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  }
+});
+
+test('exporta CSV do que está filtrado, com CPF oculto', async ({ page }) => {
+  await installAdminApiMock(page, { startAuthenticated: true });
+  await page.goto('/admin/');
+  await page.getByLabel('Buscar pedido').fill('esperanca maria');
+  await expect(page.getByText('Carlos Eduardo Lima')).toBeHidden();
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar CSV' }).click();
+  const stream = await (await downloading).createReadStream();
+  let csv = '';
+  for await (const chunk of stream) csv += String(chunk);
+  expect(csv).toContain('Maria Helena Santos');
+  expect(csv).toContain('***.***.247-25');
+  expect(csv).not.toContain('Carlos Eduardo Lima');
+  expect(csv.split('\r\n')[0].split(';').length).toBe(18);
 });

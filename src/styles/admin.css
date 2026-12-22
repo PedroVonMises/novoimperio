@@ -437,9 +437,9 @@ html[data-senior-light='true'] .admin-shell {
 
 .admin-senior-btn[aria-pressed='true']:hover:not(:disabled),
 .admin-cpf-toggle[aria-pressed='true']:hover:not(:disabled) {
-  background-color: var(--ni-royal);
-  border-color: var(--ni-royal);
-  color: #FFFFFF;
+  background-color: color-mix(in srgb, var(--admin-accent) 85%, var(--admin-ink));
+  border-color: var(--admin-ink);
+  color: var(--admin-accent-ink);
 }
 
 .admin-senior-btn:focus-visible,
@@ -1548,9 +1548,115 @@ html[data-senior='true'] .admin-copy-btn {
   }
 }
 
+/* "Ações" fica sempre à vista quando a tabela rola para o lado. */
+@media (min-width: 768px) {
+  .admin-table--cards thead th,
+  .admin-table--cards tbody td[data-label] {
+    padding-inline: 9px;
+  }
+
+  .admin-table--cards .admin-items-summary {
+    min-width: 170px;
+  }
+
+  .admin-table--cards th:last-child:nth-child(9),
+  .admin-table--cards td[data-label='Ações'] {
+    position: sticky;
+    right: 0;
+    border-left: 1px solid var(--admin-border);
+  }
+
+  .admin-table--cards td[data-label='Ações'] {
+    background-color: var(--admin-surface);
+  }
+}
+
 @media (max-width: 767px) {
+  /* Fixo, o cabeçalho cobriria um terço da tela. */
+  .admin-header {
+    position: static;
+  }
+
+  .admin-table--cards .admin-items-summary {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .admin-details-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Pedidos viram cartões: cada célula mostra o próprio rótulo, sem rolagem lateral. */
+  .admin-table-scroll:has(> .admin-table--cards) {
+    border: 0;
+    overflow: visible;
+  }
+
+  .admin-table--cards,
+  .admin-table--cards tbody,
+  .admin-table--cards tr,
+  .admin-table--cards td {
+    display: block;
+  }
+
+  .admin-table--cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin-table--cards tbody tr {
+    margin-bottom: 12px;
+    border: 1px solid var(--admin-border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .admin-table--cards tbody tr.admin-row-expanded-parent {
+    margin-bottom: 0;
+    border-bottom: 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+
+  .admin-table--cards tbody tr.admin-details-row {
+    border-top: 0;
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  }
+
+  .admin-table--cards tbody td {
+    padding: 8px 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-table--cards tbody td[data-label] {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  .admin-table--cards tbody td[data-label]::before {
+    content: attr(data-label);
+    color: var(--admin-ink-muted);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+
+  .admin-table--cards tbody td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .admin-table--cards tbody tr.admin-details-row td {
+    padding: 0;
+  }
+
+  .admin-table--cards .admin-details-box {
+    padding: 14px;
   }
 }
 

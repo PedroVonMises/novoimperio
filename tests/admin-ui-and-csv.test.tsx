@@ -251,19 +251,17 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     expect(JSON.stringify(localStorage)).not.toContain(secretKey);
     expect(JSON.stringify(sessionStorage)).not.toContain(secretKey);
 
-    // Buyer name and unmasked formatted CPF visible
+    // CPFs start masked; releasing "Ocultar CPFs" shows them
     expect(screen.getByText('Maria Helena Santos')).toBeInTheDocument();
-    expect(screen.getByText('529.982.247-25')).toBeInTheDocument();
-    expect(screen.getByText('111.444.777-35')).toBeInTheDocument();
-
-    // Toggle "Ocultar CPFs" flips aria-pressed and masks all CPFs
     const cpfToggle = screen.getByRole('button', { name: /Ocultar CPFs/i });
-    expect(cpfToggle).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(cpfToggle);
     expect(cpfToggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('***.***.247-25')).toBeInTheDocument();
     expect(screen.getByText('***.***.777-35')).toBeInTheDocument();
     expect(screen.queryByText('529.982.247-25')).not.toBeInTheDocument();
+    fireEvent.click(cpfToggle);
+    expect(cpfToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('529.982.247-25')).toBeInTheDocument();
+    expect(screen.getByText('111.444.777-35')).toBeInTheDocument();
 
     // Expand order row details
     const detailButtons = screen.getAllByRole('button', { name: /Detalhes/i });
@@ -421,7 +419,7 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     expect(calls.filter((call) => call.url.startsWith('/api/admin/orders')).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('replaces Exportar CSV with Exportar relatório and exports the currently filtered and ordered list as PDF', async () => {
+  it('exports the currently filtered and ordered list as PDF', async () => {
     const report = createSampleOrdersReport();
     const downloadSpy = vi
       .spyOn(pdfReportModule, 'downloadOrdersPdfReport')
@@ -449,8 +447,6 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('Maria Helena Santos')).toBeInTheDocument();
 
-    // "Exportar CSV" was replaced by "Exportar relatório"
-    expect(screen.queryByRole('button', { name: /Exportar CSV/i })).not.toBeInTheDocument();
     const exportBtn = screen.getByRole('button', { name: /Exportar relatório/i });
     expect(exportBtn).toBeEnabled();
 
@@ -458,9 +454,8 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     const statusGroup = screen.getByRole('group', { name: /Filtrar pedidos por status/i });
     expect(within(statusGroup).getByText('Cancelado')).toBeInTheDocument();
 
-    // Sort by lowest amount first (order2 R$200 before order1 R$380) and mask CPFs
+    // Sort by lowest amount first (order2 R$200 before order1 R$380); CPFs are masked by default
     fireEvent.change(screen.getByLabelText('Ordenação'), { target: { value: 'amount_asc' } });
-    fireEvent.click(screen.getByRole('button', { name: /Ocultar CPFs/i }));
     fireEvent.click(exportBtn);
 
     await waitFor(() => {

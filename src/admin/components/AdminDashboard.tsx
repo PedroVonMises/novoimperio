@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
   FileDown,
+  FileSpreadsheet,
   LogOut,
   RefreshCw,
   ShieldCheck,
@@ -20,9 +21,11 @@ import {
   fetchAdminOrders,
   type CancelAdminOrderResult,
 } from '../api';
+import { downloadOrdersCsv } from '../csvExport';
+import { formatBrl, formatDateTime } from '../format';
 import { downloadOrdersPdfReport } from '../pdfReport';
+import { filterAndSortOrders } from '../../../shared/orderFilters';
 import type {
-  AdminOrderDto,
   AdminOrdersResponseDto,
   AdminOrdersSort,
   AdminOrderStatus,
@@ -45,26 +48,6 @@ interface AdminDashboardProps {
   onLogout: () => Promise<void>;
 }
 
-const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-});
-
-function formatBrl(value: number): string {
-  return BRL_FORMATTER.format(Number.isFinite(value) ? value : 0);
-}
-
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  }).format(date);
-}
-
 function describeCancelProblem(result: CancelAdminOrderResult): string | null {
   const problems: string[] = [];
   if (result.chargeOutcome === 'failed') {
@@ -83,76 +66,7 @@ function describeCancelProblem(result: CancelAdminOrderResult): string | null {
   return `Pedido ${result.protocol} cancelado, mas ${problems.join(' e ')}.${retry}`;
 }
 
-function normalizeDigits(value: string): string {
-  return value.replace(/\D/g, '');
-}
-
-function filterAndSortOrders(
-  orders: readonly AdminOrderDto[],
-  filters: {
-    status: '' | AdminOrderStatus;
-    method: '' | AdminPaymentMethod;
-    alaId: string;
-    search: string;
-    sort: AdminOrdersSort;
-  },
-): AdminOrderDto[] {
-  const searchTerm = filters.search.trim().toLowerCase();
-  const searchDigits = normalizeDigits(searchTerm);
-
-  const filtered = orders.filter((order) => {
-    if (filters.status && order.status !== filters.status) return false;
-    if (filters.method && order.method !== filters.method) return false;
-    if (filters.alaId && !order.items.some((item) => item.alaId === filters.alaId)) return false;
-
-    if (searchTerm) {
-      const haystacks = [
-        order.protocol,
-        order.orderId,
-        order.buyer.name,
-        order.buyer.cpf,
-        order.buyer.cpfFormatted,
-        order.buyer.whatsapp ?? '',
-        order.buyer.email ?? '',
-        order.couponCode ?? '',
-        order.referralCode ?? '',
-        ...order.items.flatMap((item) => [
-          item.code,
-          item.title,
-          item.size,
-          item.participantName ?? '',
-        ]),
-      ];
-
-      const matchesText = haystacks.some((field) => field.toLowerCase().includes(searchTerm));
-      const matchesDigits =
-        searchDigits.length >= 3 &&
-        (normalizeDigits(order.buyer.cpf).includes(searchDigits) ||
-          normalizeDigits(order.buyer.whatsapp ?? '').includes(searchDigits));
-
-      if (!matchesText && !matchesDigits) return false;
-    }
-
-    return true;
-  });
-
-  const sorted = [...filtered];
-  sorted.sort((a, b) => {
-    switch (filters.sort) {
-      case 'oldest':
-        return a.createdAt.localeCompare(b.createdAt);
-      case 'amount_desc':
-        return b.amountBrl - a.amountBrl || b.createdAt.localeCompare(a.createdAt);
-      case 'amount_asc':
-        return a.amountBrl - b.amountBrl || b.createdAt.localeCompare(a.createdAt);
-      case 'newest':
-      default:
-        return b.createdAt.localeCompare(a.createdAt);
-    }
-  });
-
-  return sorted;
-}
+const AUTO_REFRESH_MS = 60_000;
 
 export function AdminDashboard({
   session,
@@ -184,24 +98,33 @@ export function AdminDashboard({
   const [alaFilter, setAlaFilter] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<AdminOrdersSort>('newest');
-  const [maskCpfs, setMaskCpfs] = useState<boolean>(false);
+  const [maskCpfs, setMaskCpfs] = useState<boolean>(true);
+
+  const requestRef = useRef<AbortController | null>(null);
 
   const loadOrders = useCallback(
-    async (mode: 'initial' | 'refresh' = 'refresh'): Promise<void> => {
-      if (mode === 'initial') {
-        setLoading(true);
-      } else {
-        setRefreshing(true);
-      }
-      setErrorMessage(null);
+    async (mode: 'initial' | 'refresh' | 'auto' = 'refresh'): Promise<void> => {
+      // A atualização automática nunca interrompe uma consulta pedida pela pessoa.
+      if (mode === 'auto' && requestRef.current) return;
+      requestRef.current?.abort();
+      const request = new AbortController();
+      requestRef.current = request;
+
+      if (mode === 'initial') setLoading(true);
+      if (mode === 'refresh') setRefreshing(true);
+      if (mode !== 'auto') setErrorMessage(null);
 
       try {
-        const response = await fetchAdminOrders({
-          from: fromDate || undefined,
-          to: toDate || undefined,
-        });
+        const response = await fetchAdminOrders(
+          { from: fromDate || undefined, to: toDate || undefined },
+          request.signal,
+        );
+        if (requestRef.current !== request) return;
         setData(response);
+        setErrorMessage(null);
       } catch (err) {
+        // Resposta de um período que já não está na tela.
+        if (requestRef.current !== request) return;
         if (err instanceof AdminApiError && err.status === 401) {
           setData(null);
           onUnauthorized('Sua sessão expirou. Informe a chave administrativa novamente.');
@@ -216,8 +139,11 @@ export function AdminDashboard({
           setErrorMessage('Falha ao carregar pedidos de fantasias. Tente atualizar.');
         }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestRef.current === request) {
+          requestRef.current = null;
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [fromDate, toDate, onUnauthorized],
@@ -227,6 +153,31 @@ export function AdminDashboard({
     void loadOrders(data === null ? 'initial' : 'refresh');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromDate, toDate]);
+
+  useEffect(
+    () => () => {
+      const request = requestRef.current;
+      requestRef.current = null;
+      request?.abort();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let lastRefresh = Date.now();
+    const refreshIfDue = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastRefresh < AUTO_REFRESH_MS) return;
+      lastRefresh = Date.now();
+      void loadOrders('auto');
+    };
+    const timer = window.setInterval(refreshIfDue, AUTO_REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshIfDue);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfDue);
+    };
+  }, [loadOrders]);
 
   const filteredOrders = useMemo(() => {
     if (!data) return [];
@@ -439,6 +390,16 @@ export function AdminDashboard({
             >
               <FileDown size={16} aria-hidden="true" />
               <span>{exportingReport ? 'Gerando PDF…' : 'Exportar relatório'}</span>
+            </ActionButton>
+
+            <ActionButton
+              intent="proceed"
+              size="sm"
+              onClick={() => downloadOrdersCsv(filteredOrders, { maskCpf: maskCpfs })}
+              disabled={!data || filteredOrders.length === 0}
+            >
+              <FileSpreadsheet size={16} aria-hidden="true" />
+              <span>Exportar CSV</span>
             </ActionButton>
 
             <ActionButton
