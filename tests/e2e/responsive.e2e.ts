@@ -32,6 +32,16 @@ for (const senior of [false, true]) {
           .map((el) => el.className),
       );
       expect.soft(blank, `botão sem ícone nem texto em ${width}px`).toEqual([]);
+
+      // Todo ícone do cabeçalho é quadrado: largura menor que a altura é ícone espremido.
+      const squeezed = await page.evaluate(() =>
+        [...document.querySelectorAll('.site-header button > svg')]
+          .filter((icon) => icon.checkVisibility())
+          .map((icon) => ({ icon, rect: icon.getBoundingClientRect() }))
+          .filter(({ rect }) => rect.height - rect.width > 1)
+          .map(({ icon, rect }) => `${icon.parentElement?.className} ${rect.width}`),
+      );
+      expect.soft(squeezed, `ícone espremido em ${width}px`).toEqual([]);
     }
   });
 }
