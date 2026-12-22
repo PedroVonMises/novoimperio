@@ -277,8 +277,8 @@ export interface StoredCheckoutData {
   orderId: string;
   protocol: string;
   statusToken: string;
-  provider?: 'asaas' | 'infinitepay' | 'quadra' | 'demo';
-  method: 'PIX' | 'CREDIT_CARD' | 'CASH';
+  provider?: 'asaas' | 'infinitepay' | 'demo';
+  method: 'PIX' | 'CREDIT_CARD';
   amountBrl: number;
   subtotalBrl?: number;
   discountBrl?: number;
@@ -296,7 +296,7 @@ export interface StoredCheckoutData {
 
 /**
  * Stores checkout data in sessionStorage keyed by protocol.
- * Called when checkout/create succeeds so ?pedido= redirects can recover Pix/Cartão/Reserva state.
+ * Called when checkout/create succeeds so ?pedido= redirects can recover Pix/Cartão state.
  */
 export function storeCheckoutSession(data: StoredCheckoutData): void {
   if (typeof window === 'undefined') return;
@@ -326,6 +326,11 @@ export function getCheckoutSession(protocol: string): StoredCheckoutData | null 
     if (!raw) return null;
     const data = JSON.parse(raw) as StoredCheckoutData;
     if (Date.now() - data.timestamp > CHECKOUT_SESSION_TTL_MS) {
+      window.sessionStorage.removeItem(key);
+      return null;
+    }
+    // Sessions saved before a payment method was discontinued cannot be resumed
+    if (data.method !== 'PIX' && data.method !== 'CREDIT_CARD') {
       window.sessionStorage.removeItem(key);
       return null;
     }

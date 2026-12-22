@@ -31,7 +31,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
       'As peças combinam o rigor plástico do azul real, branco e rosa, marcas históricas da agremiação, com referências diretas à arte urbana, aos murais de escadaria e ao trabalho manual dos artesãos capixabas.',
       'As pré-inscrições de alas comunitárias e comerciais já podem ser solicitadas diretamente nesta página para encaminhamento à diretoria de carnaval.',
     ],
-    ctaLabel: 'Reservar Fantasia 2027',
+    ctaLabel: 'Comprar Fantasia 2027',
     ctaAction: 'register-ala',
   },
   {
@@ -119,7 +119,7 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
     body: [
       'A lei municipal incluiu o Arrastão do Império no calendário oficial de eventos de Vitória.',
     ],
-    ctaLabel: 'Reservar Fantasia 2027',
+    ctaLabel: 'Comprar Fantasia 2027',
     ctaAction: 'register-ala',
   },
 ];

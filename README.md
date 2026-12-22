@@ -19,13 +19,13 @@ Consulte a documentação técnica completa da aplicação em [docs/ARCHITECTURE
   - Fluxo orquestrado pelo hook `useCostumeCheckout` e dividido em 4 etapas desacopladas:
     1. `CheckoutStepCart`: Seleção de fantasia, tamanhos (P a EXG), guia de medidas e limite de até 10 itens por pedido.
     2. `CheckoutStepBuyer`: Coleta de Nome, CPF validado com algoritmo oficial, WhatsApp e E-mail.
-    3. `CheckoutStepPayment`: Escolha de Pix, Cartão de Crédito/Débito (até 3x) ou Dinheiro (reserva pelo site com pagamento na retirada na quadra).
-    4. `CheckoutStepCharge`: Apresentação de QR Code Pix, código copia e cola, link de cartão ou comprovante imediato de reserva em Dinheiro e polling automático de status.
+    3. `CheckoutStepPayment`: Escolha de Pix ou Cartão de Crédito/Débito (até 3x).
+    4. `CheckoutStepCharge`: Apresentação de QR Code Pix, código copia e cola, link de cartão, comprovante após a confirmação e polling automático de status.
   - Conclusão com emissão do comprovante `WithdrawalVoucher` contendo protocolo criptográfico `NI2027-...` e instruções para retirada no barracão/quadra.
 - **Camada Serverless & Fonte Única da Verdade:**
   - Fonte única e autoritativa de preços e cotas em `shared/costumeCatalog.ts`, compartilhada puramente entre o frontend e a API.
   - 6 rotas serverless em `api/` (Vercel Functions): `/api/checkout/create`, `/api/checkout/status`, `/api/webhooks/payment`, `/api/analytics/event`, `/api/analytics/summary` e `/api/analytics/cron-snapshot`.
-  - Adaptador primário **Asaas v3**, com CNPJ da agremiação `27.418.102/0001-88` (compatível com o enquadramento `399-9` de associações culturais), e adaptador alternativo **InfinitePay**. O passo a passo para a diretoria obter as chaves está em [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md). Catálogo vigente: 12 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18 a R$ 200,00, mais `Amigos do Império` a R$ 180,00), todas com preço confirmado (`isPlaceholderPrice: false`). A abertura (`HeroSection`) usa `ala13.jpeg` com os efeitos visuais preservados.
+  - Adaptador primário **Asaas v3**, com CNPJ da agremiação `27.418.102/0001-88` (compatível com o enquadramento `399-9` de associações culturais), e adaptador alternativo **InfinitePay**. O passo a passo para a diretoria obter as chaves está em [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md). Catálogo vigente: 12 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18 a R$ 200,00, mais `Amigos do Império` a R$ 180,00), todas com preço confirmado (`isPlaceholderPrice: false`). A abertura (`HeroSection`) usa `hero-v2.webp` (gerada de `ala13.jpeg`) com os efeitos visuais preservados.
   - Persistência durável de pedidos (180 dias), controle de concorrência com locks e idempotência (24h), rate limiting e métricas diárias de conversão suportadas por **Upstash Redis** (com fallback local `/tmp` em desenvolvimento).
 
 ---

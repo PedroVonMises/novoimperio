@@ -9,7 +9,6 @@ const FORMULA_INJECTION_PREFIX = /^[=+\-@\t\r]/;
 
 const STATUS_LABELS: Record<AdminOrderStatus, string> = {
   PAID: 'Pago',
-  RESERVED: 'Reserva na Quadra',
   PENDING: 'Pendente',
   OVERDUE: 'Vencido',
   CANCELLED: 'Cancelado',
@@ -18,7 +17,6 @@ const STATUS_LABELS: Record<AdminOrderStatus, string> = {
 const METHOD_LABELS: Record<AdminPaymentMethod, string> = {
   PIX: 'Pix',
   CREDIT_CARD: 'Cartão',
-  CASH: 'Dinheiro (Retirada)',
 };
 
 export function sanitizeCsvCell(value: string | number | undefined | null): string {

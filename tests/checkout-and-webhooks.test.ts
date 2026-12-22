@@ -12,8 +12,11 @@ import {
 import {
   acquireIdempotencyLock,
   getOrderRecord,
+  listAllOrderRecords,
   releaseIdempotencyLock,
   resetOrderStoreForTests,
+  saveOrderRecord,
+  type OrderRecord,
 } from '../api/_lib/orderStore.js';
 import { readWindowKpiData, resetKpiStoreForTests } from '../api/_lib/kpiStore.js';
 import { resetMemoryRateLimits } from '../api/_lib/rateLimit.js';
@@ -1213,15 +1216,16 @@ describe('checkout create, status, and webhook security', () => {
     );
     expect(res.statusCode).toBe(400);
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(JSON.stringify(res.body)).toContain('Dinheiro (na retirada)');
+    expect(JSON.stringify(res.body)).toContain('Pix ou Cartao');
+    expect(JSON.stringify(res.body)).not.toContain('Dinheiro');
   });
 
-  it('cria reserva em Dinheiro (CASH) sem chamar Asaas, confirma estoque, não conta KPI paid e faz short-circuit em status', async () => {
+  it('recusa CASH com 400 sem tocar em gateway nem estoque', async () => {
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
 
     await setStockQuantity('olodum', 'G', 5);
-    const createRes = createMockRes();
+    const res = createMockRes();
     await checkoutCreateHandler(
       {
         method: 'POST',
@@ -1229,53 +1233,36 @@ describe('checkout create, status, and webhook security', () => {
         body: {
           items: [{ alaId: 'olodum', size: 'G', quantity: 2 }],
           paymentMethod: 'CASH',
-          sessionId: 'sess_cash',
           buyer: VALID_BUYER,
         },
       },
-      createRes,
+      res,
     );
-    expect(createRes.statusCode).toBe(200);
+    expect(res.statusCode).toBe(400);
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect((await checkStock('olodum', 'G', 1)).available).toBe(5);
+  });
 
-    const body = createRes.body as {
-      orderId: string;
-      protocol: string;
-      statusToken: string;
-      provider: string;
-      method: string;
-      status: string;
-      amountBrl: number;
-      expiresInMinutes: number;
-    };
-    expect(body.provider).toBe('quadra');
-    expect(body.method).toBe('CASH');
-    expect(body.status).toBe('RESERVED');
-    expect(body.amountBrl).toBe(400);
-    expect(body.expiresInMinutes).toBe(0);
+  it('ignora pedidos legados em dinheiro na leitura', async () => {
+    const legacy = {
+      orderId: 'legacy_1',
+      protocol: 'NI2027-LEG1',
+      statusToken: 'tok_legacy',
+      provider: 'quadra',
+      providerChargeId: 'cash_NI2027-LEG1',
+      method: 'CASH',
+      status: 'RESERVED',
+      amountBrl: 200,
+      items: [],
+      description: '',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    } as unknown as OrderRecord;
+    await saveOrderRecord(legacy);
 
-    // Estoque deve permanecer deduzido (5 -> 3) sem expirar
-    expect((await checkStock('olodum', 'G', 1)).available).toBe(3);
-
-    // Deve registrar charge_created, mas NÃO deve registrar paid (pagamento presencial na quadra)
-    const kpiData = await readWindowKpiData(7);
-    expect(kpiData.events.filter((e) => e.type === 'charge_created')).toHaveLength(1);
-    expect(kpiData.events.filter((e) => e.type === 'paid')).toHaveLength(0);
-
-    // /api/checkout/status faz short-circuit com RESERVED sem consultar gateway
-    const statusRes = createMockRes();
-    await checkoutStatusHandler(
-      {
-        method: 'GET',
-        query: { orderId: body.orderId },
-        headers: { 'x-order-token': body.statusToken },
-      },
-      statusRes,
-    );
-    expect(statusRes.statusCode).toBe(200);
-    expect((statusRes.body as { status: string; provider: string }).status).toBe('RESERVED');
-    expect((statusRes.body as { status: string; provider: string }).provider).toBe('quadra');
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(await getOrderRecord('legacy_1')).toBeUndefined();
+    expect(await getOrderRecord('cash_NI2027-LEG1')).toBeUndefined();
+    expect((await listAllOrderRecords()).map((order) => order.orderId)).not.toContain('legacy_1');
   });
 
   it('faz retry em /pixQrCode e cai para invoiceUrl se o QR Pix falhar duas vezes', async () => {
@@ -1532,8 +1519,8 @@ describe('checkout create, status, and webhook security', () => {
     expect(JSON.stringify(amigosCouponRes.body)).toContain('Amigos do Império');
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
 
-    // CASH reservation with 2 numbered alas -> fixed R$ 25 off (400 -> 375)
-    const cashRes = createMockRes();
+    // Pix order with 2 numbered alas -> fixed R$ 25 off (400 -> 375)
+    const pairRes = createMockRes();
     await checkoutCreateHandler(
       {
         method: 'POST',
@@ -1544,17 +1531,17 @@ describe('checkout create, status, and webhook security', () => {
             { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
           ],
           couponCode: 'OBRIGADO25',
-          paymentMethod: 'CASH',
+          paymentMethod: 'PIX',
           buyer: VALID_BUYER,
         },
       },
-      cashRes,
+      pairRes,
     );
-    expect(cashRes.statusCode).toBe(200);
-    const cashBody = cashRes.body as { status: string; amountBrl: number; discountBrl: number };
-    expect(cashBody.status).toBe('RESERVED');
-    expect(cashBody.amountBrl).toBe(375);
-    expect(cashBody.discountBrl).toBe(25);
+    expect(pairRes.statusCode).toBe(200);
+    const pairBody = pairRes.body as { status: string; amountBrl: number; discountBrl: number };
+    expect(pairBody.status).toBe('PENDING');
+    expect(pairBody.amountBrl).toBe(375);
+    expect(pairBody.discountBrl).toBe(25);
   });
 
   it('valida POST /api/checkout/magic-access e respeita AMIGOS_MAGIC_LINK_TOKEN', async () => {
@@ -1607,7 +1594,7 @@ describe('checkout create, status, and webhook security', () => {
     }
   });
 
-  it('permite compra da Ala Amigos do Império com x-magic-token válido em Pix, Cartão 3x, Dinheiro e aplica cupom DESCONTO25 (25%) apenas nas alas numeradas', async () => {
+  it('permite compra da Ala Amigos do Império com x-magic-token válido em Pix e Cartão 3x e aplica cupom DESCONTO25 (25%) apenas nas alas numeradas', async () => {
     const asaasPayloads: Array<Record<string, unknown>> = [];
     let paymentSeq = 0;
 
@@ -1703,31 +1690,7 @@ describe('checkout create, status, and webhook security', () => {
       totalValue: 180,
     });
 
-    // 3) CASH (tamanho M, R$ 180)
-    const cashRes = createMockRes();
-    await checkoutCreateHandler(
-      {
-        method: 'POST',
-        headers: {
-          'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN,
-          'idempotency-key': 'idem-amigos-cash',
-        },
-        body: {
-          alaId: 'amigos-do-imperio',
-          size: 'M',
-          paymentMethod: 'CASH',
-          buyer: VALID_BUYER,
-        },
-      },
-      cashRes,
-    );
-    expect(cashRes.statusCode).toBe(200);
-    const cashBody = cashRes.body as { status: string; amountBrl: number; method: string };
-    expect(cashBody.status).toBe('RESERVED');
-    expect(cashBody.amountBrl).toBe(180);
-    expect(cashBody.method).toBe('CASH');
-
-    // 4) DESCONTO25 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 400 e não chama gateway
+    // 3) DESCONTO25 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 400 e não chama gateway
     const callsBeforeAmigosDesc25 = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     const amigosDesc25Res = createMockRes();
     await checkoutCreateHandler(
@@ -1753,7 +1716,7 @@ describe('checkout create, status, and webhook security', () => {
       callsBeforeAmigosDesc25,
     );
 
-    // 5) Cupom antigo DESCONTO50 rejeitado com 400
+    // 4) Cupom antigo DESCONTO50 rejeitado com 400
     const oldDesc50Res = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1763,7 +1726,7 @@ describe('checkout create, status, and webhook security', () => {
           alaId: 'olodum',
           size: 'M',
           couponCode: 'DESCONTO50',
-          paymentMethod: 'CASH',
+          paymentMethod: 'PIX',
           buyer: VALID_BUYER,
         },
       },
@@ -1772,7 +1735,7 @@ describe('checkout create, status, and webhook security', () => {
     expect(oldDesc50Res.statusCode).toBe(400);
     expect(JSON.stringify(oldDesc50Res.body)).toContain('inválido');
 
-    // 6) DESCONTO25 em 1 ala numerada -> 25% de R$ 200 = R$ 50 -> R$ 150
+    // 5) DESCONTO25 em 1 ala numerada -> 25% de R$ 200 = R$ 50 -> R$ 150
     const numberedDesc25Res = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1782,7 +1745,7 @@ describe('checkout create, status, and webhook security', () => {
           alaId: 'olodum',
           size: 'M',
           couponCode: 'DESCONTO25',
-          paymentMethod: 'CASH',
+          paymentMethod: 'PIX',
           buyer: VALID_BUYER,
         },
       },
@@ -1795,12 +1758,12 @@ describe('checkout create, status, and webhook security', () => {
       discountBrl: number;
       couponCode: string;
     };
-    expect(numberedDesc25Body.status).toBe('RESERVED');
+    expect(numberedDesc25Body.status).toBe('PENDING');
     expect(numberedDesc25Body.amountBrl).toBe(150);
     expect(numberedDesc25Body.discountBrl).toBe(50);
     expect(numberedDesc25Body.couponCode).toBe('DESCONTO25');
 
-    // 7) DESCONTO25 em 2 alas numeradas -> 25% de R$ 400 = R$ 100 -> R$ 300
+    // 6) DESCONTO25 em 2 alas numeradas -> 25% de R$ 400 = R$ 100 -> R$ 300
     const multiDesc25Res = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1812,7 +1775,7 @@ describe('checkout create, status, and webhook security', () => {
             { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
           ],
           couponCode: 'desconto25',
-          paymentMethod: 'CASH',
+          paymentMethod: 'PIX',
           buyer: VALID_BUYER,
         },
       },
@@ -1825,7 +1788,7 @@ describe('checkout create, status, and webhook security', () => {
       discountBrl: number;
       couponCode: string;
     };
-    expect(multiDesc25Body.status).toBe('RESERVED');
+    expect(multiDesc25Body.status).toBe('PENDING');
     expect(multiDesc25Body.amountBrl).toBe(300);
     expect(multiDesc25Body.discountBrl).toBe(100);
     expect(multiDesc25Body.couponCode).toBe('DESCONTO25');

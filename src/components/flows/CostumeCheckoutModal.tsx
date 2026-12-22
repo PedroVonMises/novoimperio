@@ -77,9 +77,7 @@ export function CostumeCheckoutModal({
               {step === 4
                 ? charge?.status === 'PAID'
                   ? 'PEDIDO CONFIRMADO · CARNAVAL 2027'
-                  : charge?.status === 'RESERVED'
-                    ? 'RESERVA CONFIRMADA · PAGAMENTO NA QUADRA'
-                    : 'FINALIZAR PAGAMENTO SEGURO'
+                  : 'FINALIZAR PAGAMENTO SEGURO'
                 : checkout.isMagicLinkMode
                   ? `LINK EXCLUSIVO · ALA AMIGOS DO IMPÉRIO · ETAPA ${step} DE 3`
                   : `COMPRA DE FANTASIA · ETAPA ${step} DE 3`}
@@ -94,9 +92,7 @@ export function CostumeCheckoutModal({
               {step === 4 &&
                 (charge?.status === 'PAID'
                   ? 'Pagamento Confirmado!'
-                  : charge?.status === 'RESERVED'
-                    ? 'Reserva Confirmada!'
-                    : 'Conclua seu Pagamento com Calma')}
+                  : 'Conclua seu Pagamento com Calma')}
             </h2>
           </div>
 
@@ -295,14 +291,10 @@ export function CostumeCheckoutModal({
                   onClick={checkout.handleCreateCharge}
                 >
                   {checkout.isSubmitting
-                    ? checkout.paymentMethod === 'CASH'
-                      ? 'Confirmando reserva...'
-                      : 'Gerando pagamento seguro...'
+                    ? 'Gerando pagamento seguro...'
                     : checkout.paymentMethod === 'PIX'
                       ? 'Gerar Pix'
-                      : checkout.paymentMethod === 'CASH'
-                        ? 'Confirmar Reserva (Dinheiro)'
-                        : 'Gerar Pagamento'}
+                      : 'Gerar Pagamento'}
                 </ActionButton>
               )}
             </>

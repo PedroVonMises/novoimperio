@@ -38,7 +38,7 @@ export interface AdminOrderBuyerDto {
 export interface AdminOrderDto {
   orderId: string;
   protocol: string;
-  provider: 'asaas' | 'infinitepay' | 'quadra';
+  provider: 'asaas' | 'infinitepay';
   providerChargeId: string;
   method: PaymentMethod;
   status: PaymentStatus;
@@ -62,16 +62,13 @@ export interface AdminOrdersSummaryDto {
   cancelledFilteredOrders: number;
   activeOrders: number;
   paidOrders: number;
-  reservedOrders: number;
   pendingOrders: number;
   overdueOrders: number;
   cancelledOrders: number;
   totalCostumesActive: number;
   paidCostumes: number;
-  reservedCostumes: number;
   pendingCostumes: number;
   confirmedRevenueBrl: number;
-  reservedRevenueBrl: number;
   pendingRevenueBrl: number;
   cancelledAmountBrl: number;
   totalDiscountBrl: number;
@@ -107,11 +104,9 @@ export interface AdminAlaBreakdownDto {
   unitPriceBrl: number;
   isActive: boolean;
   paidUnits: number;
-  reservedUnits: number;
   pendingUnits: number;
   cancelledUnits: number;
   confirmedRevenueBrl: number;
-  reservedRevenueBrl: number;
   stockAvailable: number;
   stockReserved: number;
   stockTotalRemaining: number;
@@ -124,7 +119,6 @@ export interface AdminDailySaleDto {
   orderCount: number;
   costumeCount: number;
   confirmedRevenueBrl: number;
-  reservedRevenueBrl: number;
   pendingRevenueBrl: number;
 }
 
@@ -140,10 +134,9 @@ export interface AdminOrdersResponseDto {
   cancelledOrders: AdminOrderDto[];
 }
 
-const VALID_METHODS: readonly PaymentMethod[] = ['PIX', 'CREDIT_CARD', 'CASH'];
+const VALID_METHODS: readonly PaymentMethod[] = ['PIX', 'CREDIT_CARD'];
 const VALID_STATUSES: readonly PaymentStatus[] = [
   'PAID',
-  'RESERVED',
   'PENDING',
   'OVERDUE',
   'CANCELLED',
@@ -156,12 +149,10 @@ const VALID_STATUSES: readonly PaymentStatus[] = [
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   PIX: 'Pix',
   CREDIT_CARD: 'Cartão de Crédito',
-  CASH: 'Dinheiro (na Quadra)',
 };
 
 const STATUS_LABELS: Record<PaymentStatus, string> = {
   PAID: 'Pago',
-  RESERVED: 'Reservado (Quadra)',
   PENDING: 'Pendente',
   OVERDUE: 'Vencido',
   CANCELLED: 'Cancelado',
@@ -389,7 +380,6 @@ export async function buildAdminOrdersReport(
 
   // Summary accumulators
   let paidOrders = 0;
-  let reservedOrders = 0;
   let pendingOrders = 0;
   let overdueOrders = 0;
   const cancelledOrdersCount = cancelledOrders.length;
@@ -398,11 +388,9 @@ export async function buildAdminOrdersReport(
   );
 
   let paidCostumes = 0;
-  let reservedCostumes = 0;
   let pendingCostumes = 0;
 
   let confirmedRevenueBrl = 0;
-  let reservedRevenueBrl = 0;
   let pendingRevenueBrl = 0;
   let totalDiscountBrl = 0;
   let couponsUsedCount = 0;
@@ -460,11 +448,9 @@ export async function buildAdminOrdersReport(
       unitPriceBrl: entry.priceBrl,
       isActive: entry.isActive !== false,
       paidUnits: 0,
-      reservedUnits: 0,
       pendingUnits: 0,
       cancelledUnits: 0,
       confirmedRevenueBrl: 0,
-      reservedRevenueBrl: 0,
       stockAvailable: stock?.stockAvailable ?? 0,
       stockReserved: stock?.stockReserved ?? 0,
       stockTotalRemaining: stock?.stockTotalRemaining ?? 0,
@@ -488,10 +474,6 @@ export async function buildAdminOrdersReport(
       paidOrders += 1;
       paidCostumes += order.totalQuantity;
       confirmedRevenueBrl = roundMoney(confirmedRevenueBrl + order.amountBrl);
-    } else if (order.status === 'RESERVED') {
-      reservedOrders += 1;
-      reservedCostumes += order.totalQuantity;
-      reservedRevenueBrl = roundMoney(reservedRevenueBrl + order.amountBrl);
     } else if (order.status === 'PENDING') {
       pendingOrders += 1;
       pendingCostumes += order.totalQuantity;
@@ -534,7 +516,6 @@ export async function buildAdminOrdersReport(
           orderCount: 0,
           costumeCount: 0,
           confirmedRevenueBrl: 0,
-          reservedRevenueBrl: 0,
           pendingRevenueBrl: 0,
         };
         dailyBuckets.set(dateKey, day);
@@ -543,8 +524,6 @@ export async function buildAdminOrdersReport(
       day.costumeCount += order.totalQuantity;
       if (order.status === 'PAID') {
         day.confirmedRevenueBrl = roundMoney(day.confirmedRevenueBrl + order.amountBrl);
-      } else if (order.status === 'RESERVED') {
-        day.reservedRevenueBrl = roundMoney(day.reservedRevenueBrl + order.amountBrl);
       } else {
         day.pendingRevenueBrl = roundMoney(day.pendingRevenueBrl + order.amountBrl);
       }
@@ -563,11 +542,9 @@ export async function buildAdminOrdersReport(
           unitPriceBrl: item.unitPriceBrl,
           isActive: false,
           paidUnits: 0,
-          reservedUnits: 0,
           pendingUnits: 0,
           cancelledUnits: 0,
           confirmedRevenueBrl: 0,
-          reservedRevenueBrl: 0,
           stockAvailable: 0,
           stockReserved: 0,
           stockTotalRemaining: 0,
@@ -583,9 +560,6 @@ export async function buildAdminOrdersReport(
       if (order.status === 'PAID') {
         alaBucket.paidUnits += qty;
         alaBucket.confirmedRevenueBrl = roundMoney(alaBucket.confirmedRevenueBrl + itemNetRevenue);
-      } else if (order.status === 'RESERVED') {
-        alaBucket.reservedUnits += qty;
-        alaBucket.reservedRevenueBrl = roundMoney(alaBucket.reservedRevenueBrl + itemNetRevenue);
       } else if (order.status === 'PENDING' || order.status === 'OVERDUE') {
         alaBucket.pendingUnits += qty;
       }
@@ -596,11 +570,9 @@ export async function buildAdminOrdersReport(
     }
   }
 
-  const activeOrders = paidOrders + reservedOrders + pendingOrders + overdueOrders;
-  const totalCostumesActive = paidCostumes + reservedCostumes + pendingCostumes;
-  const activeRevenueTotal = roundMoney(
-    confirmedRevenueBrl + reservedRevenueBrl + pendingRevenueBrl,
-  );
+  const activeOrders = paidOrders + pendingOrders + overdueOrders;
+  const totalCostumesActive = paidCostumes + pendingCostumes;
+  const activeRevenueTotal = roundMoney(confirmedRevenueBrl + pendingRevenueBrl);
   const averageTicketBrl = activeOrders > 0 ? roundMoney(activeRevenueTotal / activeOrders) : 0;
   const conversionPaidRate =
     analyzableOrders.length > 0 ? roundPercent((paidOrders / analyzableOrders.length) * 100) : 0;
@@ -634,16 +606,13 @@ export async function buildAdminOrdersReport(
       cancelledFilteredOrders: cancelledOrders.length,
       activeOrders,
       paidOrders,
-      reservedOrders,
       pendingOrders,
       overdueOrders,
       cancelledOrders: cancelledOrdersCount,
       totalCostumesActive,
       paidCostumes,
-      reservedCostumes,
       pendingCostumes,
       confirmedRevenueBrl,
-      reservedRevenueBrl,
       pendingRevenueBrl,
       cancelledAmountBrl,
       totalDiscountBrl,

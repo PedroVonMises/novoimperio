@@ -66,7 +66,6 @@ const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', {
 
 const STATUS_LABELS: Record<AdminOrderStatus, string> = {
   PAID: 'Pago',
-  RESERVED: 'Reserva na Quadra',
   PENDING: 'Pendente',
   OVERDUE: 'Vencido',
   CANCELLED: 'Cancelado',
@@ -75,13 +74,11 @@ const STATUS_LABELS: Record<AdminOrderStatus, string> = {
 const METHOD_LABELS: Record<AdminPaymentMethod, string> = {
   PIX: 'Pix',
   CREDIT_CARD: 'Cartão',
-  CASH: 'Dinheiro',
 };
 
 const PROVIDER_LABELS: Record<AdminOrderDto['provider'], string> = {
   asaas: 'Asaas',
   infinitepay: 'InfinitePay',
-  quadra: 'Quadra',
 };
 
 const SORT_LABELS: Record<AdminOrdersSort, string> = {
@@ -118,7 +115,6 @@ const STATUS_CHIP_COLORS: Record<
   { bg: RgbTuple; text: RgbTuple; border: RgbTuple }
 > = {
   PAID: { bg: [229, 246, 236], text: [11, 94, 49], border: [14, 122, 64] },
-  RESERVED: { bg: [230, 242, 251], text: [17, 83, 143], border: [23, 105, 178] },
   PENDING: { bg: [254, 244, 223], text: [122, 75, 0], border: [161, 100, 0] },
   OVERDUE: { bg: [252, 236, 228], text: [140, 51, 0], border: [140, 51, 0] },
   CANCELLED: { bg: [252, 231, 242], text: [158, 11, 85], border: [209, 20, 116] },
@@ -233,7 +229,6 @@ export function buildPdfReportModel(
 ): PdfReportModel {
   const statusCounts: Record<AdminOrderStatus, number> = {
     PAID: 0,
-    RESERVED: 0,
     PENDING: 0,
     OVERDUE: 0,
     CANCELLED: 0,
@@ -416,7 +411,6 @@ export async function downloadOrdersPdfReport(
 
   const statusBreakdownText = [
     `Pago: ${model.summary.statusCounts.PAID}`,
-    `Reserva: ${model.summary.statusCounts.RESERVED}`,
     `Pend.: ${model.summary.statusCounts.PENDING}`,
     `Venc.: ${model.summary.statusCounts.OVERDUE}`,
   ].join(' · ');

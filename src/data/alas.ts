@@ -48,7 +48,7 @@ export const ALA_CATEGORIES: readonly AlaCategory[] = [
   'Tradicionais',
 ];
 
-const PIX_ADVANTAGE = 'Aprovação imediata no Pix — Cartão até 3x ou Dinheiro na retirada';
+const PIX_ADVANTAGE = 'Aprovação imediata no Pix — Cartão em até 3x';
 
 export const ALL_ALAS_2027: readonly AlaItem[] = [
   {

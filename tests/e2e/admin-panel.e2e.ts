@@ -21,17 +21,14 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
     cancelledFilteredOrders: 0,
     activeOrders: 2,
     paidOrders: 1,
-    reservedOrders: 1,
-    pendingOrders: 0,
+    pendingOrders: 1,
     overdueOrders: 0,
     cancelledOrders: 0,
     totalCostumesActive: 3,
     paidCostumes: 2,
-    reservedCostumes: 1,
-    pendingCostumes: 0,
+    pendingCostumes: 1,
     confirmedRevenueBrl: 380,
-    reservedRevenueBrl: 200,
-    pendingRevenueBrl: 0,
+    pendingRevenueBrl: 200,
     cancelledAmountBrl: 0,
     totalDiscountBrl: 20,
     couponsUsedCount: 1,
@@ -52,16 +49,6 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
     {
       method: 'CREDIT_CARD',
       label: 'Cartão de Crédito',
-      orderCount: 0,
-      costumeCount: 0,
-      confirmedRevenueBrl: 0,
-      expectedRevenueBrl: 0,
-      totalRevenueBrl: 0,
-      sharePercent: 0,
-    },
-    {
-      method: 'CASH',
-      label: 'Dinheiro (na Quadra)',
       orderCount: 1,
       costumeCount: 1,
       confirmedRevenueBrl: 0,
@@ -72,8 +59,7 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
   ],
   byStatus: [
     { status: 'PAID', label: 'Pago', orderCount: 1, costumeCount: 2, amountBrl: 380, sharePercent: 50 },
-    { status: 'RESERVED', label: 'Reservado (Quadra)', orderCount: 1, costumeCount: 1, amountBrl: 200, sharePercent: 50 },
-    { status: 'PENDING', label: 'Pendente', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
+    { status: 'PENDING', label: 'Pendente', orderCount: 1, costumeCount: 1, amountBrl: 200, sharePercent: 50 },
     { status: 'OVERDUE', label: 'Vencido', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
     { status: 'CANCELLED', label: 'Cancelado', orderCount: 0, costumeCount: 0, amountBrl: 0, sharePercent: 0 },
   ],
@@ -85,11 +71,9 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
       unitPriceBrl: 200,
       isActive: true,
       paidUnits: 2,
-      reservedUnits: 0,
       pendingUnits: 0,
       cancelledUnits: 0,
       confirmedRevenueBrl: 380,
-      reservedRevenueBrl: 0,
       stockAvailable: 38,
       stockReserved: 0,
       stockTotalRemaining: 38,
@@ -102,11 +86,9 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
       unitPriceBrl: 200,
       isActive: true,
       paidUnits: 0,
-      reservedUnits: 1,
-      pendingUnits: 0,
+      pendingUnits: 1,
       cancelledUnits: 0,
       confirmedRevenueBrl: 0,
-      reservedRevenueBrl: 200,
       stockAvailable: 39,
       stockReserved: 1,
       stockTotalRemaining: 40,
@@ -119,8 +101,7 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
       orderCount: 2,
       costumeCount: 3,
       confirmedRevenueBrl: 380,
-      reservedRevenueBrl: 200,
-      pendingRevenueBrl: 0,
+      pendingRevenueBrl: 200,
     },
   ],
   orders: [
@@ -165,10 +146,10 @@ const MOCK_ORDERS_REPORT: MockOrdersPayload = {
     {
       orderId: 'NI-2027-ORD-02',
       protocol: 'NI-2027-C3D4',
-      provider: 'quadra',
-      providerChargeId: 'cash_NI-2027-C3D4',
-      method: 'CASH',
-      status: 'RESERVED',
+      provider: 'infinitepay',
+      providerChargeId: 'inv_NI-2027-C3D4',
+      method: 'CREDIT_CARD',
+      status: 'PENDING',
       amountBrl: 200,
       subtotalBrl: 200,
       discountBrl: 0,
@@ -438,7 +419,7 @@ test('hardening HTML em /admin/ e fluxo completo de login (401/403/200), filtros
   await expect(page.getByText('Maria Helena Santos')).toBeVisible();
   await expect(page.getByText('Carlos Eduardo Lima')).toBeHidden();
 
-  await page.getByLabel('Forma de Pagamento').selectOption('CASH');
+  await page.getByLabel('Forma de Pagamento').selectOption('CREDIT_CARD');
   await expect(page.getByText(/Nenhum pedido encontrado com estes filtros/i)).toBeVisible();
   await page.getByRole('button', { name: /Limpar filtros/i }).first().click();
   await expect(page.getByText('Carlos Eduardo Lima')).toBeVisible();
@@ -529,7 +510,7 @@ test('matriz Mode x Control (Light, Dark, Senior, Senior-Light): overflow, alvos
       '.admin-header__title',
       '.admin-kpi-card__value',
       '.admin-status-chip--paid',
-      '.admin-status-chip--reserved',
+      '.admin-status-chip--pending',
       '.admin-cpf-toggle',
       '.admin-details-btn',
     ]) {

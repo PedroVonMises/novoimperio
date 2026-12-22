@@ -553,7 +553,7 @@ describe('admin security, session revocation, PII encryption & orders reports', 
   });
 
   describe('AES-256-GCM at-rest CPF encryption & zero PII/secret leakage', () => {
-    it('encrypts buyer.cpf at rest for CASH, PIX, and CREDIT_CARD without leaking buyer/cpf in checkout responses or statusToken in admin orders', async () => {
+    it('encrypts buyer.cpf at rest for PIX and CREDIT_CARD without leaking buyer/cpf in checkout responses or statusToken in admin orders', async () => {
       process.env.ADMIN_API_KEY = VALID_ADMIN_KEY;
       process.env.ORDER_PII_ENCRYPTION_KEY = VALID_PII_KEY;
 
@@ -587,7 +587,7 @@ describe('admin security, session revocation, PII encryption & orders reports', 
         });
       }) as unknown as typeof fetch;
 
-      const methods = ['CASH', 'PIX', 'CREDIT_CARD'] as const;
+      const methods = ['PIX', 'CREDIT_CARD'] as const;
       for (const method of methods) {
         const createRes = createMockRes();
         await checkoutCreateHandler(
@@ -662,14 +662,14 @@ describe('admin security, session revocation, PII encryption & orders reports', 
       expect(ordersRes.statusCode).toBe(200);
 
       const payload = ordersRes.body as AdminOrdersResponseDto;
-      expect(payload.orders).toHaveLength(5);
+      expect(payload.orders).toHaveLength(4);
 
       // Zero statusToken leakage
       for (const order of payload.orders) {
         expect('statusToken' in (order as unknown as Record<string, unknown>)).toBe(false);
       }
 
-      const encryptedDecrypted = payload.orders.find((o) => o.method === 'CASH');
+      const encryptedDecrypted = payload.orders.find((o) => o.method === 'CREDIT_CARD');
       expect(encryptedDecrypted?.buyer.cpf).toBe('52998224725');
       expect(encryptedDecrypted?.buyer.cpfFormatted).toBe('529.982.247-25');
       expect(encryptedDecrypted?.buyer.cpfMasked).toBe('***.***.247-25');
@@ -721,9 +721,8 @@ describe('admin security, session revocation, PII encryption & orders reports', 
         makeOrder({
           orderId: 'ORD-2',
           protocol: 'NI-2027-0002',
-          provider: 'quadra',
-          method: 'CASH',
-          status: 'RESERVED',
+          method: 'PIX',
+          status: 'PENDING',
           amountBrl: 200,
           createdAt: '2026-12-14T14:00:00.000Z',
           buyer: { name: 'Carlos Eduardo', cpf: encryptCpfForStorage('11144477735') },
@@ -792,13 +791,11 @@ describe('admin security, session revocation, PII encryption & orders reports', 
       expect(report.summary.totalOrders).toBe(5);
       expect(report.summary.activeOrders).toBe(4);
       expect(report.summary.paidOrders).toBe(1);
-      expect(report.summary.reservedOrders).toBe(1);
-      expect(report.summary.pendingOrders).toBe(1);
+      expect(report.summary.pendingOrders).toBe(2);
       expect(report.summary.overdueOrders).toBe(1);
       expect(report.summary.cancelledOrders).toBe(1);
       expect(report.summary.confirmedRevenueBrl).toBe(380);
-      expect(report.summary.reservedRevenueBrl).toBe(200);
-      expect(report.summary.pendingRevenueBrl).toBe(400);
+      expect(report.summary.pendingRevenueBrl).toBe(600);
       expect(report.summary.totalCostumesActive).toBe(5);
       expect(report.summary.averageTicketBrl).toBe(245); // (380+200+400)/4
       expect(report.summary.couponsUsedCount).toBe(1);
@@ -808,7 +805,7 @@ describe('admin security, session revocation, PII encryption & orders reports', 
       const dec14 = report.dailySales.find((d) => d.date === '2026-12-14');
       expect(dec14?.orderCount).toBe(2);
       expect(dec14?.confirmedRevenueBrl).toBe(380);
-      expect(dec14?.reservedRevenueBrl).toBe(200);
+      expect(dec14?.pendingRevenueBrl).toBe(200);
 
       // byAla includes authoritative stock
       const ala03 = report.byAla.find((a) => a.alaId === 'migrantes-da-esperanca');
@@ -823,8 +820,8 @@ describe('admin security, session revocation, PII encryption & orders reports', 
           method: 'GET',
           headers: { ...SAME_ORIGIN_HEADERS, cookie: `ni_admin_session=${token}` },
           query: {
-            status: 'RESERVED',
-            method: 'CASH',
+            status: 'PENDING',
+            method: 'PIX',
             alaId: 'construindo-pontes',
             search: '11144477735',
             from: '2026-12-14',

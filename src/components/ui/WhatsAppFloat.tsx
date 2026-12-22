@@ -52,7 +52,7 @@ export function WhatsAppFloat({ suppressed = false }: WhatsAppFloatProps) {
       message: AMIGOS_WHATSAPP_INTEREST_MESSAGE,
     },
     {
-      label: 'Preciso de ajuda para pagar no Pix, Cartão ou Dinheiro',
+      label: 'Preciso de ajuda para pagar no Pix ou Cartão',
       message:
         'Olá, diretoria da Novo Império! Estou no site oficial e gostaria de orientação para finalizar o pagamento da minha fantasia 2027.',
     },

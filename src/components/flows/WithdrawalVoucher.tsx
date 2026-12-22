@@ -6,7 +6,7 @@ import { formatBrl, type CostumeSize } from '../../data/alas';
 import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
 import { buildWhatsAppUrl, PLACEHOLDER_CONTACTS } from '../../data/placeholders';
 
-export type VoucherPaymentMethod = 'PIX' | 'CREDIT_CARD' | 'CASH';
+export type VoucherPaymentMethod = 'PIX' | 'CREDIT_CARD';
 
 export interface VoucherCostumeItem {
   alaId: string;
@@ -27,13 +27,11 @@ export interface WithdrawalVoucherProps {
   referralCode?: string;
   couponCode?: string;
   discountBrl?: number;
-  mode?: 'paid' | 'cash_reservation';
 }
 
 const PAYMENT_METHOD_LABELS: Record<VoucherPaymentMethod, string> = {
   PIX: 'Pix',
   CREDIT_CARD: 'Cartão de Crédito/Débito',
-  CASH: 'Dinheiro (na retirada)',
 };
 
 /** Código QR escaneável que codifica o protocolo oficial de retirada (NI2027-....). */
@@ -48,9 +46,7 @@ export function WithdrawalVoucher({
   referralCode,
   couponCode,
   discountBrl,
-  mode = 'paid',
 }: WithdrawalVoucherProps) {
-  const isCashReservation = mode === 'cash_reservation';
   const safeBuyerName = buyerName.trim() || 'Desfilante Imperiano';
   const itemsSummary = items
     .map((item, idx) => {
@@ -60,17 +56,13 @@ export function WithdrawalVoucher({
     .join('\n');
 
   const whatsappMessage = [
-    isCashReservation
-      ? `Olá, ${SCHOOL_IDENTITY.shortName}! Reserva em dinheiro confirmada para pagamento na retirada:`
-      : `Olá, ${SCHOOL_IDENTITY.shortName}! Pagamento confirmado - Comprovante de Retirada:`,
+    `Olá, ${SCHOOL_IDENTITY.shortName}! Pagamento confirmado - Comprovante de Retirada:`,
     `Protocolo: ${protocol}`,
     `Responsável: ${safeBuyerName}`,
     buyerWhatsapp ? `WhatsApp: ${buyerWhatsapp}` : null,
     `Fantasias (${items.length}):`,
     itemsSummary,
-    isCashReservation
-      ? `Valor a pagar em dinheiro na retirada: ${formatBrl(amountBrl)}`
-      : `Total pago: ${formatBrl(amountBrl)} (${PAYMENT_METHOD_LABELS[paymentMethod]})`,
+    `Total pago: ${formatBrl(amountBrl)} (${PAYMENT_METHOD_LABELS[paymentMethod]})`,
     couponCode && discountBrl ? `Cupom aplicado: ${couponCode} (-${formatBrl(discountBrl)})` : null,
     referralCode ? `Indicação: ${referralCode}` : null,
     `Local de retirada: ${PLACEHOLDER_CONTACTS.quadraAddressDisplay}`,
@@ -86,9 +78,7 @@ export function WithdrawalVoucher({
       <div className="withdrawal-voucher__head">
         <div>
           <p className="t-eyebrow t-eyebrow--accent">
-            {isCashReservation
-              ? `COMPROVANTE DE RESERVA · CARNAVAL ${ENREDO_2027.year}`
-              : `COMPROVANTE DE RETIRADA - CARNAVAL ${ENREDO_2027.year}`}
+            COMPROVANTE DE RETIRADA - CARNAVAL {ENREDO_2027.year}
           </p>
           <h3 id="voucher-title" className="t-h3" style={{ marginTop: '4px' }}>
             {SCHOOL_IDENTITY.fullName}
@@ -96,7 +86,7 @@ export function WithdrawalVoucher({
         </div>
         <span className="withdrawal-voucher__status">
           <Check size={18} aria-hidden="true" />
-          {isCashReservation ? 'Reserva Confirmada · Pagar na Retirada' : 'Pagamento Confirmado'}
+          Pagamento Confirmado
         </span>
       </div>
 
@@ -120,9 +110,7 @@ export function WithdrawalVoucher({
           </div>
 
           <div>
-            <span className="withdrawal-voucher__meta-label">
-              {isCashReservation ? 'Valor a pagar em dinheiro na retirada' : 'Total pago'}
-            </span>
+            <span className="withdrawal-voucher__meta-label">Total pago</span>
             <p className="withdrawal-voucher__meta-value">
               {formatBrl(amountBrl)} ({PAYMENT_METHOD_LABELS[paymentMethod]})
             </p>
@@ -177,9 +165,7 @@ export function WithdrawalVoucher({
             Local de Retirada: Quadra da Novo Império - Caratoira, Vitoria-ES
           </p>
           <p className="muted" style={{ fontSize: '0.875rem' }}>
-            {isCashReservation
-              ? 'Pagamento em dinheiro no ato da retirada na Quadra da Novo Império - Caratoíra, Vitória-ES. Leve este comprovante (impresso ou no celular) e um documento oficial com foto no mesmo nome e CPF do cadastro.'
-              : `${ENREDO_2027.paradeDate} · ${ENREDO_2027.venue}. Leve este comprovante (impresso ou no celular) e um documento oficial com foto.`}
+            {`${ENREDO_2027.paradeDate} · ${ENREDO_2027.venue}. Leve este comprovante (impresso ou no celular) e um documento oficial com foto.`}
           </p>
         </div>
       </div>
@@ -202,11 +188,7 @@ export function WithdrawalVoucher({
           style={{ flex: '1 1 220px' }}
         >
           <WhatsAppIcon className="withdrawal-voucher__wa-icon" />
-          <span>
-            {isCashReservation
-              ? 'Confirmar Reserva no WhatsApp'
-              : 'Enviar Comprovante no WhatsApp'}
-          </span>
+          <span>Enviar Comprovante no WhatsApp</span>
         </a>
       </div>
     </section>

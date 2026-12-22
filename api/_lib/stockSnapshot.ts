@@ -3,7 +3,7 @@
  * - Public read-only endpoint GET /api/catalog/stock (strict allowlist DTO)
  * - Admin orders & inventory report (api/_lib/adminOrders.ts)
  *
- * Security boundary: reads ONLY order status (PAID | RESERVED) and item
+ * Security boundary: reads ONLY order status (PAID) and item
  * (alaId, size, quantity) + InventoryItem (quantity, reserved). Never reads or
  * exposes buyer identity, CPF, statusToken, WhatsApp, email, or financials.
  */
@@ -54,7 +54,7 @@ function toSafeNonNegativeInt(raw: unknown, fallback: number): number {
 
 /**
  * Reconciles live catalog stock per ala/size from authoritative catalog quotas,
- * inventoryStore entries, and confirmed orders (PAID | RESERVED).
+ * inventoryStore entries, and confirmed orders (PAID).
  *
  * Uses Math.min(invQty, catalogQty - confirmedSold) so legacy/drift orders are
  * reflected immediately without double-deducting when inventoryStore already decremented.
@@ -67,7 +67,7 @@ export function computeReconciledStockSnapshot(
   const confirmedSoldByKey = new Map<string, number>();
 
   for (const order of orders) {
-    if (order.status !== 'PAID' && order.status !== 'RESERVED') {
+    if (order.status !== 'PAID') {
       continue;
     }
     if (!Array.isArray(order.items)) {

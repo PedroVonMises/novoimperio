@@ -54,7 +54,7 @@ describe('WhatsAppFloat (atendimento oficial no WhatsApp)', () => {
 
     expect(
       screen.getByRole('link', {
-        name: 'Preciso de ajuda para pagar no Pix, Cartão ou Dinheiro',
+        name: 'Preciso de ajuda para pagar no Pix ou Cartão',
       }),
     ).toBeInTheDocument();
     expect(

@@ -65,7 +65,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByText(/2\. Seus Dados para Retirada/)).toBeInTheDocument();
   });
 
-  it('renderiza Pix, Cartão de Crédito/Débito (até 3×) e Dinheiro (na retirada), sem opção antiga', () => {
+  it('renderiza Pix, Cartão de Crédito/Débito (até 3×), sem opções descontinuadas', () => {
     render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
     fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
@@ -82,7 +82,8 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByText(/3\. Escolha Como Prefere Pagar/)).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Pix: Aprovação na hora/ })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Cartão de Crédito\/Débito \(1× a 3×\)/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { name: /Dinheiro/ })).toBeNull();
     expect(screen.queryByText(new RegExp(['bol', 'eto'].join(''), 'i'))).toBeNull();
   });
 
@@ -255,50 +256,6 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     await waitFor(() =>
       expect(screen.getByText(/Esta cobrança foi cancelada ou estornada/i)).toBeInTheDocument(),
     );
-  });
-
-  it('confirma reserva em Dinheiro (na retirada) exibindo comprovante de reserva com QR escaneável', async () => {
-    globalThis.fetch = vi.fn(async (url: string | URL) => {
-      const u = String(url);
-      if (u.includes('/api/checkout/create')) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            orderId: 'order_cash_99',
-            protocol: 'NI2027-CASH99',
-            statusToken: 'tok_cash_123',
-            provider: 'quadra',
-            method: 'CASH',
-            amountBrl: 200,
-            status: 'RESERVED',
-            expiresInMinutes: 0,
-          }),
-        };
-      }
-      return { ok: true, status: 200, json: async () => ({ ok: true }) };
-    }) as unknown as typeof fetch;
-
-    render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
-    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
-      target: { value: 'Maria da Silva' },
-    });
-    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
-      target: { value: '11144477735' },
-    });
-    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
-      target: { value: '27999990000' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
-
-    fireEvent.click(screen.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar Reserva \(Dinheiro\)/ }));
-
-    await waitFor(() => expect(screen.getByText(/Reserva Confirmada!/)).toBeInTheDocument());
-    expect(screen.getByText(/Valor a pagar em dinheiro na retirada/i)).toBeInTheDocument();
-    expect(screen.getByText(/NI2027-CASH99/)).toBeInTheDocument();
-    expect(document.querySelector('svg')).not.toBeNull();
   });
 
   it('oculta Amigos do Império do checkout e faz fallback seguro quando initialAlaId="amigos-do-imperio"', () => {
@@ -560,7 +517,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(screen.getByText(/NI2027-PIXVIS1/)).toBeInTheDocument();
   });
 
-  it('modo link mágico: exibe prévia da Ala Amigos do Império, oculta select da loja, oferece tamanhos PP-EXG e envia x-magic-token em Pix, Cartão e Dinheiro', async () => {
+  it('modo link mágico: exibe prévia da Ala Amigos do Império, oculta select da loja, oferece tamanhos PP-EXG e envia x-magic-token em Pix e Cartão', async () => {
     const sentRequests: Array<{ headers?: Record<string, string>; body: Record<string, unknown> }> = [];
     globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
@@ -570,7 +527,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
           headers: init?.headers as Record<string, string>,
           body: parsed,
         });
-        const method = parsed.paymentMethod as 'PIX' | 'CREDIT_CARD' | 'CASH';
+        const method = parsed.paymentMethod as 'PIX' | 'CREDIT_CARD';
         return {
           ok: true,
           status: 200,
@@ -578,14 +535,13 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
             orderId: `order_magic_${method}`,
             protocol: `NI2027-MGC${method}`,
             statusToken: 'tok_magic_1',
-            provider: method === 'CASH' ? 'quadra' : 'asaas',
+            provider: 'asaas',
             method,
             amountBrl: method === 'PIX' ? 360 : 180,
-            status: method === 'CASH' ? 'RESERVED' : 'PENDING',
+            status: 'PENDING',
             pixPayload: method === 'PIX' ? '000201PIXMAGIC' : undefined,
-            checkoutUrl:
-              method === 'CASH' ? undefined : `https://sandbox.asaas.com/i/magic_${method}`,
-            expiresInMinutes: method === 'CASH' ? 0 : 30,
+            checkoutUrl: `https://sandbox.asaas.com/i/magic_${method}`,
+            expiresInMinutes: 30,
           }),
         };
       }
@@ -681,32 +637,6 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
     expect(sentRequests[1].headers?.['x-magic-token']).toBe('token-magico-teste');
     expect(sentRequests[1].body.installments).toBe(3);
     cardRender.unmount();
-
-    // Cash reservation via magic link
-    render(
-      <CostumeCheckoutModal
-        isOpen
-        initialAlaId="amigos-do-imperio"
-        magicAccessToken="token-magico-teste"
-        onClose={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
-    fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
-      target: { value: 'Maria da Silva' },
-    });
-    fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
-      target: { value: '11144477735' },
-    });
-    fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
-      target: { value: '27999990000' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Dinheiro \(na retirada na quadra\)/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar Reserva \(Dinheiro\)/ }));
-    await waitFor(() => expect(screen.getByText(/Reserva Confirmada!/)).toBeInTheDocument());
-    expect(screen.getByText(/ALA AMIGOS - Amigos do Império/)).toBeInTheDocument();
-    expect(sentRequests[2].headers?.['x-magic-token']).toBe('token-magico-teste');
   });
 
   it('aplica cupom DESCONTO25 (25% do pedido) em alas numeradas, rejeita DESCONTO50 antigo e bloqueia na Ala Amigos do Império', () => {

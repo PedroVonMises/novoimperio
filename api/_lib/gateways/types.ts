@@ -1,6 +1,6 @@
-export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'CASH';
+export type PaymentMethod = 'PIX' | 'CREDIT_CARD';
 
-export type PaymentStatus = 'PENDING' | 'RESERVED' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
 
 export interface CreateChargeInput {
   orderId: string;
@@ -20,7 +20,7 @@ export interface CreateChargeInput {
 export interface CreateChargeOutput {
   orderId: string;
   protocol: string;
-  provider: 'asaas' | 'infinitepay' | 'quadra';
+  provider: 'asaas' | 'infinitepay';
   providerChargeId: string;
   method: PaymentMethod;
   amountBrl: number;

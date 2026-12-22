@@ -15,13 +15,13 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'como-comprar-fantasia',
     question: 'Como compro uma fantasia para o Carnaval 2027?',
     answer:
-      'Escolha a ala desejada, selecione o tamanho, clique em "Comprar Fantasia", preencha seus dados e finalize o pagamento por Pix, Cartão ou Dinheiro (retirada na Quadra);',
+      'Escolha a ala desejada, selecione o tamanho, clique em "Comprar Fantasia", preencha seus dados e finalize o pagamento por Pix ou Cartão;',
   },
   {
     id: 'formas-pagamento',
     question: 'Quais formas de pagamento são aceitas?',
     answer:
-      'Pix (aprovação imediata), Cartão de Crédito/Débito (até 3x sem juros) e Dinheiro (reserva pelo site com pagamento na retirada na Quadra).',
+      'Pix (aprovação imediata) e Cartão de Crédito/Débito (até 3x sem juros).',
   },
   {
     id: 'prazo-entrega',

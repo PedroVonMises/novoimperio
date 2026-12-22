@@ -186,7 +186,7 @@ describe('GET /api/catalog/stock — security & hardening', () => {
 });
 
 describe('1:1 stock parity & reconciliation between public endpoint and admin report', () => {
-  it('deducts CASH (RESERVED) and PIX (PAID) orders identically across public stock and admin byAla', async () => {
+  it('deducts paid Pix and card orders identically across public stock and admin byAla', async () => {
     const resPix = await reserveStock([{ alaId: 'migrantes-da-esperanca', size: 'M', quantity: 2 }]);
     expect(resPix.ok).toBe(true);
     await confirmReservation(resPix.reservationId!);
@@ -210,16 +210,15 @@ describe('1:1 stock parity & reconciliation between public endpoint and admin re
       }),
     );
 
-    const resCash = await reserveStock([{ alaId: 'migrantes-da-esperanca', size: 'G', quantity: 3 }]);
-    expect(resCash.ok).toBe(true);
-    await confirmReservation(resCash.reservationId!);
+    const resCard = await reserveStock([{ alaId: 'migrantes-da-esperanca', size: 'G', quantity: 3 }]);
+    expect(resCard.ok).toBe(true);
+    await confirmReservation(resCard.reservationId!);
     await saveOrderRecord(
       makeOrder({
-        orderId: 'order_cash_1',
-        protocol: 'NI2027-CSH00001',
-        provider: 'quadra',
-        method: 'CASH',
-        status: 'RESERVED',
+        orderId: 'order_card_1',
+        protocol: 'NI2027-CRD00001',
+        method: 'CREDIT_CARD',
+        status: 'PAID',
         amountBrl: 600,
         subtotalBrl: 600,
         items: [

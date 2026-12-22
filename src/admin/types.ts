@@ -4,11 +4,11 @@ export interface AdminSessionState {
   expiresAt: string;
 }
 
-export type AdminOrderStatus = 'PAID' | 'RESERVED' | 'PENDING' | 'OVERDUE' | 'CANCELLED';
+export type AdminOrderStatus = 'PAID' | 'PENDING' | 'OVERDUE' | 'CANCELLED';
 
-export type AdminPaymentMethod = 'PIX' | 'CREDIT_CARD' | 'CASH';
+export type AdminPaymentMethod = 'PIX' | 'CREDIT_CARD';
 
-export type AdminOrderProvider = 'asaas' | 'infinitepay' | 'quadra';
+export type AdminOrderProvider = 'asaas' | 'infinitepay';
 
 export type AdminOrdersSort = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
 
@@ -59,16 +59,13 @@ export interface AdminOrdersSummaryDto {
   cancelledFilteredOrders: number;
   activeOrders: number;
   paidOrders: number;
-  reservedOrders: number;
   pendingOrders: number;
   overdueOrders: number;
   cancelledOrders: number;
   totalCostumesActive: number;
   paidCostumes: number;
-  reservedCostumes: number;
   pendingCostumes: number;
   confirmedRevenueBrl: number;
-  reservedRevenueBrl: number;
   pendingRevenueBrl: number;
   cancelledAmountBrl: number;
   totalDiscountBrl: number;
@@ -104,11 +101,9 @@ export interface AdminAlaBreakdownDto {
   unitPriceBrl: number;
   isActive: boolean;
   paidUnits: number;
-  reservedUnits: number;
   pendingUnits: number;
   cancelledUnits: number;
   confirmedRevenueBrl: number;
-  reservedRevenueBrl: number;
   stockAvailable: number;
   stockReserved: number;
   stockTotalRemaining: number;
@@ -121,7 +116,6 @@ export interface AdminDailySalesPointDto {
   orderCount: number;
   costumeCount: number;
   confirmedRevenueBrl: number;
-  reservedRevenueBrl: number;
   pendingRevenueBrl: number;
 }
 

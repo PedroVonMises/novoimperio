@@ -42,27 +42,24 @@ export function CheckoutStepCharge({
   onSimulatePaid,
   onCheckStatusNow,
 }: CheckoutStepChargeProps) {
-  if (charge.status === 'PAID' || charge.status === 'RESERVED' || charge.method === 'CASH') {
-    const isPaid = charge.status === 'PAID';
+  if (charge.status === 'PAID') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {isPaid && (
-          <div className="pix-confirmed-banner" role="status" aria-live="assertive">
-            <p className="pix-confirmed-banner__title">
-              <CheckCircle2 size={22} aria-hidden="true" />
-              <span>
-                {charge.method === 'PIX'
-                  ? 'Pix recebido e confirmado!'
-                  : 'Pagamento confirmado!'}
-              </span>
-            </p>
-            <p>
+        <div className="pix-confirmed-banner" role="status" aria-live="assertive">
+          <p className="pix-confirmed-banner__title">
+            <CheckCircle2 size={22} aria-hidden="true" />
+            <span>
               {charge.method === 'PIX'
-                ? 'Seu pagamento via Pix foi confirmado pelo banco com sucesso. Guarde ou imprima o comprovante abaixo para retirar sua fantasia na quadra.'
-                : 'Sua compra no cartão foi aprovada com sucesso. Guarde ou imprima o comprovante abaixo para retirar sua fantasia na quadra.'}
-            </p>
-          </div>
-        )}
+                ? 'Pix recebido e confirmado!'
+                : 'Pagamento confirmado!'}
+            </span>
+          </p>
+          <p>
+            {charge.method === 'PIX'
+              ? 'Seu pagamento via Pix foi confirmado pelo banco com sucesso. Guarde ou imprima o comprovante abaixo para retirar sua fantasia na quadra.'
+              : 'Sua compra no cartão foi aprovada com sucesso. Guarde ou imprima o comprovante abaixo para retirar sua fantasia na quadra.'}
+          </p>
+        </div>
         <WithdrawalVoucher
           protocol={charge.protocol}
           amountBrl={charge.amountBrl}
@@ -73,7 +70,6 @@ export function CheckoutStepCharge({
           referralCode={referralCode}
           couponCode={charge.couponCode}
           discountBrl={charge.discountBrl}
-          mode={charge.status === 'PAID' ? 'paid' : 'cash_reservation'}
         />
       </div>
     );
