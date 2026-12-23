@@ -4,6 +4,13 @@ summary: Decisões vigentes com data, motivo e arquivos - fim do dinheiro, estoq
 
 # Decisões
 
+## 2026-12-23: links mágicos da Ala Amigos do Império pausados
+
+- **Decisão:** `amigos-do-imperio` voltou para `isActive: false` em `shared/costumeCatalog.ts`, pausando todos os links mágicos criados em 15/12.
+- **Motivo:** pedido para suspender novas compras da Ala Amigos do Império pelo site (nem Pix nem cartão de crédito).
+- **Efeito:** `POST /api/checkout/magic-access` e `POST /api/checkout/create` respondem `403` mesmo com token válido; o frontend exibe aviso de pausa sem abrir checkout. Pedidos antigos continuam acessíveis pelo comprovante (`?pedido=`) e pelo painel.
+- **Onde:** `shared/costumeCatalog.ts`, `api/checkout/magic-access.ts`, `api/checkout/create.ts`, `src/App.tsx`, `src/hooks/useCostumeCheckout.ts`.
+
 ## 2026-12-22: sem pagamento em dinheiro
 
 - **Decisão:** o site aceita só Pix e cartão. Saíram o método `CASH`, o estado `RESERVED` e o provedor `quadra`.

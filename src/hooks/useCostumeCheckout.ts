@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AMIGOS_MAGIC_ALA_ID,
   evaluateCouponDiscount,
+  isAlaActive,
   isMagicLinkAla,
   MAX_COSTUMES_PER_ORDER,
 } from '../../shared/costumeCatalog';
 import {
   ACTIVE_ALAS_2027,
   ALAS_2027,
+  ALL_ALAS_2027,
   formatBrl,
   getTotalRemaining,
   type AlaItem,
@@ -74,12 +76,17 @@ export function resolveAla(
   alaId?: string,
   catalog: readonly AlaItem[] = ALAS_2027,
   allowMagicLink = false,
+  allowInactive = false,
 ): AlaItem {
   const fromCatalog = catalog.find((item) => item.id === alaId);
   if (fromCatalog) return fromCatalog;
   if (allowMagicLink) {
     const fromActive = ACTIVE_ALAS_2027.find((item) => item.id === alaId);
     if (fromActive) return fromActive;
+  }
+  if (allowInactive) {
+    const fromAll = ALL_ALAS_2027.find((item) => item.id === alaId);
+    if (fromAll) return fromAll;
   }
   return catalog[0] ?? ALAS_2027[0];
 }
@@ -136,7 +143,7 @@ export function useCostumeCheckout(
   onStockChanged?: () => void,
   magicAccessToken?: string,
 ) {
-  const isMagicLinkMode = Boolean(magicAccessToken);
+  const isMagicLinkMode = Boolean(magicAccessToken) && isAlaActive(AMIGOS_MAGIC_ALA_ID);
   const [restoredAllowMagic, setRestoredAllowMagic] = useState(false);
   const allowMagicCatalog = isMagicLinkMode || restoredAllowMagic;
   const alasRef = useRef<readonly AlaItem[]>(alas);
@@ -218,7 +225,7 @@ export function useCostumeCheckout(
       setRestoredAllowMagic(hasMagicItem);
       setCartItems(
         session.items.map((item) => {
-          const targetAla = resolveAla(item.alaId, alasRef.current, true);
+          const targetAla = resolveAla(item.alaId, alasRef.current, true, true);
           const safeSize = targetAla.availableSizes.includes(item.size)
             ? item.size
             : pickDefaultAvailableSize(targetAla);
@@ -492,7 +499,7 @@ export function useCostumeCheckout(
   const resolvedItems: VoucherCostumeItem[] = useMemo(
     () =>
       cartItems.map((entry) => {
-        const ala = resolveAla(entry.alaId, alas, allowMagicCatalog);
+        const ala = resolveAla(entry.alaId, alas, allowMagicCatalog, restoredAllowMagic);
         return {
           alaId: ala.id,
           alaCode: ala.code,

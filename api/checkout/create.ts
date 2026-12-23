@@ -13,7 +13,11 @@ import {
 import { encryptCpfForStorage } from '../_lib/adminAuth.js';
 import { releaseReservation, reserveStock } from '../_lib/inventoryStore.js';
 import { settlePaidOrderStock } from '../_lib/orderStock.js';
-import { isMagicLinkAla } from '../../shared/costumeCatalog.js';
+import {
+  AMIGOS_MAGIC_ALA_ID,
+  isAlaActive,
+  isMagicLinkAla,
+} from '../../shared/costumeCatalog.js';
 import {
   buildOrderId,
   formatOrderDescription,
@@ -132,7 +136,16 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         isMagicLinkAla((entry as { alaId: string }).alaId.trim()),
     );
     const providedMagicToken = readMagicTokenFromRequest(req, body);
-    const magicLinkAuthorized = isValidAmigosMagicToken(providedMagicToken);
+    const magicLinkActive = isAlaActive(AMIGOS_MAGIC_ALA_ID);
+    const magicLinkAuthorized = magicLinkActive && isValidAmigosMagicToken(providedMagicToken);
+
+    if (requestsMagicLinkAla && !magicLinkActive) {
+      res.status(403).json({
+        error:
+          'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis.',
+      });
+      return;
+    }
 
     if (requestsMagicLinkAla && !magicLinkAuthorized) {
       res.status(403).json({

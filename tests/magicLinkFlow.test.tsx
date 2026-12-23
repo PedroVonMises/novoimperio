@@ -46,34 +46,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Fluxo de Link Mágico no App (Ala Amigos do Império)', () => {
-  it('valida ?acesso=<token>, limpa a URL, abre o checkout exclusivo da Ala Amigos do Império e mantém a vitrine #alas sem ela', async () => {
-    window.history.replaceState({}, '', '/?acesso=token-valido-amigos');
+describe('Fluxo de Link Mágico no App (Ala Amigos do Império — pausado)', () => {
+  it('bloqueia ?acesso=<token> quando os links mágicos estão pausados, limpa a URL, não abre checkout e mantém a vitrine #alas sem a ala', async () => {
+    window.history.replaceState({}, '', '/?acesso=ni70-amigos-imperio-2027-oficial');
 
-    let receivedHeader: string | undefined;
-    globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
-      const u = String(url);
-      if (u.includes('/api/checkout/magic-access')) {
-        receivedHeader = (init?.headers as Record<string, string> | undefined)?.['x-magic-token'];
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ ok: true, alaId: 'amigos-do-imperio' }),
-        };
-      }
-      return { ok: true, status: 200, json: async () => ({ ok: true }) };
-    }) as unknown as typeof fetch;
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true }),
+    }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
 
     render(<App />);
 
-    await waitFor(
-      () =>
-        expect(screen.getByText(/1\. Escolha o Tamanho — Amigos do Império/)).toBeInTheDocument(),
-      { timeout: 12_000 },
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /Link exclusivo indisponível/i })).toBeInTheDocument(),
     );
 
-    expect(receivedHeader).toBe('token-valido-amigos');
+    expect(screen.getByText(/pausados no momento/i)).toBeInTheDocument();
+    expect(screen.queryByText(/1\. Escolha o Tamanho — Amigos do Império/)).toBeNull();
     expect(window.location.search).toBe('');
+    expect(
+      fetchSpy.mock.calls.some(([url]) => String(url).includes('/api/checkout/magic-access')),
+    ).toBe(false);
 
     const alasSection = document.getElementById('alas');
     expect(alasSection).not.toBeNull();
@@ -81,29 +76,15 @@ describe('Fluxo de Link Mágico no App (Ala Amigos do Império)', () => {
     expect(within(alasSection!).queryByText(/ALA AMIGOS/i)).toBeNull();
   });
 
-  it('exibe aviso com CTA do WhatsApp oficial quando ?acesso é inválido (403) e não abre checkout', async () => {
-    window.history.replaceState({}, '', '/?acesso=token-invalido');
-
-    globalThis.fetch = vi.fn(async (url: string | URL) => {
-      const u = String(url);
-      if (u.includes('/api/checkout/magic-access')) {
-        return {
-          ok: false,
-          status: 403,
-          json: async () => ({
-            ok: false,
-            error: 'Link exclusivo inválido ou renovado. Solicite o link oficial pelo WhatsApp.',
-          }),
-        };
-      }
-      return { ok: true, status: 200, json: async () => ({ ok: true }) };
-    }) as unknown as typeof fetch;
+  it('exibe aviso de pausa com CTA do WhatsApp oficial ao acessar /amigos-do-imperio sem abrir checkout', async () => {
+    window.history.replaceState({}, '', '/amigos-do-imperio');
 
     render(<App />);
 
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: /Link exclusivo indisponível/i })).toBeInTheDocument(),
     );
+    expect(screen.getByText(/pausados no momento/i)).toBeInTheDocument();
     expect(screen.queryByText(/1\. Escolha o Tamanho — Amigos do Império/)).toBeNull();
 
     const waCta = screen.getByRole('link', { name: /Solicitar link no WhatsApp oficial/i });
