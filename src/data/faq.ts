@@ -33,7 +33,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'tamanhos',
     question: 'Quais tamanhos estão disponíveis?',
     answer:
-      'M, G, GG e EXG nas fantasias de ala da vitrine. Na Ala Amigos do Império (disponível por link exclusivo via atendimento oficial no WhatsApp), também há tamanhos PP e P.',
+      'M, G, GG e EXG nas fantasias de ala da vitrine.',
   },
   {
     id: 'cancelamento',

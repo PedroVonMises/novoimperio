@@ -22,7 +22,7 @@ import { useDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
 import { useLiveCatalogStock } from './hooks/useLiveCatalogStock';
-import { AMIGOS_MAGIC_ALA_ID } from '../shared/costumeCatalog';
+import { AMIGOS_MAGIC_ALA_ID, isAlaActive } from '../shared/costumeCatalog';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import { buildWhatsAppUrl } from './data/placeholders';
 import type { EditorialHighlight } from './data/news';
@@ -143,9 +143,18 @@ function AppContent() {
     // Exclusive Magic Link for Ala Amigos do Império: ?acesso=<TOKEN> or /amigos-do-imperio?acesso=<TOKEN>
     const acessoParam = params.get('acesso')?.trim();
     const isAmigosPath = window.location.pathname.replace(/\/+$/, '') === '/amigos-do-imperio';
+    const amigosMagicActive = isAlaActive(AMIGOS_MAGIC_ALA_ID);
+
     if (acessoParam && !magicLinkHandledRef.current) {
       magicLinkHandledRef.current = true;
       window.history.replaceState({}, document.title, '/' + window.location.hash);
+
+      if (!amigosMagicActive) {
+        setMagicLinkNotice(
+          'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com nossa equipe no WhatsApp oficial.',
+        );
+        return;
+      }
 
       void (async () => {
         try {
@@ -167,7 +176,12 @@ function AppContent() {
             return;
           }
 
-          if (response.status === 404 && allowDemoMagicFallback() && acessoParam.length >= 8) {
+          if (
+            response.status === 404 &&
+            amigosMagicActive &&
+            allowDemoMagicFallback() &&
+            acessoParam.length >= 8
+          ) {
             setCheckoutProtocol(undefined);
             setCheckoutMagicToken(acessoParam);
             setCheckoutAlaId(AMIGOS_MAGIC_ALA_ID);
@@ -187,7 +201,7 @@ function AppContent() {
           }
           setMagicLinkNotice(errorMessage);
         } catch {
-          if (allowDemoMagicFallback() && acessoParam.length >= 8) {
+          if (amigosMagicActive && allowDemoMagicFallback() && acessoParam.length >= 8) {
             setCheckoutProtocol(undefined);
             setCheckoutMagicToken(acessoParam);
             setCheckoutAlaId(AMIGOS_MAGIC_ALA_ID);
@@ -206,7 +220,9 @@ function AppContent() {
       magicLinkHandledRef.current = true;
       window.history.replaceState({}, document.title, '/' + window.location.hash);
       setMagicLinkNotice(
-        'A Ala Amigos do Império está disponível exclusivamente por link enviado pela equipe oficial da Novo Império no WhatsApp.',
+        amigosMagicActive
+          ? 'A Ala Amigos do Império está disponível exclusivamente por link enviado pela equipe oficial da Novo Império no WhatsApp.'
+          : 'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com nossa equipe no WhatsApp oficial.',
       );
       return;
     }

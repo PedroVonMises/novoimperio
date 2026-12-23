@@ -144,8 +144,8 @@ export const COSTUME_CATALOG_PRICING = {
     title: 'Amigos do Império',
     priceBrl: 180,
     isPlaceholderPrice: false,
-    // Reativada exclusivamente via link mágico oficial enviado pela equipe no WhatsApp (oculta da vitrine pública)
-    isActive: true,
+    // Links mágicos criados em 15/12 pausados: compras pelo site (Pix e cartão) bloqueadas
+    isActive: false,
     accessMode: 'magic_link',
     availableSizes: AMIGOS_COSTUME_SIZES,
     stockBySize: STOCK_AMIGOS,

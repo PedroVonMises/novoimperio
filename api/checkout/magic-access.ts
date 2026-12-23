@@ -33,7 +33,16 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     readMagicTokenFromRequest(req, body) ??
     (body && typeof body.token === 'string' ? body.token.trim() : undefined);
 
-  if (!isAlaActive(AMIGOS_MAGIC_ALA_ID) || !isValidAmigosMagicToken(token)) {
+  if (!isAlaActive(AMIGOS_MAGIC_ALA_ID)) {
+    res.status(403).json({
+      ok: false,
+      error:
+        'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com a equipe no WhatsApp oficial.',
+    });
+    return;
+  }
+
+  if (!isValidAmigosMagicToken(token)) {
     res.status(403).json({
       ok: false,
       error:

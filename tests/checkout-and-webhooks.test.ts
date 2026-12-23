@@ -1294,7 +1294,7 @@ describe('checkout create, status, and webhook security', () => {
     );
     expect(conflictRes.statusCode).toBe(409);
 
-    // Amigos do Império without magic token -> 403 and never calls gateway
+    // Amigos do Império without magic token -> 403 (paused) and never calls gateway
     const callsBeforeAmigos = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
     const amigosRes = createMockRes();
     await checkoutCreateHandler(
@@ -1311,10 +1311,10 @@ describe('checkout create, status, and webhook security', () => {
       amigosRes,
     );
     expect(amigosRes.statusCode).toBe(403);
-    expect(JSON.stringify(amigosRes.body)).toContain('exclusivamente através do link oficial');
+    expect(JSON.stringify(amigosRes.body)).toContain('pausados');
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
 
-    // Amigos do Império with valid magic token + OBRIGADO25 -> 400 rejecting coupon
+    // Amigos do Império with valid magic token + OBRIGADO25 -> 403 (paused) and never calls gateway
     const amigosCouponRes = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1330,8 +1330,8 @@ describe('checkout create, status, and webhook security', () => {
       },
       amigosCouponRes,
     );
-    expect(amigosCouponRes.statusCode).toBe(400);
-    expect(JSON.stringify(amigosCouponRes.body)).toContain('Amigos do Império');
+    expect(amigosCouponRes.statusCode).toBe(403);
+    expect(JSON.stringify(amigosCouponRes.body)).toContain('pausados');
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeAmigos);
 
     // Pix order with 2 numbered alas -> fixed R$ 25 off (400 -> 375)
@@ -1359,7 +1359,7 @@ describe('checkout create, status, and webhook security', () => {
     expect(pairBody.discountBrl).toBe(25);
   });
 
-  it('valida POST /api/checkout/magic-access e respeita AMIGOS_MAGIC_LINK_TOKEN', async () => {
+  it('bloqueia POST /api/checkout/magic-access enquanto os links mágicos da Ala Amigos do Império estiverem pausados (mesmo com token padrão ou AMIGOS_MAGIC_LINK_TOKEN)', async () => {
     const getRes = createMockRes();
     await magicAccessHandler({ method: 'GET', headers: {} }, getRes);
     expect(getRes.statusCode).toBe(405);
@@ -1375,31 +1375,24 @@ describe('checkout create, status, and webhook security', () => {
     );
     expect(wrongRes.statusCode).toBe(403);
 
-    const okRes = createMockRes();
+    const defaultPausedRes = createMockRes();
     await magicAccessHandler(
       { method: 'POST', headers: { 'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN }, body: {} },
-      okRes,
+      defaultPausedRes,
     );
-    expect(okRes.statusCode).toBe(200);
-    expect(okRes.body).toEqual({ ok: true, alaId: 'amigos-do-imperio' });
+    expect(defaultPausedRes.statusCode).toBe(403);
+    expect(JSON.stringify(defaultPausedRes.body)).toContain('pausados');
 
     const prevToken = process.env.AMIGOS_MAGIC_LINK_TOKEN;
     process.env.AMIGOS_MAGIC_LINK_TOKEN = 'custom-secret-token-2027';
     try {
-      const oldDenied = createMockRes();
-      await magicAccessHandler(
-        { method: 'POST', headers: { 'x-magic-token': DEFAULT_AMIGOS_MAGIC_TOKEN }, body: {} },
-        oldDenied,
-      );
-      expect(oldDenied.statusCode).toBe(403);
-
-      const customOk = createMockRes();
+      const customPausedRes = createMockRes();
       await magicAccessHandler(
         { method: 'POST', headers: { 'x-magic-token': 'custom-secret-token-2027' }, body: {} },
-        customOk,
+        customPausedRes,
       );
-      expect(customOk.statusCode).toBe(200);
-      expect(customOk.body).toEqual({ ok: true, alaId: 'amigos-do-imperio' });
+      expect(customPausedRes.statusCode).toBe(403);
+      expect(JSON.stringify(customPausedRes.body)).toContain('pausados');
     } finally {
       if (prevToken === undefined) {
         delete process.env.AMIGOS_MAGIC_LINK_TOKEN;
@@ -1409,7 +1402,7 @@ describe('checkout create, status, and webhook security', () => {
     }
   });
 
-  it('permite compra da Ala Amigos do Império com x-magic-token válido em Pix e Cartão 3x e aplica cupom DESCONTO25 (25%) apenas nas alas numeradas', async () => {
+  it('bloqueia compra da Ala Amigos do Império em Pix e Cartão mesmo com x-magic-token válido (links pausados) e mantém cupom DESCONTO25 (25%) nas alas numeradas', async () => {
     const asaasPayloads: Array<Record<string, unknown>> = [];
     let paymentSeq = 0;
 
@@ -1440,7 +1433,7 @@ describe('checkout create, status, and webhook security', () => {
       throw new Error(`Unexpected fetch: ${u}`);
     }) as unknown as typeof fetch;
 
-    // 1) PIX (tamanho PP, R$ 180)
+    // 1) PIX (tamanho PP) -> 403 e nunca chama gateway
     const pixRes = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1458,20 +1451,11 @@ describe('checkout create, status, and webhook security', () => {
       },
       pixRes,
     );
-    expect(pixRes.statusCode).toBe(200);
-    const pixBody = pixRes.body as {
-      amountBrl: number;
-      method: string;
-      pixPayload?: string;
-      checkoutUrl?: string;
-    };
-    expect(pixBody.amountBrl).toBe(180);
-    expect(pixBody.method).toBe('PIX');
-    expect(pixBody.pixPayload).toBe('000201PIXAMIGOS');
-    expect(pixBody.checkoutUrl).toBe('https://sandbox.asaas.com/i/amigos_1');
-    expect(asaasPayloads[0]).toMatchObject({ billingType: 'PIX', value: 180 });
+    expect(pixRes.statusCode).toBe(403);
+    expect(JSON.stringify(pixRes.body)).toContain('pausados');
+    expect(asaasPayloads).toHaveLength(0);
 
-    // 2) CREDIT_CARD 3x (tamanho P, R$ 180)
+    // 2) CREDIT_CARD 3x (tamanho P) -> 403 e nunca chama gateway
     const cardRes = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1490,23 +1474,11 @@ describe('checkout create, status, and webhook security', () => {
       },
       cardRes,
     );
-    expect(cardRes.statusCode).toBe(200);
-    const cardBody = cardRes.body as {
-      amountBrl: number;
-      method: string;
-      checkoutUrl?: string;
-    };
-    expect(cardBody.amountBrl).toBe(180);
-    expect(cardBody.method).toBe('CREDIT_CARD');
-    expect(cardBody.checkoutUrl).toBe('https://sandbox.asaas.com/i/amigos_2');
-    expect(asaasPayloads[1]).toMatchObject({
-      billingType: 'CREDIT_CARD',
-      installmentCount: 3,
-      totalValue: 180,
-    });
+    expect(cardRes.statusCode).toBe(403);
+    expect(JSON.stringify(cardRes.body)).toContain('pausados');
+    expect(asaasPayloads).toHaveLength(0);
 
-    // 3) DESCONTO25 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 400 e não chama gateway
-    const callsBeforeAmigosDesc25 = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    // 3) DESCONTO25 na Ala Amigos do Império (mesmo com x-magic-token válido) -> 403 e não chama gateway
     const amigosDesc25Res = createMockRes();
     await checkoutCreateHandler(
       {
@@ -1525,11 +1497,9 @@ describe('checkout create, status, and webhook security', () => {
       },
       amigosDesc25Res,
     );
-    expect(amigosDesc25Res.statusCode).toBe(400);
-    expect(JSON.stringify(amigosDesc25Res.body)).toContain('Amigos do Império');
-    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
-      callsBeforeAmigosDesc25,
-    );
+    expect(amigosDesc25Res.statusCode).toBe(403);
+    expect(JSON.stringify(amigosDesc25Res.body)).toContain('pausados');
+    expect(asaasPayloads).toHaveLength(0);
 
     // 4) Cupom antigo DESCONTO50 rejeitado com 400
     const oldDesc50Res = createMockRes();
