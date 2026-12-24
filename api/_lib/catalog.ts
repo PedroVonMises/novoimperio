@@ -9,8 +9,10 @@ import {
   ALL_COSTUME_SIZES,
   COSTUME_CATALOG_PRICING,
   evaluateCouponDiscount,
+  getEffectiveCostumePriceBrl,
   isMagicLinkAla,
   MAX_COSTUMES_PER_ORDER,
+  type CostumeAlaId,
   type CostumeSize,
 } from '../../shared/costumeCatalog.js';
 export {
@@ -134,8 +136,9 @@ export function resolveCheckoutCart(
     quantity?: unknown;
     couponCode?: unknown;
   },
-  options: { allowMagicLink?: boolean } = {},
+  options: { allowMagicLink?: boolean; nowMs?: number } = {},
 ): CartResolutionResult {
+  const effectiveNowMs = options.nowMs ?? Date.now();
   const rawEntries: CartItemInput[] = Array.isArray(body.items)
     ? (body.items as CartItemInput[])
     : [
@@ -208,7 +211,8 @@ export function resolveCheckoutCart(
       };
     }
 
-    const itemSubtotalBrl = ala.priceBrl * quantity;
+    const unitPriceBrl = getEffectiveCostumePriceBrl(ala.id as CostumeAlaId, effectiveNowMs);
+    const itemSubtotalBrl = unitPriceBrl * quantity;
     subtotalBrl += itemSubtotalBrl;
 
     resolved.push({
@@ -217,7 +221,7 @@ export function resolveCheckoutCart(
       title: ala.title,
       size,
       quantity,
-      unitPriceBrl: ala.priceBrl,
+      unitPriceBrl,
       subtotalBrl: itemSubtotalBrl,
       participantName: sanitizeParticipantName(entry.participantName),
     });
@@ -231,7 +235,7 @@ export function resolveCheckoutCart(
     body.couponCode !== null &&
     String(body.couponCode).trim() !== ''
   ) {
-    const couponRes = evaluateCouponDiscount(body.couponCode, resolved);
+    const couponRes = evaluateCouponDiscount(body.couponCode, resolved, effectiveNowMs);
     if (!couponRes.ok) {
       return { ok: false, error: couponRes.error };
     }

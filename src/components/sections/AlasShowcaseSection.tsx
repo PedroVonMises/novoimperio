@@ -6,6 +6,12 @@ import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
 import { PaymentMethodsIcons } from '../ui/PaymentMethodsIcons';
+import { ChristmasPromoBanner } from '../ui/ChristmasPromoBanner';
+import {
+  applyChristmasPromoToAlas,
+  useChristmasPromo,
+  type ChristmasPromoState,
+} from '../../hooks/useChristmasPromo';
 import '../../styles/alas-social.css';
 import {
   ALAS_2027,
@@ -17,6 +23,7 @@ import {
 
 interface AlasShowcaseSectionProps {
   alas?: readonly AlaItem[];
+  christmasPromo?: ChristmasPromoState;
   onInspectAla: (ala: AlaItem) => void;
   onReserveAla: (alaId: string) => void;
 }
@@ -61,9 +68,13 @@ function useIsSeniorMode(): boolean {
 
 export function AlasShowcaseSection({
   alas = ALAS_2027,
+  christmasPromo,
   onInspectAla,
   onReserveAla,
 }: AlasShowcaseSectionProps) {
+  const internalPromo = useChristmasPromo();
+  const activePromo = christmasPromo ?? internalPromo;
+  const displayAlas = applyChristmasPromoToAlas(alas, activePromo.isActive);
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'none' | 'asc' | 'desc'>('none');
   const [cardViews, setCardViews] = useState<Record<string, 'studio' | 'quadra'>>({});
@@ -85,8 +96,8 @@ export function AlasShowcaseSection({
   }, [staticCountdown]);
 
   let filteredAlas: AlaItem[] = availableOnly
-    ? alas.filter((ala) => getTotalRemaining(ala) > 0)
-    : [...alas];
+    ? displayAlas.filter((ala) => getTotalRemaining(ala) > 0)
+    : [...displayAlas];
   const alaNumber = (ala: AlaItem) => Number(ala.code.replace(/\D/g, '')) || 0;
   const isSoldOut = (ala: AlaItem) => getTotalRemaining(ala) <= 0;
   if (availableOnly) {
@@ -123,6 +134,8 @@ export function AlasShowcaseSection({
           </div>
         </div>
       </ScrollReveal>
+
+      <ChristmasPromoBanner promo={activePromo} variant="section" />
 
       <div className="alas-briefing" aria-label="Contagem regressiva para o desfile 2027">
         <div className="parade-countdown">
@@ -342,10 +355,31 @@ export function AlasShowcaseSection({
 
                 <div className="ala-price-row">
                   <div>
-                    <span className="t-eyebrow muted">VALOR DE REFERÊNCIA</span>
-                    <p className="ala-price-value" data-assumed="true">
-                      {formatBrl(ala.priceBrl)}
-                    </p>
+                    {ala.regularPriceBrl !== undefined && ala.regularPriceBrl > ala.priceBrl ? (
+                      <>
+                        <span className="t-eyebrow ala-price-eyebrow--promo">
+                          ESPECIAL DE NATAL
+                        </span>
+                        <div className="ala-price-promo">
+                          <span
+                            className="ala-price-regular"
+                            aria-label={`Preço normal ${formatBrl(ala.regularPriceBrl)}`}
+                          >
+                            {formatBrl(ala.regularPriceBrl)}
+                          </span>
+                          <p className="ala-price-value" data-assumed="true">
+                            {formatBrl(ala.priceBrl)}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <span className="t-eyebrow muted">VALOR DE REFERÊNCIA</span>
+                        <p className="ala-price-value" data-assumed="true">
+                          {formatBrl(ala.priceBrl)}
+                        </p>
+                      </>
+                    )}
                   </div>
                   <PaymentMethodsIcons />
                 </div>

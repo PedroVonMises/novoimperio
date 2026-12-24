@@ -1,9 +1,15 @@
 import { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { ChristmasPromoBanner } from '../ui/ChristmasPromoBanner';
 import { WhatsAppIcon } from '../ui/WhatsAppFloat';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { useCostumeCheckout, type PaymentMethod } from '../../hooks/useCostumeCheckout';
+import {
+  applyChristmasPromoToAlas,
+  useChristmasPromo,
+  type ChristmasPromoState,
+} from '../../hooks/useChristmasPromo';
 import { ALAS_2027, type AlaItem } from '../../data/alas';
 import { buildWhatsAppUrl } from '../../data/placeholders';
 import { CheckoutStepCart } from './checkout/CheckoutStepCart';
@@ -16,6 +22,7 @@ export type { PaymentMethod };
 interface CostumeCheckoutModalProps {
   isOpen: boolean;
   alas?: readonly AlaItem[];
+  christmasPromo?: ChristmasPromoState;
   initialAlaId?: string;
   initialProtocol?: string;
   onStockChanged?: () => void;
@@ -26,18 +33,22 @@ interface CostumeCheckoutModalProps {
 export function CostumeCheckoutModal({
   isOpen,
   alas = ALAS_2027,
+  christmasPromo,
   initialAlaId,
   initialProtocol,
   onStockChanged,
   magicAccessToken,
   onClose,
 }: CostumeCheckoutModalProps) {
+  const internalPromo = useChristmasPromo();
+  const activePromo = christmasPromo ?? internalPromo;
+  const effectiveAlas = applyChristmasPromoToAlas(alas, activePromo.isActive);
   const checkout = useCostumeCheckout(
     isOpen,
     initialAlaId,
     onClose,
     initialProtocol,
-    alas,
+    effectiveAlas,
     onStockChanged,
     magicAccessToken,
   );
@@ -116,6 +127,10 @@ export function CostumeCheckoutModal({
             </div>
           )}
 
+          {step <= 3 && activePromo.isActive && (
+            <ChristmasPromoBanner promo={activePromo} variant="checkout" />
+          )}
+
           {checkout.referralCode && step <= 3 && (
             <div className="checkout-ref-badge" role="status">
               <span>
@@ -146,7 +161,7 @@ export function CostumeCheckoutModal({
 
           {step === 1 && (
             <CheckoutStepCart
-              alas={alas}
+              alas={effectiveAlas}
               lockedAlaId={checkout.lockedAlaId}
               allowMagicLink={checkout.isMagicLinkMode}
               cartItems={checkout.cartItems}

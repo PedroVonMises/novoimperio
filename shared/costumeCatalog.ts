@@ -23,6 +23,39 @@ export const AMIGOS_COSTUME_SIZES = [
 
 export const MAX_COSTUMES_PER_ORDER = 10;
 
+export const CHRISTMAS_PROMO = {
+  id: 'natal-2026',
+  label: 'Especial de Natal',
+  promoPriceBrl: 100,
+  startIso: '2026-12-24T23:59:00-03:00',
+  endIso: '2026-12-25T23:59:59-03:00',
+  startMs: Date.parse('2026-12-24T23:59:00-03:00'),
+  endMs: Date.parse('2026-12-25T23:59:59-03:00'),
+} as const;
+
+export type ChristmasPromoPhase = 'upcoming' | 'active' | 'ended';
+
+export function getChristmasPromoPhase(nowMs: number = Date.now()): ChristmasPromoPhase {
+  if (nowMs < CHRISTMAS_PROMO.startMs) return 'upcoming';
+  if (nowMs <= CHRISTMAS_PROMO.endMs) return 'active';
+  return 'ended';
+}
+
+export function isChristmasPromoActive(nowMs: number = Date.now()): boolean {
+  return getChristmasPromoPhase(nowMs) === 'active';
+}
+
+export function getEffectiveCostumePriceBrl(
+  alaId: CostumeAlaId,
+  nowMs: number = Date.now(),
+): number {
+  const basePrice = COSTUME_CATALOG_PRICING[alaId].priceBrl;
+  if (isChristmasPromoActive(nowMs)) {
+    return Math.min(basePrice, CHRISTMAS_PROMO.promoPriceBrl);
+  }
+  return basePrice;
+}
+
 export interface CostumePricingEntry {
   readonly id: string;
   readonly code: string;
@@ -246,6 +279,7 @@ export function normalizeCouponCode(raw: unknown): string | undefined {
 export function evaluateCouponDiscount(
   rawCode: unknown,
   items: ReadonlyArray<{ alaId: string; subtotalBrl?: number }>,
+  nowMs: number = Date.now(),
 ): CouponEvaluationResult {
   const code = normalizeCouponCode(rawCode);
   if (!code) {
@@ -271,7 +305,7 @@ export function evaluateCouponDiscount(
       return sum + Math.max(0, item.subtotalBrl);
     }
     if (Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, item.alaId)) {
-      return sum + COSTUME_CATALOG_PRICING[item.alaId as CostumeAlaId].priceBrl;
+      return sum + getEffectiveCostumePriceBrl(item.alaId as CostumeAlaId, nowMs);
     }
     return sum;
   }, 0);

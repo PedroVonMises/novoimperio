@@ -1,0 +1,378 @@
+/* ==========================================================================
+   ESPECIAL DE NATAL — EDITORIAL PROMO BANNER, HERO STRIP & CHECKOUT NOTICE
+   Follows Novo Império's monochrome editorial base + royal/cerulean/rose lock.
+   ========================================================================== */
+
+/* ---------- 1. Section Editorial Banner (inside #alas) ---------- */
+.christmas-promo {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--ni-obsidian-elevated);
+  border: 1px solid rgba(49, 150, 206, 0.42);
+  border-radius: var(--radius-sm);
+  padding: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-5);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5) var(--space-8);
+}
+
+.christmas-promo::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--ni-royal) 0%,
+    var(--ni-cerulean) 58%,
+    var(--ni-rose) 100%
+  );
+  pointer-events: none;
+}
+
+.christmas-promo__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 680px;
+  min-width: 0;
+}
+
+.christmas-promo__eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.christmas-promo__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ni-cerulean);
+}
+
+.christmas-promo__title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ni-alabaster);
+  margin: 0;
+}
+
+.christmas-promo__desc {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ni-obsidian-muted);
+  margin: 0;
+}
+
+.christmas-promo__countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.christmas-promo__countdown-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ni-rose);
+}
+
+.christmas-promo__units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(84px, 1fr));
+  gap: var(--space-2);
+}
+
+.christmas-promo__cell {
+  background-color: rgba(243, 242, 247, 0.05);
+  border: 1px solid var(--ni-obsidian-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.christmas-promo__value {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.75rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--ni-alabaster);
+  min-width: 2ch;
+}
+
+.christmas-promo__label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ni-obsidian-muted);
+}
+
+/* Light polarity (default light mode) */
+[data-polarity='light'] .christmas-promo {
+  background-color: var(--ni-alabaster-elevated);
+  border-color: rgba(23, 105, 178, 0.34);
+  box-shadow: var(--shadow-card-light);
+}
+
+[data-polarity='light'] .christmas-promo__tag {
+  color: var(--ni-royal);
+}
+
+[data-polarity='light'] .christmas-promo__title {
+  color: var(--ni-obsidian);
+}
+
+[data-polarity='light'] .christmas-promo__desc {
+  color: var(--ni-alabaster-muted);
+}
+
+[data-polarity='light'] .christmas-promo__countdown-heading {
+  color: var(--ni-rose-contrast);
+}
+
+[data-polarity='light'] .christmas-promo__cell {
+  background-color: var(--ni-alabaster);
+  border-color: var(--ni-alabaster-border);
+}
+
+[data-polarity='light'] .christmas-promo__value {
+  color: var(--ni-obsidian);
+}
+
+[data-polarity='light'] .christmas-promo__label {
+  color: var(--ni-alabaster-muted);
+}
+
+/* Senior high-contrast light mode */
+html[data-senior-light='true'] .christmas-promo {
+  background-color: #ffffff;
+  border: 2px solid var(--ni-obsidian);
+  box-shadow: none;
+}
+
+html[data-senior-light='true'] .christmas-promo__tag {
+  color: var(--ni-royal);
+}
+
+html[data-senior-light='true'] .christmas-promo__title,
+html[data-senior-light='true'] .christmas-promo__value {
+  color: var(--ni-obsidian);
+}
+
+html[data-senior-light='true'] .christmas-promo__desc,
+html[data-senior-light='true'] .christmas-promo__label {
+  color: var(--ni-alabaster-muted);
+}
+
+html[data-senior-light='true'] .christmas-promo__countdown-heading {
+  color: var(--ni-rose-contrast-hover);
+}
+
+html[data-senior-light='true'] .christmas-promo__cell {
+  background-color: var(--ni-alabaster);
+  border-color: var(--ni-alabaster-border-strong);
+}
+
+/* ---------- 2. Hero Compact Promo Strip ---------- */
+.christmas-promo-strip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  max-width: 100%;
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(49, 150, 206, 0.55);
+  background-color: rgba(18, 18, 18, 0.82);
+  color: var(--ni-alabaster);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-editorial),
+    background-color var(--dur-fast) var(--ease-editorial),
+    transform var(--dur-fast) var(--ease-editorial);
+}
+
+.christmas-promo-strip:hover {
+  border-color: var(--ni-cerulean);
+  background-color: rgba(23, 105, 178, 0.24);
+  transform: translateY(-1px);
+}
+
+.christmas-promo-strip__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--ni-royal);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.christmas-promo-strip__copy {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--ni-alabaster);
+}
+
+.christmas-promo-strip__timer {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  color: var(--ni-cerulean);
+  font-weight: 700;
+}
+
+.christmas-promo-strip__arrow {
+  color: var(--ni-cerulean);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+html[data-senior='true'] .christmas-promo-strip {
+  min-height: 56px;
+  padding: 12px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-promo-strip:hover {
+    transform: none;
+  }
+}
+
+html[data-senior='true'] .christmas-promo-strip:hover {
+  transform: none;
+}
+
+/* ---------- 3. Ala Card Promotional Price Styling ---------- */
+.ala-price-promo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.ala-price-regular {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: line-through;
+  color: var(--ni-obsidian-muted);
+}
+
+[data-polarity='light'] .ala-price-regular,
+html[data-senior-light='true'] .ala-price-regular {
+  color: var(--ni-alabaster-muted);
+}
+
+.ala-price-eyebrow--promo {
+  color: var(--ni-cerulean);
+}
+
+[data-polarity='light'] .ala-price-eyebrow--promo,
+html[data-senior-light='true'] .ala-price-eyebrow--promo {
+  color: var(--ni-royal);
+}
+
+/* ---------- 4. Checkout Modal Compact Promo Notice ---------- */
+.christmas-promo-checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(23, 105, 178, 0.34);
+  border-left: 3px solid var(--ni-royal);
+  background-color: rgba(23, 105, 178, 0.08);
+  color: var(--ni-obsidian);
+}
+
+.christmas-promo-checkout__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9375rem;
+  color: var(--ni-royal);
+}
+
+.christmas-promo-checkout__meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  color: var(--ni-alabaster-muted);
+}
+
+/* ---------- Responsive Breakpoints ---------- */
+@media (max-width: 900px) {
+  .christmas-promo {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-5);
+  }
+
+  .christmas-promo__countdown {
+    align-items: stretch;
+  }
+
+  .christmas-promo__units {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .christmas-promo {
+    padding: var(--space-4);
+  }
+
+  .christmas-promo__value {
+    font-size: 1.5rem;
+  }
+
+  .christmas-promo__cell {
+    padding: 8px 10px;
+  }
+
+  .christmas-promo-strip {
+    width: 100%;
+  }
+}

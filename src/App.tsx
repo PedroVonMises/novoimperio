@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
@@ -22,6 +22,7 @@ import { useDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
 import { useLiveCatalogStock } from './hooks/useLiveCatalogStock';
+import { applyChristmasPromoToAlas, useChristmasPromo } from './hooks/useChristmasPromo';
 import { AMIGOS_MAGIC_ALA_ID, isAlaActive } from '../shared/costumeCatalog';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import { buildWhatsAppUrl } from './data/placeholders';
@@ -73,7 +74,12 @@ function AppContent() {
     toggleHighContrastLight,
   } = useSeniorMode();
   const { theme, setTheme, toggleTheme } = useTheme();
-  const { alas, refreshStock } = useLiveCatalogStock();
+  const { alas: liveAlas, refreshStock } = useLiveCatalogStock();
+  const christmasPromo = useChristmasPromo();
+  const alas = useMemo(
+    () => applyChristmasPromoToAlas(liveAlas, christmasPromo.isActive),
+    [liveAlas, christmasPromo.isActive],
+  );
 
   // Mutual exclusion: dark theme and high-contrast senior light cannot coexist.
   useEffect(() => {
@@ -301,12 +307,16 @@ function AppContent() {
         />
 
       <main id="conteudo-principal">
-        <HeroSection onScrollToFantasias={scrollToFantasias} />
+        <HeroSection
+          onScrollToFantasias={scrollToFantasias}
+          christmasPromo={christmasPromo}
+        />
 
         <FestiveMarquee />
 
         <AlasShowcaseSection
           alas={alas}
+          christmasPromo={christmasPromo}
           onInspectAla={handleInspectAla}
           onReserveAla={(alaId) => openCheckout(alaId)}
         />
@@ -350,6 +360,7 @@ function AppContent() {
           <CostumeCheckoutModal
             isOpen={checkoutOpen}
             alas={alas}
+            christmasPromo={christmasPromo}
             initialAlaId={checkoutAlaId}
             initialProtocol={checkoutProtocol}
             magicAccessToken={checkoutMagicToken}

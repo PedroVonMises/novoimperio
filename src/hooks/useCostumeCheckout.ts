@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AMIGOS_MAGIC_ALA_ID,
+  CHRISTMAS_PROMO,
   evaluateCouponDiscount,
   isAlaActive,
+  isChristmasPromoActive,
   isMagicLinkAla,
   MAX_COSTUMES_PER_ORDER,
 } from '../../shared/costumeCatalog';
@@ -72,6 +74,16 @@ function createUid(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function withActivePromoPrice(ala: AlaItem): AlaItem {
+  if (!isChristmasPromoActive()) return ala;
+  const regularPriceBrl = ala.regularPriceBrl ?? ala.priceBrl;
+  const promoPrice = Math.min(regularPriceBrl, CHRISTMAS_PROMO.promoPriceBrl);
+  if (ala.priceBrl === promoPrice && ala.regularPriceBrl === regularPriceBrl) {
+    return ala;
+  }
+  return { ...ala, regularPriceBrl, priceBrl: promoPrice };
+}
+
 export function resolveAla(
   alaId?: string,
   catalog: readonly AlaItem[] = ALAS_2027,
@@ -82,13 +94,13 @@ export function resolveAla(
   if (fromCatalog) return fromCatalog;
   if (allowMagicLink) {
     const fromActive = ACTIVE_ALAS_2027.find((item) => item.id === alaId);
-    if (fromActive) return fromActive;
+    if (fromActive) return withActivePromoPrice(fromActive);
   }
   if (allowInactive) {
     const fromAll = ALL_ALAS_2027.find((item) => item.id === alaId);
-    if (fromAll) return fromAll;
+    if (fromAll) return withActivePromoPrice(fromAll);
   }
-  return catalog[0] ?? ALAS_2027[0];
+  return catalog[0] ?? withActivePromoPrice(ALAS_2027[0]);
 }
 
 export function pickDefaultAvailableSize(ala: AlaItem): CostumeSize {
