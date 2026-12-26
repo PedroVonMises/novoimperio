@@ -33,6 +33,11 @@ import {
 } from '../api/_lib/inventoryStore.js';
 import { createFakeRedis } from './helpers/fakeRedis';
 
+vi.mock('../lib/redis.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/redis.js')>()),
+  getRateLimiter: () => null,
+}));
+
 function createMockRes() {
   const res = {
     statusCode: 200,
