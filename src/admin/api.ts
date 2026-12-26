@@ -1,3 +1,4 @@
+import type { QuadraVisit } from '../../shared/quadraVisit';
 import type {
   AdminOrderDto,
   AdminOrdersQuery,
@@ -221,6 +222,10 @@ export interface AdminFunnel {
 
 export const fetchAdminFunnel = (days: number): Promise<AdminFunnel> =>
   getOperation<AdminFunnel>(`view=funnel&days=${days}`);
+
+export async function fetchAdminVisits(month: string): Promise<QuadraVisit[]> {
+  return (await getOperation<{ visits: QuadraVisit[] }>(`view=visits&month=${month}`)).visits;
+}
 
 async function postOperation<T>(body: Record<string, unknown>): Promise<T> {
   const response = await fetch('/api/admin/operations', {

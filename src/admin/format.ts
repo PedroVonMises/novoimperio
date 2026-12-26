@@ -45,3 +45,8 @@ export function formatDateTime(iso: string | undefined): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : DATE_TIME.format(date);
 }
+
+/** Dia do calendário (AAAA-MM-DD), sem conversão de fuso. */
+export function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString('pt-BR', { ...options, timeZone: 'UTC' });
+}

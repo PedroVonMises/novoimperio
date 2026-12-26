@@ -27,6 +27,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 |---|---|
 | `shared/costumeCatalog.ts` | Preços, tamanhos, cotas, cupons, limite por pedido e regras de ala ativa ou por link mágico. |
 | `shared/orderFilters.ts` | Busca, filtro e ordenação de pedidos. |
+| `shared/quadraVisit.ts` | Regras do pedido de visita, usadas no site e no servidor. |
 
 ## `lib/`
 
@@ -47,7 +48,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `api/admin/orders.ts` | Pedidos, totais e gráficos do painel. |
 | `api/admin/cancel-order.ts` | Cancela pedido não pago, encerra a cobrança e devolve as unidades. Pode ser repetida. |
 | `api/admin/operations.ts` | Leituras `history`, `stock` e `funnel`. Ações `deliver`, `undo_delivery`, `retry_stock`, `resolve_stock` e `adjust_stock`. |
-| `api/analytics/event.ts` | Recebe eventos do funil e descarta dados pessoais. |
+| `api/analytics/event.ts` | Recebe eventos do funil e descarta dados pessoais. Também atende `/api/quadra-visit`. |
 | `api/analytics/summary.ts` | Resumo de indicadores protegido por chave. Nenhuma tela o usa. |
 | `api/analytics/cron-snapshot.ts` | Consolidação diária dos indicadores. |
 
@@ -68,6 +69,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `api/_lib/magicLink.ts` | Token do link mágico. |
 | `api/_lib/orderStock.ts` | Baixa e devolução de estoque de um pedido, com registro de falhas. |
 | `api/_lib/orderStore.ts` | Grava, lê, lista e altera pedidos. Guarda também a idempotência. |
+| `api/_lib/quadraVisits.ts` | Grava e lista os pedidos de visita por mês. |
 | `api/_lib/rateLimit.ts` | Limite de requisições por IP. |
 | `api/_lib/redis.ts` | Comandos do Redis usados pela API. |
 | `api/_lib/salesFunnel.ts` | Visitas por etapa da compra. |
@@ -95,7 +97,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/components/sections/AlasShowcaseSection.tsx` | Vitrine das alas com filtro, ordem e quantidade ao vivo. |
 | `src/components/sections/FAQSection.tsx` | Perguntas frequentes. |
 | `src/components/sections/HistoryTimelineSection.tsx` | Sete títulos e história da escola. |
-| `src/components/sections/QuadraCommunitySection.tsx` | Quadra, fotos e formulário de visita. O contato fica só no navegador e segue para a escola se a pessoa tocar no botão do WhatsApp. |
+| `src/components/sections/QuadraCommunitySection.tsx` | Quadra, fotos e formulário de visita. Abre o WhatsApp da escola e registra o pedido para o painel. |
 | `src/components/sections/EditorialNewsSection.tsx` | Notícias, três por vez. |
 
 ### Fluxos
@@ -110,7 +112,6 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/components/flows/checkout/CheckoutCouponField.tsx` | Campo de cupom. |
 | `src/components/flows/WithdrawalVoucher.tsx` | Comprovante de retirada com QR do protocolo, impressão e envio por WhatsApp. |
 | `src/components/flows/CostumeLightbox.tsx` | Fotos ampliadas das fantasias. |
-| `src/components/flows/QuadraRsvpModal.tsx` | Presença em ensaio, aberta pelo rodapé. Grava só no navegador. |
 | `src/components/flows/NewsReaderDrawer.tsx` | Leitura de uma notícia. |
 
 ### Estrutura e componentes
@@ -171,7 +172,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/admin/csvExport.ts` | Exportação CSV com proteção contra fórmulas. |
 | `src/admin/pdfReport.ts` | Relatório em PDF, carregado sob demanda. |
 | `src/admin/hooks/useAdminReport.ts` | Busca os pedidos e os renova a cada 60 segundos. |
-| `src/admin/hooks/useOperationsView.ts` | Busca os dados de Estoque, Funil e Histórico. |
+| `src/admin/hooks/useOperationsView.ts` | Busca os dados de Estoque, Visitas, Funil e Histórico. |
 | `src/admin/components/AdminDashboard.tsx` | Estrutura do painel, período, exportações e troca de telas. |
 | `src/admin/components/AdminNav.tsx` | Menu das sete telas. |
 | `src/admin/components/AdminLoginGate.tsx` | Login com nome e chave, com contagem do bloqueio. |
@@ -183,11 +184,13 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/admin/components/AdminCancelledOrders.tsx` | Cancelados, com nova tentativa quando algo ficou pendente. |
 | `src/admin/components/AdminSalesCharts.tsx` | Gráficos por pagamento, situação, ala e dia. |
 | `src/admin/components/QrScanner.tsx` | Leitura do QR pela câmera. |
+| `src/admin/components/VisitDayModal.tsx` | Lista das visitas de um dia, com WhatsApp. |
 | `src/admin/views/AttentionView.tsx` | Precisa de atenção. |
 | `src/admin/views/ProductionView.tsx` | Produção. |
 | `src/admin/views/PickupView.tsx` | Retirada. |
 | `src/admin/views/StockView.tsx` | Estoque. |
 | `src/admin/views/FunnelView.tsx` | Funil. |
+| `src/admin/views/VisitsView.tsx` | Calendário de visitas à Quadra. |
 | `src/admin/views/HistoryView.tsx` | Histórico. |
 
 ## `src/styles/`
@@ -242,7 +245,8 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `tests/saved-orders.test.tsx` | Pedido salvo, comprovante reaberto e aviso de `?pedido=` |
 | `tests/magicLinkFlow.test.tsx` | Link mágico pausado |
 | `tests/costumeLightbox.test.tsx` | Fotos ampliadas |
-| `tests/quadraRsvp.test.tsx` | Visita e presença na quadra |
+| `tests/quadraVisitForm.test.tsx` | Formulário de visita e WhatsApp |
+| `tests/quadra-visits.test.ts` | Registro e consulta das visitas |
 | `tests/alasAndInstagram.test.tsx` | Vitrine e Instagram |
 | `tests/heroAndNewsResponsive.test.tsx` | Imagens por largura |
 | `tests/history-stars.test.tsx` | História |

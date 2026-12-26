@@ -1,17 +1,22 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Calendar, Check, Clock, MapPin } from 'lucide-react';
+import { ArrowUpRight, Calendar, Clock, MapPin } from 'lucide-react';
 import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
 import { buildWhatsAppUrl, PLACEHOLDER_CONTACTS } from '../../data/placeholders';
-import { fireImperialConfetti } from '../../utils/celebrate';
 import { formatPhoneInput } from '../../utils/phones';
 import { setQuadraLeadHash, trackCheckoutEvent } from '../../utils/referral';
+import {
+  addDays,
+  parseQuadraVisit,
+  QUADRA_VISIT_HOURS,
+  QUADRA_VISIT_MAX_DAYS_AHEAD,
+  type QuadraVisitRequest,
+} from '../../../shared/quadraVisit';
 import type { GalleryInspectItem } from './Enredo2027Section';
 
 interface QuadraCommunitySectionProps {
-  onOpenRsvp?: () => void;
   onInspectPhoto: (item: GalleryInspectItem) => void;
 }
 
@@ -22,17 +27,12 @@ interface CalendarDayOption {
   fullLabel: string;
 }
 
-interface QuadraVisitLead {
-  protocol: string;
+interface SentVisit {
   name: string;
-  whatsapp: string;
-  dateIso: string;
   dateFormatted: string;
   hour: string;
-  createdAt: string;
+  whatsappUrl: string;
 }
-
-const QUADRA_TIME_SLOTS = ['18h00', '19h30', '20h30', '13h00'] as const;
 
 const WEEKDAY_NAMES_PT: Record<number, { short: string; full: string }> = {
   0: { short: 'Dom', full: 'Domingo' },
@@ -83,6 +83,17 @@ function getUpcomingQuadraDays(): CalendarDayOption[] {
   return options;
 }
 
+/** Leva o pedido ao painel da diretoria. Se falhar, a mensagem do WhatsApp ainda chega à escola. */
+function registerVisit(visit: QuadraVisitRequest): void {
+  void fetch('/api/quadra-visit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ visit }),
+    // O celular troca para o app do WhatsApp logo em seguida.
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 const QUADRA_PHOTOS: readonly GalleryInspectItem[] = [
   {
     id: 'quadra-titulo-2022',
@@ -129,7 +140,7 @@ export function QuadraCommunitySection({
   const [selectedDate, setSelectedDate] = useState<string>(() => upcomingDays[0]?.iso ?? '');
   const [selectedHour, setSelectedHour] = useState<string>('19h30');
   const [formError, setFormError] = useState<string | null>(null);
-  const [confirmedLead, setConfirmedLead] = useState<QuadraVisitLead | null>(null);
+  const [sentVisit, setSentVisit] = useState<SentVisit | null>(null);
 
   const selectedDateFormatted = useMemo(() => {
     const preset = upcomingDays.find((d) => d.iso === selectedDate);
@@ -139,56 +150,32 @@ export function QuadraCommunitySection({
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
 
-    const phoneDigits = leadWhatsapp.replace(/\D/g, '');
-    if (leadName.trim().length < 3) {
-      setFormError('Informe seu nome completo (mínimo de 3 caracteres).');
-      return;
-    }
-    if (phoneDigits.length < 10) {
-      setFormError('Informe seu WhatsApp com DDD (ex.: 27 99999-0000).');
-      return;
-    }
-    if (!selectedDate) {
-      setFormError('Escolha o dia em que deseja visitar a quadra.');
-      return;
-    }
-    if (!selectedHour) {
-      setFormError('Escolha o horário de preferência para sua visita.');
-      return;
-    }
-
-    setFormError(null);
-    const nextLead: QuadraVisitLead = {
-      protocol: `QUADRA-${Math.floor(100 + Math.random() * 900)}`,
-      name: leadName.trim(),
-      whatsapp: leadWhatsapp.trim(),
-      dateIso: selectedDate,
-      dateFormatted: selectedDateFormatted,
-      hour: selectedHour,
-      createdAt: new Date().toISOString(),
-    };
-
-    try {
-      const existingRaw = window.localStorage.getItem('ni_quadra_leads');
-      const existing = existingRaw ? (JSON.parse(existingRaw) as QuadraVisitLead[]) : [];
-      window.localStorage.setItem('ni_quadra_leads', JSON.stringify([nextLead, ...existing].slice(0, 20)));
-    } catch {
-      // Ignore storage failures in private browsing
-    }
-
-    setQuadraLeadHash(phoneDigits);
-    trackCheckoutEvent('quadra_lead_submitted', {
-      dateIso: selectedDate,
+    const parsed = parseQuadraVisit({
+      name: leadName,
+      whatsapp: leadWhatsapp,
+      date: selectedDate,
       hour: selectedHour,
     });
+    if (!parsed.ok) {
+      setFormError(parsed.error);
+      return;
+    }
 
-    setConfirmedLead(nextLead);
-    fireImperialConfetti();
-  };
-
-  const handleReset = () => {
-    setConfirmedLead(null);
+    const { visit } = parsed;
+    const whatsappUrl = buildWhatsAppUrl(
+      `Olá, Família Imperiana! Quero visitar a quadra em Caratoíra. Nome: ${visit.name}. Dia: ${selectedDateFormatted}, às ${visit.hour}. Podem confirmar?`,
+    );
     setFormError(null);
+    registerVisit(visit);
+    setQuadraLeadHash(visit.whatsapp);
+    trackCheckoutEvent('quadra_lead_submitted', { dateIso: visit.date, hour: visit.hour });
+    setSentVisit({
+      name: visit.name,
+      dateFormatted: selectedDateFormatted,
+      hour: visit.hour,
+      whatsappUrl,
+    });
+    window.open(whatsappUrl, '_blank', 'noopener');
   };
 
   return (
@@ -226,39 +213,46 @@ export function QuadraCommunitySection({
             </div>
           </div>
 
-          {confirmedLead ? (
-            <div className="quadra-visit-form quadra-visit-confirmed" role="status" aria-live="polite">
-              <p className="t-eyebrow t-eyebrow--accent" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <Check size={16} aria-hidden="true" /> VISITA AGENDADA · {confirmedLead.protocol}
-              </p>
+          {sentVisit ? (
+            <div
+              id="agendar-visita"
+              className="quadra-visit-form quadra-visit-confirmed"
+              role="status"
+              aria-live="polite"
+            >
               <h3 className="t-h3" style={{ fontSize: '1.375rem' }}>
-                Nos vemos em Caratoíra, {confirmedLead.name.split(' ')[0]}!
+                Envie a mensagem no WhatsApp para confirmar
               </h3>
               <p className="muted" style={{ fontSize: '0.9375rem' }}>
-                Dia: <strong className="quadra-confirmed-value">{confirmedLead.dateFormatted}</strong> às{' '}
-                <strong className="quadra-confirmed-value">{confirmedLead.hour}</strong> · WhatsApp:{' '}
-                <strong className="quadra-confirmed-value">{confirmedLead.whatsapp}</strong>.
+                Abrimos a conversa com a escola com o pedido de{' '}
+                <strong className="quadra-confirmed-value">{sentVisit.name}</strong> para{' '}
+                <strong className="quadra-confirmed-value">{sentVisit.dateFormatted}</strong> às{' '}
+                <strong className="quadra-confirmed-value">{sentVisit.hour}</strong>. A visita vale
+                depois que a escola responder.
               </p>
 
               <div className="ni-btn-stack-mobile" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '4px' }}>
                 <a
-                  href={buildWhatsAppUrl(
-                    `Olá, Família Imperiana! Agendei uma visita à quadra em Caratoíra (${confirmedLead.protocol}): ${confirmedLead.name}, dia ${confirmedLead.dateFormatted} às ${confirmedLead.hour}.`,
-                  )}
+                  href={sentVisit.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="ni-btn ni-btn--confirm"
                 >
-                  Enviar no WhatsApp
+                  Abrir o WhatsApp de novo
                   <ArrowUpRight size={17} aria-hidden="true" />
                 </a>
-                <ActionButton intent="cancel" size="sm" onClick={handleReset}>
-                  Agendar outra data
+                <ActionButton intent="cancel" size="sm" onClick={() => setSentVisit(null)}>
+                  Mudar os dados
                 </ActionButton>
               </div>
             </div>
           ) : (
-            <form className="quadra-visit-form" onSubmit={handleSubmit} noValidate>
+            <form
+              id="agendar-visita"
+              className="quadra-visit-form"
+              onSubmit={handleSubmit}
+              noValidate
+            >
               <div>
                 <h3 className="t-h3" style={{ fontSize: '1.25rem' }}>
                   Agendar Visita à Quadra
@@ -339,6 +333,7 @@ export function QuadraCommunitySection({
                     type="date"
                     className="ni-input quadra-cal-date-input"
                     min={minIsoDate}
+                    max={addDays(minIsoDate, QUADRA_VISIT_MAX_DAYS_AHEAD)}
                     value={selectedDate}
                     onChange={(e) => {
                       setSelectedDate(e.target.value);
@@ -354,7 +349,7 @@ export function QuadraCommunitySection({
                   Escolha o horário
                 </span>
                 <div className="quadra-time-grid" role="group" aria-label="Horários disponíveis na quadra">
-                  {QUADRA_TIME_SLOTS.map((hour) => (
+                  {QUADRA_VISIT_HOURS.map((hour) => (
                     <button
                       key={hour}
                       type="button"
@@ -377,9 +372,13 @@ export function QuadraCommunitySection({
                 </p>
               )}
 
+              <p className="muted" style={{ fontSize: '0.8125rem' }}>
+                Seu nome, WhatsApp, dia e horário ficam com a escola para organizar a visita.
+              </p>
+
               <div className="quadra-visit-form__actions ni-btn-stack-mobile">
                 <ActionButton intent="confirm" type="submit">
-                  Agendar Visita na Quadra
+                  Pedir visita pelo WhatsApp
                 </ActionButton>
               </div>
             </form>

@@ -98,7 +98,7 @@ describe('HeroSection — sobrancelha em rosa choque', () => {
 describe('SiteFooter — sem botão Voltar ao Topo', () => {
   it('não renderiza mais .footer-top-btn', () => {
     const { container } = render(
-      <SiteFooter onOpenRegistration={() => {}} onOpenRsvp={() => {}} />,
+      <SiteFooter onOpenRegistration={() => {}} onScrollToVisitForm={() => {}} />,
     );
     expect(container.querySelector('.footer-top-btn')).toBeNull();
     expect(screen.queryByText('Voltar ao Topo')).toBeNull();

@@ -1246,7 +1246,6 @@ html[data-theme='dark']:not([data-senior-light='true']) .ni-modal--light .ni-mod
   border-color: var(--ni-obsidian-border-strong);
 }
 
-html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option,
 html[data-theme='dark']:not([data-senior-light='true']) .size-tile,
 html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card,
 html[data-theme='dark']:not([data-senior-light='true']) .payment-method-card--active,
@@ -1262,16 +1261,6 @@ html[data-theme='dark']:not([data-senior-light='true']) .checkout-wa-lifeline {
 }
 
 /* Explicit selected & hover states must beat the generic dark dialog list above. */
-html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option:hover {
-  border-color: var(--ni-cerulean);
-  background-color: var(--ni-obsidian-surface);
-}
-
-html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option--selected {
-  border-color: var(--ni-cerulean);
-  box-shadow: inset 4px 0 0 var(--ni-cerulean);
-}
-
 html[data-theme='dark']:not([data-senior-light='true']) .size-tile:not([aria-pressed='true']):hover {
   border-color: var(--ni-cerulean);
   color: var(--ni-cerulean);
@@ -1340,20 +1329,6 @@ html[data-theme='dark']:not([data-senior-light='true']) .coupon-applied-box__cod
 html[data-theme='dark']:not([data-senior-light='true']) .coupon-applied-box {
   background-color: var(--ni-obsidian-surface);
   border-color: var(--ni-cerulean);
-  color: var(--ni-alabaster);
-}
-
-html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card {
-  background-color: var(--ni-obsidian-elevated);
-  border-color: var(--ni-obsidian-border-strong);
-  color: var(--ni-alabaster);
-}
-
-html[data-theme='dark']:not([data-senior-light='true']) .rsvp-summary-card--confirmed {
-  border-color: var(--ni-cerulean);
-}
-
-html[data-theme='dark']:not([data-senior-light='true']) .rsvp-event-option__title {
   color: var(--ni-alabaster);
 }
 

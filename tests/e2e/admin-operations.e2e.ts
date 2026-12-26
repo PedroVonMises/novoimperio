@@ -11,7 +11,20 @@ interface HistoryEntry {
   detail?: string;
 }
 
-type PanelView = 'Retirada' | 'Precisa de atenção' | 'Produção' | 'Estoque' | 'Funil';
+const VISITS = [
+  ['3', 'Ana Clara', '27977776666', '2026-12-27', '13h00'],
+  ['2', 'Carlos Henrique', '27988887777', '2026-12-30', '18h00'],
+  ['1', 'Maria das Graças Oliveira', '27999990000', '2026-12-30', '20h30'],
+].map(([id, name, whatsapp, date, hour]) => ({
+  id,
+  name,
+  whatsapp,
+  date,
+  hour,
+  createdAt: '2026-12-26T18:00:00.000Z',
+}));
+
+type PanelView = 'Retirada' | 'Precisa de atenção' | 'Produção' | 'Estoque' | 'Funil' | 'Visitas';
 
 async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void> {
   const report = structuredClone(MOCK_ORDERS_REPORT);
@@ -49,7 +62,9 @@ async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void
         'charge_created',
         'paid',
       ].map((step, index) => ({ step, visits: visits[index] }));
-      await route.fulfill({ json: { entries, alas, steps, windowDays: 7 } });
+      const month = new URL(request.url()).searchParams.get('month');
+      const monthVisits = month === '2026-12' ? VISITS : [];
+      await route.fulfill({ json: { entries, alas, steps, windowDays: 7, visits: monthVisits } });
     } else {
       const body = request.postDataJSON() as {
         action: string;
@@ -226,4 +241,29 @@ test('câmera negada orienta a digitar o protocolo', async ({ page }) => {
   await openPanel(page);
   await page.getByRole('button', { name: 'Ler QR do comprovante' }).click();
   await expect(page.getByRole('alert')).toContainText('digite o protocolo');
+});
+
+test('visitas: calendário do mês abre a lista do dia, com WhatsApp', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T18:00:00.000Z'));
+  await openPanel(page, 'Visitas');
+  await expect(page.getByRole('heading', { name: 'Dezembro de 2026' })).toBeVisible();
+  await expect(page.getByText('3 visitas pedidas neste mês')).toBeVisible();
+  await expectNoSideScroll(page);
+
+  const day = page.getByRole('button', { name: '30 de dezembro: 2 visitas' });
+  await day.click();
+  const dialog = page.getByRole('dialog', { name: 'Quarta-feira, 30 de dezembro' });
+  await expect(dialog.getByRole('listitem')).toHaveText([/18h00.*Carlos/, /20h30.*Maria/]);
+  await expect(dialog.getByRole('link', { name: 'Chamar Maria no WhatsApp' })).toHaveAttribute(
+    'href',
+    /^https:\/\/wa\.me\/5527999990000\?text=/,
+  );
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(day).toBeFocused();
+
+  await page.getByRole('button', { name: 'Próximo mês' }).click();
+  await expect(page.getByRole('heading', { name: 'Janeiro de 2027' })).toBeVisible();
+  await expect(page.getByText('Nenhuma visita pedida neste mês')).toBeVisible();
 });
