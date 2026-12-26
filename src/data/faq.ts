@@ -15,7 +15,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'como-comprar-fantasia',
     question: 'Como compro uma fantasia para o Carnaval 2027?',
     answer:
-      'Escolha a ala desejada, selecione o tamanho, clique em "Comprar Fantasia", preencha seus dados e finalize o pagamento por Pix ou Cartão;',
+      'Escolha a ala desejada, selecione o tamanho, clique em "Comprar Fantasia", preencha seus dados e finalize o pagamento por Pix ou Cartão.',
   },
   {
     id: 'formas-pagamento',
@@ -45,7 +45,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'ensaio-presenca',
     question: 'Como confirmo presença nos ensaios?',
     answer:
-      'Use o agendamento rápido na seção Quadra para registrar interesse e confirmar presença nos ensaios abertos.',
+      'Peça uma visita pelo formulário da seção Quadra. A escola confirma o dia e o horário pelo WhatsApp.',
   },
   {
     id: 'onde-quadra',
@@ -57,7 +57,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'voluntario',
     question: 'Como participar como ritmista ou voluntário?',
     answer:
-      'A escola oferece oficinas gratuitas de percussão pela Orquestra Capixaba de Percussão. Inscreva-se na seção Quadra.',
+      'A escola oferece oficinas gratuitas de percussão pela Orquestra Capixaba de Percussão. Para participar, fale com a escola pelo WhatsApp.',
   },
   {
     id: 'contato',

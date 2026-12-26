@@ -99,3 +99,35 @@ test('comprovante pago reabre em outra aba com o preço cobrado e pode ser remov
   ).toBeVisible();
   await volta.screenshot({ path: testInfo.outputPath('nao-encontrado.png') });
 });
+
+test('cópia bloqueada pelo navegador deixa o código Pix selecionado', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('negado'));
+  });
+  await simularApi(page);
+  await page.route('**/api/checkout/status**', (route) =>
+    route.fulfill({ json: { status: 'PENDING' } }),
+  );
+  await page.goto('/');
+  await expect(page.locator('div#ni-skeleton-screen')).toBeHidden();
+  await page.locator('#alas').getByRole('button', { name: 'Comprar Fantasia' }).first().click();
+
+  const compra = page.getByRole('dialog');
+  await compra.getByRole('button', { name: /Avançar para Dados/ }).click();
+  await compra.getByLabel(/seu nome completo/i).fill('Maria da Silva');
+  await compra.getByLabel(/cpf \(apenas números\)/i).fill('11144477735');
+  await compra.getByLabel(/whatsapp com ddd/i).fill('27999990000');
+  await compra.getByRole('button', { name: /Avançar para Pagamento/ }).click();
+  await compra.getByRole('button', { name: /Gerar Pix/ }).click();
+  await compra.getByRole('button', { name: /Copiar Código Pix/ }).click();
+
+  const codigo = compra.getByRole('textbox', { name: 'Código Pix' });
+  await expect(codigo).toBeInViewport();
+  await expect(codigo).toBeFocused();
+  expect(
+    await codigo.evaluate((el: HTMLTextAreaElement) =>
+      el.value.slice(el.selectionStart, el.selectionEnd),
+    ),
+  ).toBe('000201PIXE2E');
+  await expect(compra.getByText(/Código Copiado/)).toHaveCount(0);
+});

@@ -192,7 +192,7 @@ export function AlasShowcaseSection({
             onClick={() => setSortOrder((v) => (v === 'desc' ? 'none' : 'desc'))}
           >
             <ArrowDown size={15} aria-hidden="true" />
-            Ordem Descrescente
+            Ordem Decrescente
           </button>
         </div>
 

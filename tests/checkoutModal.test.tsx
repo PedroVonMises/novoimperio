@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { CostumeCheckoutModal } from '../src/components/flows/CostumeCheckoutModal';
+import { fireImperialConfetti } from '../src/utils/celebrate';
 import { storeCheckoutSession } from '../src/utils/referral';
 
 // canvas-confetti não roda com confiança no jsdom; o fluxo de checkout não depende dele.
@@ -21,9 +22,77 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
+/** Vai até a etapa 4 com um Pix de demonstração pendente. */
+async function openPendingPix(): Promise<void> {
+  render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+  fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
+    target: { value: 'Maria da Silva' },
+  });
+  fireEvent.change(screen.getByLabelText(/cpf \(apenas números\)/i), {
+    target: { value: '11144477735' },
+  });
+  fireEvent.change(screen.getByLabelText(/whatsapp com ddd/i), {
+    target: { value: '27999990000' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Avançar para Pagamento/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Gerar Pix/ }));
+  await screen.findByRole('button', { name: /Copiar Código Pix/ });
+}
+
+function stubClipboard(writeText: () => Promise<void>): void {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+}
+
 describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
+  it('confete só sai quando o pagamento é confirmado', async () => {
+    vi.mocked(fireImperialConfetti).mockClear();
+    await openPendingPix();
+    expect(fireImperialConfetti).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Simular Confirmação/ }));
+    expect(fireImperialConfetti).toHaveBeenCalledTimes(1);
+  });
+
+  it('cópia negada não diz "Copiado": mostra o código selecionado e pede para copiar', async () => {
+    stubClipboard(() => Promise.reject(new Error('negado')));
+    await openPendingPix();
+    fireEvent.click(screen.getByRole('button', { name: /Copiar Código Pix/ }));
+
+    const code = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Código Pix' });
+    expect(code).toHaveFocus();
+    expect(code.value).toMatch(/^000201/);
+    expect(code.selectionEnd - code.selectionStart).toBe(code.value.length);
+    expect(screen.getByRole('alert')).toHaveTextContent(/copie o código/i);
+    expect(screen.queryByText(/Código Copiado/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Gerar link para outro pagar/ }));
+    expect(await screen.findByRole('region', { name: /Resumo para outro pagador/ })).toBeVisible();
+    expect(screen.queryByText(/Resumo copiado/)).toBeNull();
+  });
+
+  it('cópia aceita confirma na tela', async () => {
+    stubClipboard(() => Promise.resolve());
+    await openPendingPix();
+    fireEvent.click(screen.getByRole('button', { name: /Copiar Código Pix/ }));
+    expect(await screen.findByText(/Código Copiado/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Código Pix' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Gerar link para outro pagar/ }));
+    expect(await screen.findByText(/Resumo copiado/)).toBeInTheDocument();
+  });
+
+  it('o campo de e-mail não promete enviar o comprovante', () => {
+    render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
+    expect(screen.getByLabelText('E-mail (opcional)')).toHaveAccessibleDescription(
+      /avisos da cobrança.*comprovante aparece aqui no site/i,
+    );
+  });
+
   it('renderiza a etapa 1: escolha da fantasia e tamanho', () => {
     render(<CostumeCheckoutModal isOpen onClose={vi.fn()} />);
     expect(screen.getByText(/1\. Escolha sua Fantasia e Tamanho/)).toBeInTheDocument();

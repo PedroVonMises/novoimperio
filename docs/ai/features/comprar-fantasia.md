@@ -46,5 +46,8 @@ Cartão: radio `/Cartão de Crédito\/Débito \(1× a 3×\)/` e botão `/Gerar P
 - Fechar com dados preenchidos pede confirmação: "Sim, Cancelar e Sair".
 - O registro salvo guarda ala, tamanho e preço como foram cobrados. Não recalcule pelo catálogo e não inclua CPF nem e-mail.
 - Pedido estornado sai do aparelho na próxima consulta. Falha na consulta mantém o comprovante pago aberto.
+- O confete só sai com o pagamento confirmado, nunca ao gerar a cobrança.
+- Se o navegador negar a cópia do Pix, a tela mostra o código selecionado para copiar à mão. "Código Copiado" só aparece quando a cópia deu certo.
+- O site não envia e-mail. O endereço informado vai só para o gateway de pagamento.
 - O token de consulta vai no cabeçalho `x-order-token`; na URL a API responde 401.
 - A API é testada no Vitest (`tests/checkout-and-webhooks.test.ts`), não no Playwright.

@@ -78,17 +78,22 @@ export function CheckoutStepBuyer({
 
       <div className="ni-field">
         <label htmlFor="buyer-email" className="ni-label">
-          E-mail (opcional, para receber cópia do comprovante)
+          E-mail (opcional)
         </label>
         <input
           id="buyer-email"
           type="email"
           autoComplete="email"
+          aria-describedby="buyer-email-hint"
           className="ni-input"
           placeholder="seuemail@exemplo.com"
           value={buyerEmail}
           onChange={(e) => onChangeEmail(e.target.value)}
         />
+        <p id="buyer-email-hint" className="muted" style={{ fontSize: '0.875rem' }}>
+          Vai para a empresa que processa o pagamento, que pode enviar avisos da cobrança. O
+          comprovante aparece aqui no site.
+        </p>
       </div>
 
       {stepError && (

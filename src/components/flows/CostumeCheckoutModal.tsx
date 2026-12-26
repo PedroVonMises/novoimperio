@@ -212,7 +212,8 @@ export function CostumeCheckoutModal({
               resolvedItems={checkout.resolvedItems}
               referralCode={checkout.referralCode}
               installments={checkout.installments}
-              copiedCode={checkout.copiedCode}
+              codeCopy={checkout.codeCopy}
+              summaryCopied={checkout.summaryCopied}
               sharedForPayer={checkout.sharedForPayer}
               isCheckingStatus={checkout.isCheckingStatus}
               statusCheckMessage={checkout.statusCheckMessage}

@@ -33,6 +33,11 @@ body {
     color var(--dur-med) var(--ease-editorial);
 }
 
+/* O navegador recua dd em 40px. */
+dd {
+  margin: 0;
+}
+
 img,
 picture,
 svg {
