@@ -9,7 +9,9 @@ import type { PaymentMethod, PaymentStatus } from './gateways/types.js';
 import { getAllStock } from './inventoryStore.js';
 import {
   listOrderRecords,
+  openDispute,
   type OrderRecord,
+  type PaymentDispute,
   type StoredCartItem,
 } from './orderStore.js';
 import { hasRedisConfig } from './redis.js';
@@ -59,6 +61,8 @@ export interface AdminOrderDto {
   chargeCancelPending?: boolean;
   stockReturnPending?: boolean;
   cancelReason?: OrderRecord['cancelReason'];
+  /** Só enquanto estiver em aberto. */
+  paymentDispute?: Pick<PaymentDispute, 'kind' | 'refundedBrl' | 'since'>;
   deliveredAt?: string;
   deliveredBy?: string;
 }
@@ -242,6 +246,8 @@ export function serializeOrderRecord(record: OrderRecord): AdminOrderDto {
       : Math.max(0, subtotalBrl - amountBrl),
   );
 
+  const dispute = openDispute(record);
+
   return {
     orderId: record.orderId,
     protocol: record.protocol,
@@ -267,6 +273,15 @@ export function serializeOrderRecord(record: OrderRecord): AdminOrderDto {
     ...(record.chargeCancelPending ? { chargeCancelPending: true } : {}),
     ...(record.stockReturnPending ? { stockReturnPending: true } : {}),
     ...(record.cancelReason ? { cancelReason: record.cancelReason } : {}),
+    ...(dispute
+      ? {
+          paymentDispute: {
+            kind: dispute.kind,
+            refundedBrl: dispute.refundedBrl,
+            since: dispute.since,
+          },
+        }
+      : {}),
     ...(record.deliveredAt ? { deliveredAt: record.deliveredAt } : {}),
     ...(record.deliveredBy ? { deliveredBy: record.deliveredBy } : {}),
   };

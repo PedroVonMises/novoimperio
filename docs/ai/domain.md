@@ -22,6 +22,10 @@ Criado por `api/checkout/create.ts` e guardado por `api/_lib/orderStore.ts` no R
 
 Formas de pagamento: `PIX` e `CREDIT_CARD` (até 3 parcelas). Qualquer outra recebe 400.
 
+Todo pedido já criado é alterado por `changeOrder`, em `api/_lib/orderStore.ts`: grava só se o registro não mudou desde a leitura e tenta de novo se mudou. Não use `saveOrderRecord` para alterar um pedido existente.
+
+Se o Redis falhar depois de a cobrança ser criada, a compra responde com o Pix ou link normalmente e o webhook completa o pedido, porque a cobrança leva o `orderId`.
+
 ## Estados do pedido
 
 | Estado | Significado | Quem define |
@@ -65,6 +69,22 @@ As rotas não chamam essas funções direto: usam `settlePaidOrderStock` e `retu
 | `chargeCancelPending` | Cancelado aqui, mas a cobrança do Asaas ainda pode ser paga |
 | `stockReturnPending` | Cancelado, mas as unidades não voltaram ao estoque |
 | `cancelReason: SOLD_OUT` | Cobrança encerrada porque outra pessoa pagou a última unidade |
+| `paymentDispute` | Compra contestada no cartão ou estorno parcial. O pedido continua `PAID` |
+
+## Contestação e estorno parcial
+
+Regra em `api/_lib/paymentDispute.ts`, alimentada pelo webhook do Asaas:
+
+| Evento | Efeito em `paymentDispute` |
+|---|---|
+| `PAYMENT_CHARGEBACK_REQUESTED` | Grava `CHARGEBACK_REQUESTED` |
+| `PAYMENT_CHARGEBACK_DISPUTE` | Grava `CHARGEBACK_DISPUTE` (documentos enviados, em análise) |
+| `PAYMENT_PARTIALLY_REFUNDED` | Grava `PARTIAL_REFUND` e o valor, se o aviso trouxer |
+| `PAYMENT_AWAITING_CHARGEBACK_REVERSAL` | Remove: a escola venceu |
+| `PAYMENT_CONFIRMED` ou `PAYMENT_RECEIVED` | Remove só se o Asaas confirmar que aquela cobrança está paga |
+| `PAYMENT_REFUNDED` | Cancela o pedido, como qualquer estorno total |
+
+Enquanto a marca está aberta, o pedido aparece em "Precisa de atenção" e a retirada pede confirmação. "Já resolvi" grava `resolvedAt`, e o mesmo aviso repetido não reabre o caso. A regra segue a documentação do Asaas e ainda não foi vista com uma contestação real.
 
 ## Retirada
 

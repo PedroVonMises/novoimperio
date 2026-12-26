@@ -168,7 +168,7 @@ export function AdminSalesCharts({
               <h2 className="admin-panel__title">Por Status do Pedido</h2>
             </div>
             <p className="admin-muted">
-              Clique em um status abaixo para filtrar imediatamente a tabela de pedidos.
+              Clique em um status para abrir a lista de pedidos já filtrada.
             </p>
           </header>
 

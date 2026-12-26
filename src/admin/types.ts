@@ -59,6 +59,12 @@ export interface AdminOrderDto {
   chargeCancelPending?: boolean;
   stockReturnPending?: boolean;
   cancelReason?: 'SOLD_OUT';
+  /** Contestação no cartão ou estorno parcial em aberto. O pedido continua pago. */
+  paymentDispute?: {
+    kind: 'CHARGEBACK_REQUESTED' | 'CHARGEBACK_DISPUTE' | 'PARTIAL_REFUND';
+    refundedBrl?: number;
+    since: string;
+  };
   deliveredAt?: string;
   /** Nome informado no login; a chave é compartilhada. */
   deliveredBy?: string;

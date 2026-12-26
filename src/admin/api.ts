@@ -171,7 +171,8 @@ export type AdminAuditAction =
   | 'DELIVERY_UNDONE'
   | 'STOCK_SETTLED'
   | 'STOCK_RESOLVED'
-  | 'STOCK_ADJUSTED';
+  | 'STOCK_ADJUSTED'
+  | 'DISPUTE_RESOLVED';
 
 export interface AdminAuditEntry {
   id: string;
@@ -251,15 +252,26 @@ export async function adjustAdminStock(adjustment: {
   return alas;
 }
 
-type OrderAction = 'deliver' | 'undo_delivery' | 'retry_stock' | 'resolve_stock';
+type OrderAction =
+  | 'deliver'
+  | 'deliver_disputed'
+  | 'undo_delivery'
+  | 'retry_stock'
+  | 'resolve_stock'
+  | 'resolve_dispute';
 
 async function runOrderAction(action: OrderAction, orderId: string): Promise<AdminOrderDto> {
   const { order } = await postOperation<{ order: AdminOrderDto }>({ action, orderId });
   return order;
 }
 
-export const setOrderDelivered = (orderId: string, delivered: boolean): Promise<AdminOrderDto> =>
-  runOrderAction(delivered ? 'deliver' : 'undo_delivery', orderId);
+export const setOrderDelivered = (
+  orderId: string,
+  change: 'deliver' | 'deliver_disputed' | 'undo_delivery',
+): Promise<AdminOrderDto> => runOrderAction(change, orderId);
+
+export const resolveOrderDispute = (orderId: string): Promise<AdminOrderDto> =>
+  runOrderAction('resolve_dispute', orderId);
 
 export const retryOrderStock = (orderId: string): Promise<AdminOrderDto> =>
   runOrderAction('retry_stock', orderId);
