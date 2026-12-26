@@ -629,6 +629,16 @@ html[data-senior-light='true'] .ala-price-row {
   border-radius: var(--radius-sm);
 }
 
+.pix-manual-code {
+  width: 100%;
+}
+
+.pix-manual-code textarea {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
 .pix-steps {
   display: flex;
   flex-direction: column;

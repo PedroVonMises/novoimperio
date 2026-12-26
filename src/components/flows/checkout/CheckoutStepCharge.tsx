@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Check, CheckCircle2, Copy, RefreshCw, Share2, ShieldCheck } from 'lucide-react';
 import { ActionButton } from '../../ui/ActionButton';
 import { WhatsAppIcon } from '../../ui/WhatsAppFloat';
@@ -5,7 +6,7 @@ import { ProtocolQr } from '../../ui/ProtocolQr';
 import { WithdrawalVoucher, type VoucherCostumeItem } from '../WithdrawalVoucher';
 import { formatBrl } from '../../../data/alas';
 import { PLACEHOLDER_WHATSAPP } from '../../../data/placeholders';
-import type { CheckoutChargeResult } from '../../../hooks/useCostumeCheckout';
+import type { CheckoutChargeResult, CopyState } from '../../../hooks/useCostumeCheckout';
 import { getCheckoutSession } from '../../../utils/referral';
 
 interface CheckoutStepChargeProps {
@@ -15,7 +16,8 @@ interface CheckoutStepChargeProps {
   resolvedItems: readonly VoucherCostumeItem[];
   referralCode?: string;
   installments: number;
-  copiedCode: boolean;
+  codeCopy: CopyState;
+  summaryCopied: boolean;
   sharedForPayer: boolean;
   isCheckingStatus: boolean;
   statusCheckMessage: string | null;
@@ -26,6 +28,33 @@ interface CheckoutStepChargeProps {
   onCheckStatusNow: () => void;
 }
 
+/** Código já selecionado, para copiar à mão quando o navegador nega a cópia. */
+function ManualPixCode({ code }: { code: string }) {
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    fieldRef.current?.focus();
+    fieldRef.current?.select();
+  }, []);
+
+  return (
+    <div className="ni-field pix-manual-code">
+      <p className="ni-error" role="alert">
+        O navegador não deixou copiar. O código está selecionado abaixo: copie o código pelo menu do
+        aparelho.
+      </p>
+      <textarea
+        ref={fieldRef}
+        readOnly
+        rows={4}
+        className="ni-input"
+        aria-label="Código Pix"
+        value={code}
+        onFocus={(event) => event.currentTarget.select()}
+      />
+    </div>
+  );
+}
+
 export function CheckoutStepCharge({
   charge,
   buyerName,
@@ -33,7 +62,8 @@ export function CheckoutStepCharge({
   resolvedItems,
   referralCode,
   installments,
-  copiedCode,
+  codeCopy,
+  summaryCopied,
   sharedForPayer,
   isCheckingStatus,
   statusCheckMessage,
@@ -169,7 +199,7 @@ export function CheckoutStepCharge({
             style={{ width: '100%', minHeight: '56px' }}
             onClick={() => onCopyCode(charge.pixPayload!)}
           >
-            {copiedCode ? (
+            {codeCopy === 'copied' ? (
               <>
                 <Check size={20} aria-hidden="true" />
                 Código Copiado! Agora abra o app do seu banco
@@ -181,6 +211,7 @@ export function CheckoutStepCharge({
               </>
             )}
           </ActionButton>
+          {codeCopy === 'denied' && <ManualPixCode code={charge.pixPayload} />}
 
           <ol className="pix-steps">
             <li>
@@ -269,21 +300,23 @@ export function CheckoutStepCharge({
         >
           <Share2 size={18} aria-hidden="true" />
           <span>
-            {sharedForPayer
-              ? 'Resumo copiado! Envie para quem vai pagar'
-              : 'Gerar link para outro pagar'}
+            {!sharedForPayer
+              ? 'Gerar link para outro pagar'
+              : summaryCopied
+                ? 'Resumo copiado! Envie para quem vai pagar'
+                : 'Resumo pronto abaixo para enviar'}
           </span>
         </ActionButton>
         <p className="muted" style={{ fontSize: '0.875rem' }}>
-          Copia o resumo completo com Pix Copia e Cola ou link para um familiar ou amigo pagar para
-          você.
+          Prepara o resumo completo com Pix Copia e Cola ou link para um familiar ou amigo pagar
+          para você.
         </p>
 
         {sharedForPayer && (
           <div
             className="share-payer-preview"
             role="region"
-            aria-label="Resumo copiado para outro pagador"
+            aria-label="Resumo para outro pagador"
           >
             <pre className="share-payer-preview__text">{otherPayerSummary}</pre>
             <a

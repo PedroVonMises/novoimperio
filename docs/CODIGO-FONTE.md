@@ -260,7 +260,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `tests/helpers/fakeRedis.ts` | Redis simulado que roda o Lua real |
 | `tests/helpers/adminFixtures.ts` | Pedidos de exemplo |
 | `tests/e2e/novo-imperio.e2e.ts` | Site e compra |
-| `tests/e2e/comprovante.e2e.ts` | Comprovante reaberto em outra aba |
+| `tests/e2e/comprovante.e2e.ts` | Comprovante reaberto em outra aba e cópia do Pix negada |
 | `tests/e2e/a11y-check.e2e.ts` | Acessibilidade com axe |
 | `tests/e2e/responsive.e2e.ts` | Corte de tela de 320 a 1440 px |
 | `tests/e2e/loading.e2e.ts` | Carregamento |

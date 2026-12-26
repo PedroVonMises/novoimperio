@@ -58,6 +58,18 @@ export interface CheckoutChargeResult {
   paidAt?: string;
 }
 
+/** `denied`: o navegador recusou, e a pessoa precisa copiar à mão. */
+export type CopyState = 'idle' | 'copied' | 'denied';
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function normalizeChargeStatus(raw?: string): CheckoutChargeStatus {
   if (raw === 'PAID' || raw === 'OVERDUE' || raw === 'CANCELLED') {
     return raw;
@@ -182,7 +194,8 @@ export function useCostumeCheckout(
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDiscardGuard, setShowDiscardGuard] = useState(false);
   const [charge, setCharge] = useState<CheckoutChargeResult | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [codeCopy, setCodeCopy] = useState<CopyState>('idle');
+  const [summaryCopied, setSummaryCopied] = useState(false);
   const [sharedForPayer, setSharedForPayer] = useState(false);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [statusCheckMessage, setStatusCheckMessage] = useState<string | null>(null);
@@ -309,7 +322,7 @@ export function useCostumeCheckout(
     setStepError(null);
     setShowDiscardGuard(false);
     setCharge(null);
-    setCopiedCode(false);
+    setCodeCopy('idle');
     setSharedForPayer(false);
     setIsCheckingStatus(false);
     setStatusCheckMessage(null);
@@ -743,7 +756,6 @@ export function useCostumeCheckout(
           itemCount: totalQuantity,
           referralCode,
         });
-        fireImperialConfetti();
         if (data.statusToken) {
           storeCheckoutSession({
             orderId: data.orderId,
@@ -825,17 +837,15 @@ export function useCostumeCheckout(
       itemCount: totalQuantity,
       referralCode,
     });
-    fireImperialConfetti();
   };
 
   const handleCopyCode = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Fallback still gives clear visual confirmation
+    if (!(await copyText(text))) {
+      setCodeCopy('denied');
+      return;
     }
-    setCopiedCode(true);
-    window.setTimeout(() => setCopiedCode(false), 6000);
+    setCodeCopy('copied');
+    window.setTimeout(() => setCodeCopy((prev) => (prev === 'copied' ? 'idle' : prev)), 6000);
   };
 
   const buildOtherPayerSummary = (currentCharge: CheckoutChargeResult): string => {
@@ -878,14 +888,7 @@ export function useCostumeCheckout(
 
   const handleShareForOtherPayer = async (currentCharge: CheckoutChargeResult) => {
     const summary = buildOtherPayerSummary(currentCharge);
-
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(summary);
-      }
-    } catch {
-      // Fallback still reveals copyable box below
-    }
+    setSummaryCopied(await copyText(summary));
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -951,7 +954,8 @@ export function useCostumeCheckout(
     showDiscardGuard,
     setShowDiscardGuard,
     charge,
-    copiedCode,
+    codeCopy,
+    summaryCopied,
     sharedForPayer,
     isCheckingStatus,
     statusCheckMessage,
