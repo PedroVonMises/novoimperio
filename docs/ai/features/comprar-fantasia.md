@@ -10,6 +10,7 @@ summary: Compra de fantasia em quatro etapas com Pix ou cartão, cupom, consulta
 - Estado e chamadas à API em `src/hooks/useCostumeCheckout.ts`; criação em `api/checkout/create.ts`; consulta em `api/checkout/status.ts`.
 - Pagamento em `src/components/flows/checkout/CheckoutStepPayment.tsx` (Pix ou cartão em até 3 vezes, com cupom) e `src/components/flows/checkout/CheckoutStepCharge.tsx`.
 - Comprovante com QR em `src/components/flows/WithdrawalVoucher.tsx`.
+- Pedido salvo no aparelho em `src/utils/referral.ts` (`localStorage`, até 07/02/2027) e reaberto pelo rodapé em `src/components/ui/SavedOrders.tsx` ou por `?pedido=`.
 - Confirmação pelo webhook `api/webhooks/payment.ts` ou pela consulta a cada 5 segundos, ao voltar para a aba e pelo botão de verificar.
 
 ## How to get to it (user POV)
@@ -18,6 +19,7 @@ summary: Compra de fantasia em quatro etapas com Pix ou cartão, cupom, consulta
 2. "Comprar Fantasia" em uma ala abre a janela de compra.
 3. Preencha nome, CPF e WhatsApp, escolha Pix ou cartão e gere a cobrança.
 4. Depois do pagamento, a janela mostra o protocolo e o comprovante de retirada.
+5. Para reabrir, toque em "Meu comprovante" no fim da página, no mesmo aparelho e navegador. Antes do pagamento, o botão se chama "Meu pedido".
 
 ## Driving it with Playwright
 
@@ -42,5 +44,7 @@ Cartão: radio `/Cartão de Crédito\/Débito \(1× a 3×\)/` e botão `/Gerar P
 
 - O botão principal da home só rola a página; quem abre a compra é o botão dentro de `#alas`.
 - Fechar com dados preenchidos pede confirmação: "Sim, Cancelar e Sair".
+- O registro salvo guarda ala, tamanho e preço como foram cobrados. Não recalcule pelo catálogo e não inclua CPF nem e-mail.
+- Pedido estornado sai do aparelho na próxima consulta. Falha na consulta mantém o comprovante pago aberto.
 - O token de consulta vai no cabeçalho `x-order-token`; na URL a API responde 401.
 - A API é testada no Vitest (`tests/checkout-and-webhooks.test.ts`), não no Playwright.

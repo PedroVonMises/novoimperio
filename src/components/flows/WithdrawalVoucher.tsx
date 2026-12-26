@@ -27,6 +27,7 @@ export interface WithdrawalVoucherProps {
   referralCode?: string;
   couponCode?: string;
   discountBrl?: number;
+  savedOnDevice?: boolean;
 }
 
 const PAYMENT_METHOD_LABELS: Record<VoucherPaymentMethod, string> = {
@@ -46,6 +47,7 @@ export function WithdrawalVoucher({
   referralCode,
   couponCode,
   discountBrl,
+  savedOnDevice = false,
 }: WithdrawalVoucherProps) {
   const safeBuyerName = buyerName.trim() || 'Desfilante Imperiano';
   const itemsSummary = items
@@ -169,6 +171,13 @@ export function WithdrawalVoucher({
           </p>
         </div>
       </div>
+
+      {savedOnDevice && (
+        <p className="muted no-print" style={{ fontSize: '0.9375rem' }}>
+          Este comprovante fica guardado neste aparelho. Para abrir de novo, toque em{' '}
+          <strong>Meu comprovante</strong>, no fim da página.
+        </p>
+      )}
 
       <div className="withdrawal-voucher__actions no-print">
         <ActionButton

@@ -261,22 +261,31 @@ export function trackCheckoutEvent(
 }
 
 // ============================================================================
-// Checkout recovery (InfinitePay redirect via ?pedido= + sessionStorage)
+// Pedido salvo neste aparelho (rodapé "Meu comprovante" e retorno por ?pedido=)
 // ============================================================================
 
 const CHECKOUT_SESSION_PREFIX = 'ni_checkout_';
-const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000; // 60 minutes (covers Pix/Card redirect)
+/** Uma semana depois do desfile de 30/01/2027: a retirada da fantasia já terminou. */
+const SAVED_ORDERS_EXPIRE_AT_MS = Date.parse('2027-02-07T00:00:00-03:00');
+/** Compra feita perto ou depois do prazo ainda precisa sobreviver ao pagamento. */
+const MIN_RETENTION_MS = 60 * 60 * 1000;
 
+/** Item como foi cobrado. O catálogo pode mudar depois da compra; o comprovante não. */
 export interface StoredCheckoutItem {
   alaId: string;
+  alaCode: string;
+  alaTitle: string;
   size: CostumeSize;
-  participantName: string;
+  unitPriceBrl: number;
+  participantName?: string;
 }
 
+/** Nunca inclua CPF nem e-mail: o registro fica semanas no aparelho. */
 export interface StoredCheckoutData {
   orderId: string;
   protocol: string;
   statusToken: string;
+  status: 'PENDING' | 'PAID';
   provider?: 'asaas' | 'infinitepay' | 'demo';
   method: 'PIX' | 'CREDIT_CARD';
   amountBrl: number;
@@ -287,51 +296,65 @@ export interface StoredCheckoutData {
   buyerName?: string;
   buyerWhatsapp?: string;
   referralCode?: string;
-  items?: StoredCheckoutItem[];
+  items: StoredCheckoutItem[];
   pixPayload?: string;
   pixQrCodeBase64?: string;
   checkoutUrl?: string;
   timestamp: number;
 }
 
-/**
- * Stores checkout data in sessionStorage keyed by protocol.
- * Called when checkout/create succeeds so ?pedido= redirects can recover Pix/Cartão state.
- */
+function isStoredCheckout(value: unknown): value is StoredCheckoutData {
+  if (typeof value !== 'object' || value === null) return false;
+  const data = value as Partial<StoredCheckoutData>;
+  return (
+    typeof data.orderId === 'string' &&
+    typeof data.protocol === 'string' &&
+    typeof data.statusToken === 'string' &&
+    typeof data.amountBrl === 'number' &&
+    typeof data.timestamp === 'number' &&
+    (data.status === 'PENDING' || data.status === 'PAID') &&
+    (data.method === 'PIX' || data.method === 'CREDIT_CARD') &&
+    Array.isArray(data.items) &&
+    data.items.length > 0 &&
+    data.items.every(
+      (item) =>
+        typeof item?.alaTitle === 'string' &&
+        typeof item.alaCode === 'string' &&
+        typeof item.size === 'string' &&
+        typeof item.unitPriceBrl === 'number',
+    )
+  );
+}
+
 export function storeCheckoutSession(data: StoredCheckoutData): void {
   if (typeof window === 'undefined') return;
   try {
-    const key = `${CHECKOUT_SESSION_PREFIX}${data.protocol}`;
-    window.sessionStorage.setItem(key, JSON.stringify(data));
-    const indexKey = `${CHECKOUT_SESSION_PREFIX}index`;
-    const existingIndex = JSON.parse(
-      window.sessionStorage.getItem(indexKey) || '{}',
-    ) as Record<string, string>;
-    existingIndex[data.protocol] = data.orderId;
-    window.sessionStorage.setItem(indexKey, JSON.stringify(existingIndex));
+    window.localStorage.setItem(
+      `${CHECKOUT_SESSION_PREFIX}${data.protocol}`,
+      JSON.stringify(data),
+    );
   } catch {
     // Ignore storage errors (private browsing, quota, etc.)
   }
 }
 
-/**
- * Retrieves checkout data by protocol from sessionStorage.
- * Used for ?pedido= redirect recovery.
- */
+/** Lê um pedido salvo. Registro vencido ou ilegível é apagado. */
 export function getCheckoutSession(protocol: string): StoredCheckoutData | null {
   if (typeof window === 'undefined' || !protocol) return null;
   try {
-    const key = `${CHECKOUT_SESSION_PREFIX}${protocol}`;
-    const raw = window.sessionStorage.getItem(key);
+    const raw = window.localStorage.getItem(`${CHECKOUT_SESSION_PREFIX}${protocol}`);
     if (!raw) return null;
-    const data = JSON.parse(raw) as StoredCheckoutData;
-    if (Date.now() - data.timestamp > CHECKOUT_SESSION_TTL_MS) {
-      window.sessionStorage.removeItem(key);
-      return null;
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = null;
     }
-    // Sessions saved before a payment method was discontinued cannot be resumed
-    if (data.method !== 'PIX' && data.method !== 'CREDIT_CARD') {
-      window.sessionStorage.removeItem(key);
+    if (
+      !isStoredCheckout(data) ||
+      Date.now() >= Math.max(SAVED_ORDERS_EXPIRE_AT_MS, data.timestamp + MIN_RETENTION_MS)
+    ) {
+      clearCheckoutSession(protocol);
       return null;
     }
     return data;
@@ -340,21 +363,37 @@ export function getCheckoutSession(protocol: string): StoredCheckoutData | null 
   }
 }
 
-/**
- * Clears checkout session data for a protocol.
- * Called after the user finishes/closes a confirmed PAID order.
- */
+/** Pedidos salvos neste aparelho, do mais recente para o mais antigo. */
+export function listCheckoutSessions(): StoredCheckoutData[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    return Object.keys(window.localStorage)
+      .filter((key) => key.startsWith(CHECKOUT_SESSION_PREFIX))
+      .map((key) => getCheckoutSession(key.slice(CHECKOUT_SESSION_PREFIX.length)))
+      .filter((order): order is StoredCheckoutData => order !== null)
+      .sort((a, b) => b.timestamp - a.timestamp);
+  } catch {
+    return [];
+  }
+}
+
+/** Marca o pedido salvo como pago e descarta os dados de cobrança, que não servem mais. */
+export function markCheckoutSessionPaid(protocol: string): void {
+  const saved = getCheckoutSession(protocol);
+  if (!saved || saved.status === 'PAID') return;
+  storeCheckoutSession({
+    ...saved,
+    status: 'PAID',
+    pixPayload: undefined,
+    pixQrCodeBase64: undefined,
+    checkoutUrl: undefined,
+  });
+}
+
 export function clearCheckoutSession(protocol: string): void {
   if (typeof window === 'undefined' || !protocol) return;
   try {
-    const key = `${CHECKOUT_SESSION_PREFIX}${protocol}`;
-    window.sessionStorage.removeItem(key);
-    const indexKey = `${CHECKOUT_SESSION_PREFIX}index`;
-    const existingIndex = JSON.parse(
-      window.sessionStorage.getItem(indexKey) || '{}',
-    ) as Record<string, string>;
-    delete existingIndex[protocol];
-    window.sessionStorage.setItem(indexKey, JSON.stringify(existingIndex));
+    window.localStorage.removeItem(`${CHECKOUT_SESSION_PREFIX}${protocol}`);
   } catch {
     // Ignore storage errors
   }

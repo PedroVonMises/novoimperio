@@ -6,6 +6,7 @@ import { WithdrawalVoucher, type VoucherCostumeItem } from '../WithdrawalVoucher
 import { formatBrl } from '../../../data/alas';
 import { PLACEHOLDER_WHATSAPP } from '../../../data/placeholders';
 import type { CheckoutChargeResult } from '../../../hooks/useCostumeCheckout';
+import { getCheckoutSession } from '../../../utils/referral';
 
 interface CheckoutStepChargeProps {
   charge: CheckoutChargeResult;
@@ -70,6 +71,7 @@ export function CheckoutStepCharge({
           referralCode={referralCode}
           couponCode={charge.couponCode}
           discountBrl={charge.discountBrl}
+          savedOnDevice={getCheckoutSession(charge.protocol) !== null}
         />
       </div>
     );

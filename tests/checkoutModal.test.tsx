@@ -509,11 +509,11 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
       configurable: true,
       value: 'visible',
     });
-    fireEvent(document, new Event('visibilitychange'));
-
-    await waitFor(() =>
-      expect(screen.getByText(/Pix recebido e confirmado!/i)).toBeInTheDocument(),
-    );
+    // Repete o evento: o botão pode aparecer antes de o ouvinte da aba ser registrado
+    await waitFor(() => {
+      fireEvent(document, new Event('visibilitychange'));
+      expect(screen.getByText(/Pix recebido e confirmado!/i)).toBeInTheDocument();
+    });
     expect(screen.getByText(/NI2027-PIXVIS1/)).toBeInTheDocument();
   });
 
@@ -573,12 +573,22 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
       orderId: 'order_amigos_rec_1',
       protocol: 'NI2027-AMIGOS1',
       statusToken: 'tok_amigos_rec',
+      status: 'PENDING',
       provider: 'asaas',
       method: 'CREDIT_CARD',
       amountBrl: 180,
       buyerName: 'Carlos Alberto',
       buyerWhatsapp: '27999990000',
-      items: [{ alaId: 'amigos-do-imperio', size: 'PP', participantName: 'Carlos' }],
+      items: [
+        {
+          alaId: 'amigos-do-imperio',
+          alaCode: 'ALA AMIGOS',
+          alaTitle: 'Amigos do Império',
+          size: 'PP',
+          unitPriceBrl: 180,
+          participantName: 'Carlos',
+        },
+      ],
       timestamp: Date.now(),
     });
 

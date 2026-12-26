@@ -1288,6 +1288,51 @@ html[data-senior='true'] .quadra-time-slot {
   color: var(--ni-alabaster);
 }
 
+.saved-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid currentColor;
+  list-style: none;
+}
+
+.saved-orders__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saved-orders__remove {
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.saved-orders__protocol {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.saved-orders__warning {
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+}
+
+.saved-orders__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .site-footer__bottom {
   position: relative;
   z-index: 1;
