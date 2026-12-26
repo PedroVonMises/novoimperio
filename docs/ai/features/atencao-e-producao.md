@@ -21,7 +21,7 @@ summary: Fila "Precisa de atenção" (estoque, cancelamentos incompletos, vencid
 Exemplo completo em `tests/e2e/admin-operations.e2e.ts`.
 
 ```ts
-await page.getByRole('button', { name: 'Precisa de atenção' }).click();
+await page.getByRole('link', { name: /^Precisa de atenção/ }).click();
 await page.getByRole('button', { name: 'Já resolvi' }).click();
 ```
 

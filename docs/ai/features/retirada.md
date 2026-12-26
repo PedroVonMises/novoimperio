@@ -22,7 +22,7 @@ summary: Retirada das fantasias no painel - busca, leitura do QR do comprovante,
 Exemplo completo, inclusive com câmera falsa, em `tests/e2e/admin-operations.e2e.ts`.
 
 ```ts
-await page.getByRole('button', { name: 'Retirada' }).click();
+await page.getByRole('link', { name: 'Retirada' }).click();
 await page.getByLabel('Protocolo, nome ou CPF').fill('NI-2027-A1B2');
 await page.getByRole('button', { name: 'Marcar como entregue' }).click();
 ```

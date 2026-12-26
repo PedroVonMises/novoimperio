@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   AlertTriangle,
   Calendar,
@@ -7,6 +8,7 @@ import {
   LogOut,
   RefreshCw,
   ShieldCheck,
+  SlidersHorizontal,
   Type,
   X,
 } from 'lucide-react';
@@ -16,19 +18,23 @@ import { PavilionStar } from '../../components/ui/PavilionStar';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { cancelAdminOrder, type CancelAdminOrderResult } from '../api';
+import { countOrdersNeedingAttention, groupOrdersNeedingAttention } from '../attention';
 import { downloadOrdersCsv } from '../csvExport';
-import { formatBrl, formatDateTime } from '../format';
+import { formatDateTime } from '../format';
 import { downloadOrdersPdfReport } from '../pdfReport';
 import { useAdminReport } from '../hooks/useAdminReport';
+import { useHashView } from '../hooks/useHashView';
 import { AttentionView } from '../views/AttentionView';
 import { FunnelView } from '../views/FunnelView';
 import { HistoryView } from '../views/HistoryView';
 import { PickupView } from '../views/PickupView';
 import { ProductionView } from '../views/ProductionView';
 import { StockView } from '../views/StockView';
+import { SummaryView } from '../views/SummaryView';
 import { VisitsView } from '../views/VisitsView';
 import { filterAndSortOrders } from '../../../shared/orderFilters';
 import type {
+  AdminOrderDto,
   AdminOrdersSort,
   AdminOrderStatus,
   AdminPaymentMethod,
@@ -36,8 +42,7 @@ import type {
 } from '../types';
 import { AdminCancelledOrders } from './AdminCancelledOrders';
 import { AdminOrdersTable } from './AdminOrdersTable';
-import { AdminNav, type AdminView } from './AdminNav';
-import { AdminSalesCharts } from './AdminSalesCharts';
+import { AdminNav } from './AdminNav';
 
 interface AdminDashboardProps {
   session: AdminSessionState;
@@ -80,7 +85,8 @@ export function AdminDashboard({
   onUnauthorized,
   onLogout,
 }: AdminDashboardProps) {
-  const [view, setView] = useState<AdminView>('pedidos');
+  const [view, openView] = useHashView();
+  const [showOptions, setShowOptions] = useState<boolean>(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
@@ -91,8 +97,9 @@ export function AdminDashboard({
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
 
-  // O período vale só para a lista de pedidos; as outras telas usam tudo o que foi vendido.
   const isOrdersView = view === 'pedidos';
+  // O período vale para a lista e o resumo; as outras telas usam tudo o que foi vendido.
+  const usesPeriod = isOrdersView || view === 'resumo';
   const {
     data,
     matchesPeriod,
@@ -101,10 +108,23 @@ export function AdminDashboard({
     errorMessage: loadError,
     refresh,
   } = useAdminReport(
-    { from: isOrdersView ? fromDate : '', to: isOrdersView ? toDate : '' },
+    { from: usesPeriod ? fromDate : '', to: usesPeriod ? toDate : '' },
     onUnauthorized,
   );
   const errorMessage = loadError ?? exportError;
+
+  // Com um período escolhido, a contagem continua a da última leitura completa.
+  const [allOrders, setAllOrders] = useState<readonly AdminOrderDto[]>([]);
+  const isComplete = matchesPeriod && !(usesPeriod && (fromDate || toDate));
+  useEffect(() => {
+    if (data && isComplete) setAllOrders([...data.orders, ...data.cancelledOrders]);
+  }, [data, isComplete]);
+  const attentionCount = useMemo(
+    () => countOrdersNeedingAttention(groupOrdersNeedingAttention(allOrders, Date.now())),
+    // `view` refaz a conta ao abrir a tela: um pendente pode ter passado dos 30 minutos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allOrders, view],
+  );
 
   // Orders table filters (client-side interactive filtering over period dataset)
   const [statusFilter, setStatusFilter] = useState<'' | AdminOrderStatus>('');
@@ -162,19 +182,16 @@ export function AdminDashboard({
   }, [data]);
 
   const handleSelectStatusFromChart = useCallback((status: AdminOrderStatus) => {
-    if (status === 'CANCELLED') {
-      const cancelledSection = document.getElementById('admin-pedidos-cancelados');
-      if (cancelledSection) {
-        cancelledSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      return;
-    }
-    setStatusFilter((prev) => (prev === status ? '' : status));
-    const tableSection = document.getElementById('admin-pedidos-tabela');
-    if (tableSection) {
-      tableSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, []);
+    const cancelled = status === 'CANCELLED';
+    // A lista precisa estar na página antes de rolar até ela.
+    flushSync(() => {
+      setStatusFilter(cancelled ? '' : status);
+      openView('pedidos');
+    });
+    document
+      .getElementById(cancelled ? 'admin-pedidos-cancelados' : 'admin-pedidos-tabela')
+      ?.scrollIntoView({ block: 'start' });
+  }, [openView]);
 
   const handleClearTableFilters = useCallback(() => {
     setStatusFilter('');
@@ -239,7 +256,6 @@ export function AdminDashboard({
     setLoggingOut(false);
   }, [onLogout]);
 
-  const summary = data?.summary;
   const hasPeriodFilter = Boolean(fromDate || toDate);
 
   return (
@@ -277,30 +293,67 @@ export function AdminDashboard({
           </div>
 
           <div className="admin-header__actions">
-            <ThemeToggle seniorMode={seniorMode} onToggle={onToggleTheme} />
-
             <button
               type="button"
-              className="admin-senior-btn"
-              aria-pressed={seniorMode}
-              onClick={onToggleSeniorMode}
-              title="Ativar ou desativar Modo Leitura Ampliada"
+              className="admin-senior-btn admin-header__more-btn"
+              aria-expanded={showOptions}
+              aria-controls="admin-opcoes"
+              onClick={() => setShowOptions((open) => !open)}
             >
-              <Type size={16} aria-hidden="true" />
-              <span>Leitura Ampliada</span>
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              <span>Opções</span>
             </button>
 
-            {seniorMode && (
+            <div id="admin-opcoes" className="admin-header__more" data-open={showOptions}>
+              <ThemeToggle seniorMode={seniorMode} onToggle={onToggleTheme} />
+
               <button
                 type="button"
                 className="admin-senior-btn"
-                aria-pressed={highContrastLight}
-                onClick={onToggleHighContrastLight}
-                title="Fundo claro de alto contraste"
+                aria-pressed={seniorMode}
+                onClick={onToggleSeniorMode}
+                title="Ativar ou desativar Modo Leitura Ampliada"
               >
-                <span>Alto Contraste Claro</span>
+                <Type size={16} aria-hidden="true" />
+                <span>Leitura Ampliada</span>
               </button>
-            )}
+
+              {seniorMode && (
+                <button
+                  type="button"
+                  className="admin-senior-btn"
+                  aria-pressed={highContrastLight}
+                  onClick={onToggleHighContrastLight}
+                  title="Fundo claro de alto contraste"
+                >
+                  <span>Alto Contraste Claro</span>
+                </button>
+              )}
+
+              {isOrdersView && (
+                <>
+                  <ActionButton
+                    intent="confirm"
+                    size="sm"
+                    onClick={() => void handleExportReport()}
+                    disabled={!data || filteredOrders.length === 0 || exportingReport}
+                  >
+                    <FileDown size={16} aria-hidden="true" />
+                    <span>{exportingReport ? 'Gerando PDF…' : 'Exportar relatório'}</span>
+                  </ActionButton>
+
+                  <ActionButton
+                    intent="proceed"
+                    size="sm"
+                    onClick={() => downloadOrdersCsv(filteredOrders, { maskCpf: maskCpfs })}
+                    disabled={!data || filteredOrders.length === 0}
+                  >
+                    <FileSpreadsheet size={16} aria-hidden="true" />
+                    <span>Exportar CSV</span>
+                  </ActionButton>
+                </>
+              )}
+            </div>
 
             <ActionButton
               intent="proceed"
@@ -316,30 +369,6 @@ export function AdminDashboard({
               <span>{refreshing ? 'Atualizando…' : 'Atualizar'}</span>
             </ActionButton>
 
-            {isOrdersView && (
-              <>
-                <ActionButton
-                  intent="confirm"
-                  size="sm"
-                  onClick={() => void handleExportReport()}
-                  disabled={!data || filteredOrders.length === 0 || exportingReport}
-                >
-                  <FileDown size={16} aria-hidden="true" />
-                  <span>{exportingReport ? 'Gerando PDF…' : 'Exportar relatório'}</span>
-                </ActionButton>
-
-                <ActionButton
-                  intent="proceed"
-                  size="sm"
-                  onClick={() => downloadOrdersCsv(filteredOrders, { maskCpf: maskCpfs })}
-                  disabled={!data || filteredOrders.length === 0}
-                >
-                  <FileSpreadsheet size={16} aria-hidden="true" />
-                  <span>Exportar CSV</span>
-                </ActionButton>
-              </>
-            )}
-
             <ActionButton
               intent="cancel"
               size="sm"
@@ -354,16 +383,16 @@ export function AdminDashboard({
       </header>
 
       <main id="admin-conteudo-principal" className="wrap admin-main">
-        <AdminNav view={view} onChange={setView} />
+        <AdminNav view={view} attentionCount={attentionCount} />
 
-        {isOrdersView && (
+        {usesPeriod && (
           <section className="admin-period-bar" aria-label="Filtro de período global">
             <div className="admin-period-bar__label">
               <Calendar size={18} aria-hidden="true" />
               <div>
                 <h2 className="admin-period-bar__title">Período de apuração</h2>
                 <p className="admin-muted">
-                  Aplica-se aos indicadores, demonstrativos de vendas e lista de pedidos.
+                  Vale para a lista de pedidos e para o Resumo.
                 </p>
               </div>
             </div>
@@ -439,7 +468,7 @@ export function AdminDashboard({
           <VisitsView onUnauthorized={onUnauthorized} />
         ) : view === 'funil' ? (
           <FunnelView onUnauthorized={onUnauthorized} />
-        ) : (loading && !data) || (!isOrdersView && data && !matchesPeriod) ? (
+        ) : (loading && !data) || (!usesPeriod && data && !matchesPeriod) ? (
           <LoadingSkeleton label="Carregando demonstrativos" />
         ) : data && view === 'retirada' ? (
           <PickupView orders={[...data.orders, ...data.cancelledOrders]} onChanged={refresh} />
@@ -447,81 +476,14 @@ export function AdminDashboard({
           <AttentionView orders={[...data.orders, ...data.cancelledOrders]} onChanged={refresh} />
         ) : data && view === 'producao' ? (
           <ProductionView orders={data.orders} />
-        ) : data && summary ? (
+        ) : data && view === 'resumo' ? (
+          <SummaryView
+            data={data}
+            statusFilter={statusFilter}
+            onSelectStatus={handleSelectStatusFromChart}
+          />
+        ) : data ? (
           <>
-            {/* Faixa de 4 KPIs principais */}
-            <section className="admin-kpi-grid" aria-label="Indicadores principais de vendas">
-              <article className="admin-kpi-card">
-                <div className="admin-kpi-card__head">
-                  <span className="admin-kpi-card__label">Receita Confirmada</span>
-                  <span className="admin-status-chip admin-status-chip--paid">Pago</span>
-                </div>
-                <p className="admin-kpi-card__value">{formatBrl(summary.confirmedRevenueBrl)}</p>
-                <p className="admin-kpi-card__sub">
-                  Pendente de baixa: <strong>{formatBrl(summary.pendingRevenueBrl)}</strong>
-                </p>
-              </article>
-
-              <article className="admin-kpi-card">
-                <div className="admin-kpi-card__head">
-                  <span className="admin-kpi-card__label">Pedidos Ativos / Pagos</span>
-                  <span className="admin-kpi-chip">{summary.filteredOrders} no período</span>
-                </div>
-                <p className="admin-kpi-card__value">
-                  {summary.activeOrders}{' '}
-                  <span className="admin-kpi-card__unit">/ {summary.paidOrders} pagos</span>
-                </p>
-                <p className="admin-kpi-card__sub">
-                  Pendente: <strong>{summary.pendingOrders}</strong> · Vencido:{' '}
-                  <strong>{summary.overdueOrders}</strong>
-                </p>
-                <p className="admin-kpi-card__meta">Cancelados: {summary.cancelledOrders}</p>
-              </article>
-
-              <article className="admin-kpi-card">
-                <div className="admin-kpi-card__head">
-                  <span className="admin-kpi-card__label">Fantasias Vendidas</span>
-                  <span className="admin-kpi-chip">Carnaval 2027</span>
-                </div>
-                <p className="admin-kpi-card__value">
-                  {summary.totalCostumesActive}{' '}
-                  <span className="admin-kpi-card__unit">unid. ativas</span>
-                </p>
-                <p className="admin-kpi-card__sub">
-                  Pagas: <strong>{summary.paidCostumes}</strong> · Pendentes:{' '}
-                  <strong>{summary.pendingCostumes}</strong>
-                </p>
-              </article>
-
-              <article className="admin-kpi-card">
-                <div className="admin-kpi-card__head">
-                  <span className="admin-kpi-card__label">Ticket Médio &amp; Confirmação</span>
-                  <span className="admin-kpi-chip">
-                    {summary.conversionPaidRate.toFixed(1).replace('.', ',')}% pago
-                  </span>
-                </div>
-                <p className="admin-kpi-card__value">{formatBrl(summary.averageTicketBrl)}</p>
-                <p className="admin-kpi-card__sub">
-                  Média por pedido pago · Taxa de confirmação:{' '}
-                  <strong>{summary.conversionPaidRate.toFixed(1).replace('.', ',')}%</strong>
-                </p>
-                <p className="admin-kpi-card__meta">
-                  Cupons usados: {summary.couponsUsedCount} ({formatBrl(summary.totalDiscountBrl)}{' '}
-                  desc.)
-                </p>
-              </article>
-            </section>
-
-            {/* Demonstrativos de vendas e estoque */}
-            <AdminSalesCharts
-              byPaymentMethod={data.byPaymentMethod}
-              byStatus={data.byStatus}
-              byAla={data.byAla}
-              dailySales={data.dailySales}
-              activeStatusFilter={statusFilter}
-              onSelectStatus={handleSelectStatusFromChart}
-            />
-
             {/* Tabela completa de pedidos */}
             <AdminOrdersTable
               orders={filteredOrders}

@@ -400,6 +400,15 @@ html[data-senior-light='true'] .admin-shell {
   gap: 8px;
 }
 
+/* No computador as opções ficam na mesma fileira; no celular, atrás do botão "Opções". */
+.admin-header__more {
+  display: contents;
+}
+
+.admin-senior-btn.admin-header__more-btn {
+  display: none;
+}
+
 .admin-senior-btn,
 .admin-cpf-toggle {
   display: inline-flex;
@@ -1385,6 +1394,10 @@ html[data-senior-light='true'] .admin-shell {
   font-weight: 700;
 }
 
+.admin-nav__item svg {
+  flex-shrink: 0;
+}
+
 .admin-nav__item:hover {
   border-color: var(--admin-accent);
   color: var(--admin-accent);
@@ -1399,6 +1412,21 @@ html[data-senior-light='true'] .admin-shell {
 .admin-nav__item:focus-visible {
   outline: 2px solid var(--admin-focus-ring);
   outline-offset: 2px;
+}
+
+.admin-nav__count {
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: var(--admin-pending-bg);
+  color: var(--admin-pending-ink);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.admin-nav__item[aria-current='page'] .admin-nav__count {
+  background-color: var(--admin-surface);
 }
 
 html[data-senior='true'] .admin-nav__item {
@@ -2029,6 +2057,22 @@ html[data-senior='true'] .admin-copy-btn {
     position: static;
   }
 
+  .admin-senior-btn.admin-header__more-btn {
+    display: inline-flex;
+  }
+
+  .admin-header__more {
+    display: none;
+    order: 1;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-header__more[data-open='true'] {
+    display: flex;
+  }
+
   .admin-nav {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -2155,6 +2199,21 @@ html[data-senior='true'] .admin-copy-btn {
 
   .admin-period-bar__controls {
     width: 100%;
+  }
+
+  .admin-period-bar .admin-muted {
+    display: none;
+  }
+
+  /* Dois campos por linha deixam a lista mais perto do topo; a Leitura Ampliada mantém um. */
+  html:not([data-senior='true']) .admin-period-bar__controls,
+  html:not([data-senior='true']) .admin-filters-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html:not([data-senior='true']) .admin-date-input {
+    padding-inline: 10px;
   }
 
   .admin-inline-field {
