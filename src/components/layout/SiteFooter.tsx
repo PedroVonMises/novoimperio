@@ -2,16 +2,27 @@ import { ExternalLink } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
 import { BrandCrest } from '../ui/BrandCrest';
 import { ActionButton } from '../ui/ActionButton';
+import { SavedOrders } from '../ui/SavedOrders';
 import { SCHOOL_IDENTITY } from '../../data/heritage';
 
 import { useTheme } from '../../hooks/useThemeMode';
+import type { StoredCheckoutData } from '../../utils/referral';
 
 interface SiteFooterProps {
   onScrollToFantasias: () => void;
   onOpenRsvp: () => void;
+  savedOrders?: readonly StoredCheckoutData[];
+  onOpenSavedOrder?: (protocol: string) => void;
+  onRemoveSavedOrder?: (protocol: string) => void;
 }
 
-export function SiteFooter({ onScrollToFantasias, onOpenRsvp }: SiteFooterProps) {
+export function SiteFooter({
+  onScrollToFantasias,
+  onOpenRsvp,
+  savedOrders = [],
+  onOpenSavedOrder = () => {},
+  onRemoveSavedOrder = () => {},
+}: SiteFooterProps) {
   const { theme } = useTheme();
   const shouldReduce = useReducedMotion();
   const heartMotion = shouldReduce
@@ -98,6 +109,11 @@ export function SiteFooter({ onScrollToFantasias, onOpenRsvp }: SiteFooterProps)
                 Agendar Visita à Quadra
               </ActionButton>
             </div>
+            <SavedOrders
+              orders={savedOrders}
+              onOpen={onOpenSavedOrder}
+              onRemove={onRemoveSavedOrder}
+            />
           </div>
         </div>
 

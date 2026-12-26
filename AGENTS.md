@@ -14,7 +14,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (30 arquivos, 246 testes em 2026-12-22) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (32 arquivos, 265 testes em 2026-12-26) | Após alterar src/ ou tests/ |
 | `npx playwright test --workers=5` | E2E em 1440, 768 e 390px (exige `npm run build` antes) | Após alterar telas ou fluxos |
 | `npm run perf` | Mede a home em celular lento (exige build) | Após alterar carregamento, imagens ou bundle |
 | `npm run check:ai-docs` | Valida `docs/ai` (caminhos, seções, índice) | Após alterar `docs/ai` ou mover arquivos |
@@ -28,9 +28,9 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 - Animações: **Motion** (`^14.14.0`), `@formkit/auto-animate`, `canvas-confetti`.
 - Ícones: **lucide-react** (substitua `<Star />` por `PavilionStar.tsx` próprio em `src/components/ui/`).
 - Testes: **Vitest** + `@testing-library/react` + `@testing-library/jest-dom`, pasta `tests/`.
-- Estilos: CSS modular em `src/styles/` (`tokens.css`, `base.css`, `layout.css`, `controls.css`, `sections.css`, `senior.css`, `samba-player.css`, `history-stars.css`).
-- Dados: `src/data/` (alas, faq, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM). Catálogo vigente: 12 alas. As 11 numeradas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16, 18) custam `priceBrl: 200`; `amigos-do-imperio` custa `180` e só é vendida pelo link mágico. Imagens em `/assets/cinema/*-v2.webp`, geradas por `scripts/optimize-images.mjs`: `/assets/` tem cache imutável de um ano, então troca de imagem exige nome novo. Ala 16 e o título `Funk e Rap`, com `stockBySize` zerado (sold-out, badge `ESGOTADO` e botão de compra desabilitado). `faq.ts` traz 10 perguntas frequentes; `news.ts` tem 6 destaques paginados em 3 por vez.
-- Hooks: `src/hooks/` (`useCostumeCheckout`, `useDialogFocusTrap`, `useLiveCatalogStock`, `useSeniorMode`, `useThemeMode`).
+- Estilos: CSS modular em `src/styles/` (`tokens.css`, `base.css`, `layout.css`, `controls.css`, `sections.css`, `senior.css`, `samba-player.css`, `history-stars.css`, `alas-social.css`, `marquee.css`, `back-to-top.css`, `skeleton.css`, `christmas-promo.css`, `admin.css`).
+- Dados: `src/data/` (alas, faq, heritage, news, placeholders) + `shared/costumeCatalog.ts` (fonte única de preços/cotas, puro, sem DOM). Catálogo vigente: 12 alas. As 11 numeradas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16, 18) custam `priceBrl: 200`; `amigos-do-imperio` custa `180` e está com a venda pausada (`isActive: false`) desde 2026-12-23. Imagens em `/assets/cinema/*-v2.webp`, geradas por `scripts/optimize-images.mjs`: `/assets/` tem cache imutável de um ano, então troca de imagem exige nome novo. Ala 16 e o título `Funk e Rap`, com `stockBySize` zerado (sold-out, badge `ESGOTADO` e botão de compra desabilitado). `faq.ts` traz 10 perguntas frequentes; `news.ts` tem 6 destaques paginados em 3 por vez.
+- Hooks: `src/hooks/` (`useChristmasPromo`, `useCostumeCheckout`, `useDialogFocusTrap`, `useLiveCatalogStock`, `useSeniorMode`, `useThemeMode`).
 - API: `api/` (12 rotas, limite do plano gratuito Vercel Functions: checkout/create, checkout/status, checkout/magic-access, catalog/stock, webhooks/payment, admin/auth, admin/orders, admin/cancel-order, admin/operations, analytics/event, analytics/summary, analytics/cron-snapshot) + `api/_lib/`.
 - Pagamento: somente `PIX` e `CREDIT_CARD`. A reserva em dinheiro foi removida; `tests/no-cash-payment.test.ts` impede a volta.
 
@@ -44,15 +44,16 @@ src/
     flows/          # modais e fluxos (checkout 4 etapas, lightbox, RSVP, etc.)
     layout/         # SiteHeader, SiteFooter
     sections/       # 7 seções: Hero, Enredo2027, AlasShowcase, FAQ, HistoryTimeline, QuadraCommunity, EditorialNews
-    ui/             # ActionButton, BrandCrest, PavilionStar, ProtocolQr, SambaAudioPlayer, SectionShell, WhatsAppFloat
+    ui/             # componentes pequenos (lista em docs/CODIGO-FONTE.md)
   data/             # alas, faq, heritage, news, placeholders
-  hooks/            # useCostumeCheckout, useDialogFocusTrap, useLiveCatalogStock, useSeniorMode, useThemeMode
-  styles/           # tokens, base, layout, controls, sections, senior, samba-player, history-stars
+  hooks/            # useChristmasPromo, useCostumeCheckout, useDialogFocusTrap, useLiveCatalogStock, useSeniorMode, useThemeMode
+  styles/           # 14 arquivos CSS
+  admin/            # painel da diretoria: AdminApp, api, components, hooks, views
   utils/            # celebrate, phones, qrcode, referral
 api/                # 12 serverless routes (limite do plano gratuito) + _lib (catalog, env, http, kpiStore, orderStore, rateLimit, redis, gateways)
 shared/             # costumeCatalog.ts (preços/cotas autoritativos), orderFilters.ts (busca e ordenação de pedidos)
-tests/              # Vitest (30 arquivos) + tests/e2e/ (Playwright, 6 arquivos)
-docs/               # ARCHITECTURE.md, ASAAS-GUIA-NAO-TECNICO.md, ai/ (base de conhecimento para agentes)
+tests/              # Vitest (32 arquivos) + tests/e2e/ (Playwright, 7 specs e adminMock)
+docs/               # ARCHITECTURE.md, CODIGO-FONTE.md, ASAAS-GUIA-NAO-TECNICO.md, ai/ (base de conhecimento para agentes)
 scripts/            # check-placeholders, check-ai-docs, optimize-images, perf-probe, verify-asaas
 ```
 
@@ -79,12 +80,11 @@ Nunca invente preços, contatos ou datas. Dados provisórios ficam em `placehold
 - Arquivo muito longo; instruções vagas sem caminho de arquivo.
 - Não commitar o AGENTS.md; não manter atualizado com o código real.
 - Editar `sections.css`, `samba-player.css`, `controls.css` ou `senior.css` em paralelo com outra worktree (conflito garantido — use worktrees isoladas por branch `feat/*`).
-- Importar `AlaRegistrationModal.tsx` (órfão, não está em `App.tsx`).
 - **Ciclo de vida de worktrees**: worktree só existe durante a task; após integrar o trabalho, remova-a imediatamente (`git worktree remove` + `git worktree prune`).
 
 ## Progressive disclosure
 
-Este arquivo cobre o essencial para começar. Detalhes completos estão em `README.md` (visão geral, variáveis de ambiente, como rodar), `docs/ARCHITECTURE.md` (mapa de pastas, contratos de dados, diagrama Mermaid, fluxo de pagamento) e `docs/ASAAS-GUIA-NAO-TECNICO.md` (passo a passo para a diretoria obter as chaves do gateway). Consulte-os conforme necessário.
+Este arquivo cobre o essencial para começar. Detalhes completos estão em `README.md` (visão geral, variáveis de ambiente, como rodar), `docs/ARCHITECTURE.md` (funcionamento, rotas, chaves do Redis, fluxo de pagamento), `docs/CODIGO-FONTE.md` (o que cada arquivo faz; atualize ao criar ou remover arquivo) e `docs/ASAAS-GUIA-NAO-TECNICO.md` (passo a passo para a diretoria obter as chaves do gateway). Consulte-os conforme necessário.
 
 ## Memoria, skills e ecossistema OpenBot
 

@@ -9,16 +9,16 @@ summary: Vocabulário e regras do Novo Império - alas, pedido, estados de pagam
 Grupo do desfile cuja fantasia é vendida. Preço, tamanhos e cota ficam só em `shared/costumeCatalog.ts`, usado pelo site e pela API; textos e imagens ficam em `src/data/alas.ts`.
 
 - 11 alas numeradas a R$ 200, tamanhos M, G, GG e EXG.
-- `amigos-do-imperio` a R$ 180, também em PP e P, fora da vitrine: só pelo link mágico.
+- `amigos-do-imperio` a R$ 180, também em PP e P, fora da vitrine. A venda por link mágico está pausada desde 23/12/2026 (veja `decisions.md`).
 - `funk` (Ala 16) tem cota zero e aparece como esgotada.
 - Máximo de 10 fantasias por pedido (`MAX_COSTUMES_PER_ORDER`).
-- Promoção temporária de Natal (`CHRISTMAS_PROMO` em `shared/costumeCatalog.ts`): de `24/12/2026 23:59` até `25/12/2026 23:59:59` (`-03:00`), todas as fantasias passam automaticamente para R$ 100 no site e na API, com aviso temporário e contador regressivo em `ChristmasPromoBanner.tsx`.
+- Promoção de Natal encerrada (`CHRISTMAS_PROMO` em `shared/costumeCatalog.ts`): de `24/12/2026 23:59` até `25/12/2026 23:59:59` (`-03:00`), todas as fantasias custaram R$ 100. O código continua no site, sem efeito. Pedidos desse período valem R$ 100 por unidade.
 
 O servidor recalcula o preço; valor enviado pelo navegador nunca é usado.
 
 ## Pedido
 
-Criado por `api/checkout/create.ts` e guardado por `api/_lib/orderStore.ts` no Redis por 180 dias. Tem `orderId`, `protocol` (código `NI2027-...` mostrado a quem compra) e `statusToken` (segredo para consultar o status, enviado só no cabeçalho `x-order-token`). O CPF é cifrado antes de salvar.
+Criado por `api/checkout/create.ts` e guardado por `api/_lib/orderStore.ts` no Redis por 180 dias. Tem `orderId`, `protocol` (código `NI2027-...` mostrado a quem compra) e `statusToken` (segredo para consultar o status, enviado só no cabeçalho `x-order-token`). O CPF só é cifrado se `ORDER_PII_ENCRYPTION_KEY` existir; sem ela, é salvo sem cifra.
 
 Formas de pagamento: `PIX` e `CREDIT_CARD` (até 3 parcelas). Qualquer outra recebe 400.
 
@@ -74,7 +74,7 @@ Definidos em `shared/costumeCatalog.ts` e válidos só para alas numeradas:
 
 ## Link mágico
 
-Endereço com `?acesso=<token>` que abre a compra da Ala Amigos do Império. O token esperado vem de `AMIGOS_MAGIC_LINK_TOKEN` e é validado em `api/_lib/magicLink.ts`. Não escreva o token em notas ou memórias.
+Endereço com `?acesso=<token>` que abre a compra da Ala Amigos do Império quando ela está ativa. Hoje está pausada. O token esperado vem de `AMIGOS_MAGIC_LINK_TOKEN` e é validado em `api/_lib/magicLink.ts`. Não escreva o token em notas ou memórias.
 
 ## Provedores
 

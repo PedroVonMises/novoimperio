@@ -27,7 +27,45 @@ import { AMIGOS_MAGIC_ALA_ID, isAlaActive } from '../shared/costumeCatalog';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import { buildWhatsAppUrl } from './data/placeholders';
 import type { EditorialHighlight } from './data/news';
-import { getCheckoutSession, trackCheckoutEvent } from './utils/referral';
+import {
+  clearCheckoutSession,
+  getCheckoutSession,
+  listCheckoutSessions,
+  trackCheckoutEvent,
+} from './utils/referral';
+
+interface SiteNotice {
+  eyebrow: string;
+  title: string;
+  message: string;
+  whatsAppLabel: string;
+  whatsAppMessage: string;
+}
+
+function magicLinkNotice(message: string): SiteNotice {
+  return {
+    eyebrow: 'ACESSO EXCLUSIVO · ALA AMIGOS DO IMPÉRIO',
+    title: 'Link exclusivo indisponível',
+    message,
+    whatsAppLabel: 'Solicitar link no WhatsApp oficial',
+    whatsAppMessage: AMIGOS_WHATSAPP_INTEREST_MESSAGE,
+  };
+}
+
+function orderNotFoundNotice(pedidoParam: string): SiteNotice {
+  // O parâmetro vem da URL: só repete o que tem formato de protocolo
+  const protocol = /^NI2027-[A-Z0-9]{4,20}$/.test(pedidoParam) ? pedidoParam : undefined;
+  return {
+    eyebrow: protocol ? `PEDIDO ${protocol}` : 'MEU PEDIDO',
+    title: 'Pedido não encontrado neste aparelho',
+    message:
+      'O comprovante fica guardado no aparelho e no navegador usados na compra. Abra o site por lá e toque em "Meu comprovante", no fim da página. Se não conseguir, nossa equipe localiza o pedido pelo WhatsApp.',
+    whatsAppLabel: 'Falar no WhatsApp oficial',
+    whatsAppMessage: protocol
+      ? `Olá, Novo Império! Preciso consultar o comprovante do pedido ${protocol}.`
+      : 'Olá, Novo Império! Preciso consultar o comprovante do meu pedido.',
+  };
+}
 
 function allowDemoMagicFallback(): boolean {
   const env = (
@@ -99,7 +137,8 @@ function AppContent() {
   const [checkoutAlaId, setCheckoutAlaId] = useState<string | undefined>(undefined);
   const [checkoutProtocol, setCheckoutProtocol] = useState<string | undefined>(undefined);
   const [checkoutMagicToken, setCheckoutMagicToken] = useState<string | undefined>(undefined);
-  const [magicLinkNotice, setMagicLinkNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<SiteNotice | null>(null);
+  const [savedOrders, setSavedOrders] = useState(listCheckoutSessions);
   const [rsvpOpen, setRsvpOpen] = useState(false);
 
   const [lightboxItems, setLightboxItems] = useState<readonly GalleryInspectItem[]>([]);
@@ -108,9 +147,7 @@ function AppContent() {
   const [activeArticle, setActiveArticle] = useState<EditorialHighlight | null>(null);
   const pageViewSentRef = useRef(false);
   const magicLinkHandledRef = useRef(false);
-  const magicNoticeRef = useDialogFocusTrap(Boolean(magicLinkNotice), () =>
-    setMagicLinkNotice(null),
-  );
+  const noticeRef = useDialogFocusTrap(Boolean(notice), () => setNotice(null));
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -128,7 +165,7 @@ function AppContent() {
       trackCheckoutEvent('page_view');
     }
 
-    // InfinitePay redirect recovery: ?pedido=NI2027-XXXX
+    // Retorno do pagamento ou link do comprovante: ?pedido=NI2027-XXXX
     const pedidoParam = params.get('pedido')?.trim();
     if (pedidoParam) {
       const session = getCheckoutSession(pedidoParam);
@@ -138,11 +175,10 @@ function AppContent() {
         window.location.pathname + window.location.hash,
       );
       if (session) {
-        setCheckoutAlaId(session.items?.[0]?.alaId);
         setCheckoutProtocol(pedidoParam);
         setCheckoutOpen(true);
       } else {
-        document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
+        setNotice(orderNotFoundNotice(pedidoParam));
       }
     }
 
@@ -156,8 +192,10 @@ function AppContent() {
       window.history.replaceState({}, document.title, '/' + window.location.hash);
 
       if (!amigosMagicActive) {
-        setMagicLinkNotice(
-          'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com nossa equipe no WhatsApp oficial.',
+        setNotice(
+          magicLinkNotice(
+            'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com nossa equipe no WhatsApp oficial.',
+          ),
         );
         return;
       }
@@ -205,7 +243,7 @@ function AppContent() {
           } catch {
             // Non-JSON error body
           }
-          setMagicLinkNotice(errorMessage);
+          setNotice(magicLinkNotice(errorMessage));
         } catch {
           if (amigosMagicActive && allowDemoMagicFallback() && acessoParam.length >= 8) {
             setCheckoutProtocol(undefined);
@@ -214,8 +252,10 @@ function AppContent() {
             setCheckoutOpen(true);
             return;
           }
-          setMagicLinkNotice(
-            'Não foi possível validar seu link exclusivo agora. Verifique sua conexão ou fale com nossa equipe no WhatsApp oficial.',
+          setNotice(
+            magicLinkNotice(
+              'Não foi possível validar seu link exclusivo agora. Verifique sua conexão ou fale com nossa equipe no WhatsApp oficial.',
+            ),
           );
         }
       })();
@@ -225,10 +265,12 @@ function AppContent() {
     if (isAmigosPath && !acessoParam && !pedidoParam && !magicLinkHandledRef.current) {
       magicLinkHandledRef.current = true;
       window.history.replaceState({}, document.title, '/' + window.location.hash);
-      setMagicLinkNotice(
-        amigosMagicActive
-          ? 'A Ala Amigos do Império está disponível exclusivamente por link enviado pela equipe oficial da Novo Império no WhatsApp.'
-          : 'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com nossa equipe no WhatsApp oficial.',
+      setNotice(
+        magicLinkNotice(
+          amigosMagicActive
+            ? 'A Ala Amigos do Império está disponível exclusivamente por link enviado pela equipe oficial da Novo Império no WhatsApp.'
+            : 'Os links exclusivos da Ala Amigos do Império estão pausados no momento. Novas compras pelo site (Pix e Cartão) estão temporariamente indisponíveis — fale com nossa equipe no WhatsApp oficial.',
+        ),
       );
       return;
     }
@@ -252,6 +294,18 @@ function AppContent() {
     setCheckoutMagicToken(undefined);
     setCheckoutAlaId(alaId);
     setCheckoutOpen(true);
+  }, []);
+
+  const openSavedOrder = useCallback((protocol: string) => {
+    setCheckoutMagicToken(undefined);
+    setCheckoutAlaId(undefined);
+    setCheckoutProtocol(protocol);
+    setCheckoutOpen(true);
+  }, []);
+
+  const removeSavedOrder = useCallback((protocol: string) => {
+    clearCheckoutSession(protocol);
+    setSavedOrders(listCheckoutSessions());
   }, []);
 
   // Leva o usuário para a seção Fantasias para ver as fantasias antes de
@@ -295,7 +349,7 @@ function AppContent() {
     rsvpOpen ||
     lightboxIndex >= 0 ||
     Boolean(activeArticle) ||
-    Boolean(magicLinkNotice);
+    Boolean(notice);
 
   return (
     <MotionProvider>
@@ -338,6 +392,9 @@ function AppContent() {
       <SiteFooter
         onScrollToFantasias={scrollToFantasias}
         onOpenRsvp={() => setRsvpOpen(true)}
+        savedOrders={savedOrders}
+        onOpenSavedOrder={openSavedOrder}
+        onRemoveSavedOrder={removeSavedOrder}
       />
 
       {/* Persistent Large Accessible WhatsApp Button (Option A: #0E7A40 + Anti-Scam Assistance Sheet) */}
@@ -371,22 +428,23 @@ function AppContent() {
               setCheckoutOpen(false);
               setCheckoutProtocol(undefined);
               setCheckoutMagicToken(undefined);
+              setSavedOrders(listCheckoutSessions());
             }}
           />
         )}
 
-        {magicLinkNotice && (
+        {notice && (
           <div
             className="ni-backdrop"
             onClick={(e) => {
-              if (e.target === e.currentTarget) setMagicLinkNotice(null);
+              if (e.target === e.currentTarget) setNotice(null);
             }}
           >
             <div
-              ref={magicNoticeRef}
+              ref={noticeRef}
               role="dialog"
               aria-modal="true"
-              aria-labelledby="magic-notice-title"
+              aria-labelledby="site-notice-title"
               data-polarity="light"
               className="ni-modal ni-modal--light"
               style={{ maxWidth: '520px' }}
@@ -395,37 +453,37 @@ function AppContent() {
               <div className="ni-modal__head">
                 <div>
                   <p className="t-eyebrow t-eyebrow--accent">
-                    ACESSO EXCLUSIVO · ALA AMIGOS DO IMPÉRIO
+                    {notice.eyebrow}
                   </p>
-                  <h2 id="magic-notice-title" className="t-h3" style={{ marginTop: '4px' }}>
-                    Link exclusivo indisponível
+                  <h2 id="site-notice-title" className="t-h3" style={{ marginTop: '4px' }}>
+                    {notice.title}
                   </h2>
                 </div>
                 <ActionButton
                   intent="cancel"
                   size="sm"
-                  aria-label="Fechar aviso de link exclusivo"
-                  onClick={() => setMagicLinkNotice(null)}
+                  aria-label="Fechar aviso"
+                  onClick={() => setNotice(null)}
                 >
                   <X size={18} aria-hidden="true" />
                   <span>Fechar</span>
                 </ActionButton>
               </div>
               <div className="ni-modal__body">
-                <p style={{ lineHeight: 1.6 }}>{magicLinkNotice}</p>
+                <p style={{ lineHeight: 1.6 }}>{notice.message}</p>
               </div>
               <div className="ni-modal__foot">
-                <ActionButton intent="cancel" onClick={() => setMagicLinkNotice(null)}>
+                <ActionButton intent="cancel" onClick={() => setNotice(null)}>
                   Fechar
                 </ActionButton>
                 <a
-                  href={buildWhatsAppUrl(AMIGOS_WHATSAPP_INTEREST_MESSAGE)}
+                  href={buildWhatsAppUrl(notice.whatsAppMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="ni-btn ni-btn--confirm"
                 >
                   <WhatsAppIcon className="wa-float__icon" />
-                  <span>Solicitar link no WhatsApp oficial</span>
+                  <span>{notice.whatsAppLabel}</span>
                   <ArrowUpRight size={18} aria-hidden="true" />
                 </a>
               </div>
