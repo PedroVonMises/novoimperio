@@ -65,6 +65,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `api/_lib/env.ts` | Leitura de variáveis e detecção de produção. |
 | `api/_lib/http.ts` | Tipos de requisição, cabeçalhos, cookies, comparação segura, origem e erros. |
 | `api/_lib/inventoryStore.ts` | Estoque e retenções, com scripts Lua no Redis e versão em memória. |
+| `api/_lib/paymentDispute.ts` | Contestação no cartão e estorno parcial: marca, remove e resolve no pedido. |
 | `api/_lib/kpiStore.ts` | Eventos, consolidações e cálculo de indicadores. |
 | `api/_lib/magicLink.ts` | Token do link mágico. |
 | `api/_lib/orderStock.ts` | Baixa e devolução de estoque de um pedido, com registro de falhas. |

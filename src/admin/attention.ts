@@ -4,6 +4,7 @@ import type { AdminOrderDto } from './types';
 const PENDING_GRACE_MS = 30 * 60_000;
 
 export interface AttentionGroups {
+  disputed: AdminOrderDto[];
   stock: AdminOrderDto[];
   cancelIncomplete: AdminOrderDto[];
   deliveredThenCancelled: AdminOrderDto[];
@@ -18,6 +19,7 @@ export function groupOrdersNeedingAttention(
   const oldestFirst = [...orders].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const cancelled = oldestFirst.filter((order) => order.status === 'CANCELLED');
   return {
+    disputed: oldestFirst.filter((order) => order.status === 'PAID' && order.paymentDispute),
     stock: oldestFirst.filter(
       (order) => order.status === 'PAID' && Boolean(order.stockIssue || order.paidAfterCancel),
     ),
@@ -31,6 +33,13 @@ export function groupOrdersNeedingAttention(
         order.status === 'PENDING' && nowMs - Date.parse(order.createdAt) > PENDING_GRACE_MS,
     ),
   };
+}
+
+/** Quantos pedidos aparecem na tela "Precisa de atenção", sem contar duas vezes o mesmo. */
+export function countOrdersNeedingAttention(groups: AttentionGroups): number {
+  return new Set(
+    Object.values(groups).flatMap((group: AdminOrderDto[]) => group.map((order) => order.orderId)),
+  ).size;
 }
 
 /** Link de conversa com quem comprou, ou null se o telefone não for um número brasileiro com DDD. */

@@ -21,6 +21,17 @@ export interface StoredOrderBuyer {
   email?: string;
 }
 
+/** Contestação no cartão ou estorno parcial. O pedido continua `PAID`. */
+export interface PaymentDispute {
+  kind: 'CHARGEBACK_REQUESTED' | 'CHARGEBACK_DISPUTE' | 'PARTIAL_REFUND';
+  /** No parcelado, cada parcela é uma cobrança com seu próprio aviso. */
+  chargeId?: string;
+  refundedBrl?: number;
+  since: string;
+  /** A diretoria marcou como resolvido. */
+  resolvedAt?: string;
+}
+
 export interface OrderRecord {
   orderId: string;
   protocol: string;
@@ -56,6 +67,7 @@ export interface OrderRecord {
   /** Cancelado, mas as unidades ainda não voltaram ao estoque. */
   stockReturnPending?: boolean;
   cancelReason?: 'SOLD_OUT';
+  paymentDispute?: PaymentDispute;
   deliveredAt?: string;
   deliveredBy?: string;
 }
@@ -77,6 +89,10 @@ function toOrderRecord(value: unknown): OrderRecord | undefined {
     SUPPORTED_STATUSES.has(record.status)
     ? (value as OrderRecord)
     : undefined;
+}
+
+export function openDispute(order: OrderRecord): PaymentDispute | undefined {
+  return order.paymentDispute?.resolvedAt ? undefined : order.paymentDispute;
 }
 
 export class DurableStorageUnavailableError extends Error {
@@ -382,8 +398,9 @@ return 1
 /**
  * Único caminho para alterar um pedido que já existe. Se outra gravação chegar entre a leitura
  * e a escrita, lê de novo e reaplica `change`, que por isso não pode ter efeitos colaterais.
+ * Devolver o próprio `current` significa que não há o que gravar.
  */
-async function changeOrder(
+export async function changeOrder(
   id: string,
   change: (current: OrderRecord) => OrderRecord,
 ): Promise<OrderRecord | undefined> {
@@ -395,6 +412,7 @@ async function changeOrder(
     const current = findLocalOrder(store, id);
     if (!current) return undefined;
     const updated = change(current);
+    if (updated === current) return current;
     await saveLocalOrder(store, updated);
     return updated;
   }
@@ -404,6 +422,7 @@ async function changeOrder(
     if (!stored) return undefined;
     if (stored.raw === undefined) break;
     const updated = change(stored.order);
+    if (updated === stored.order) return updated;
 
     const keys = [orderKey(updated.orderId)];
     if (updated.providerChargeId) keys.push(chargeIndexKey(updated.providerChargeId));
@@ -607,6 +626,7 @@ function withPaymentStatus(
     delete updated.paidAfterCancel;
     delete updated.stockIssue;
     delete updated.stockResolvedAt;
+    delete updated.paymentDispute;
   }
 
   return updated;

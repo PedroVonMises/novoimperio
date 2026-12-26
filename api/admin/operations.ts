@@ -9,6 +9,7 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
+import { resolvePaymentDispute } from '../_lib/paymentDispute.js';
 import { listQuadraVisits } from '../_lib/quadraVisits.js';
 import { getSalesFunnel } from '../_lib/salesFunnel.js';
 import { adjustStock, listStock, resolveOrderStock, retryOrderStock } from '../_lib/stockOps.js';
@@ -20,9 +21,11 @@ const ORDER_ACTIONS = new Map<
   (orderId: string, operator: string) => Promise<ActionResult>
 >([
   ['deliver', (orderId, operator) => setDelivered(orderId, true, operator)],
+  ['deliver_disputed', (orderId, operator) => setDelivered(orderId, true, operator, true)],
   ['undo_delivery', (orderId, operator) => setDelivered(orderId, false, operator)],
   ['retry_stock', retryOrderStock],
   ['resolve_stock', resolveOrderStock],
+  ['resolve_dispute', resolvePaymentDispute],
 ]);
 
 /**

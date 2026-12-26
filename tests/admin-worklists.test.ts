@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buyerWhatsappUrl, groupOrdersNeedingAttention } from '../src/admin/attention';
+import {
+  buyerWhatsappUrl,
+  countOrdersNeedingAttention,
+  groupOrdersNeedingAttention,
+} from '../src/admin/attention';
 import { buildProduction, buildProductionCsv } from '../src/admin/production';
 import { createSampleOrder } from './helpers/adminFixtures';
 
@@ -13,6 +17,11 @@ describe('fila "Precisa de atenção"', () => {
         createSampleOrder({ orderId: 'em-dia' }),
         createSampleOrder({ orderId: 'sem-estoque', stockIssue: 'SHORTAGE' }),
         createSampleOrder({ orderId: 'pago-tarde', paidAfterCancel: true }),
+        createSampleOrder({
+          orderId: 'contestado',
+          stockIssue: 'SHORTAGE',
+          paymentDispute: { kind: 'CHARGEBACK_REQUESTED', since: minutesAgo(5) },
+        }),
         createSampleOrder({ orderId: 'cobranca', status: 'CANCELLED', chargeCancelPending: true }),
         createSampleOrder({ orderId: 'cancelado', status: 'CANCELLED' }),
         createSampleOrder({
@@ -33,12 +42,14 @@ describe('fila "Precisa de atenção"', () => {
       ]),
     );
     expect(ids).toEqual({
-      stock: ['sem-estoque', 'pago-tarde'],
+      disputed: ['contestado'],
+      stock: ['sem-estoque', 'pago-tarde', 'contestado'],
       cancelIncomplete: ['cobranca'],
       deliveredThenCancelled: ['estornado'],
       overdue: ['vencido'],
       pending: ['parado'],
     });
+    expect(countOrdersNeedingAttention(groups)).toBe(7);
   });
 
   it('monta o WhatsApp só com telefone brasileiro válido', () => {
