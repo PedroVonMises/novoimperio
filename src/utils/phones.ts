@@ -1,6 +1,6 @@
 /**
  * Formatação de telefone brasileiro (WhatsApp/telefone).
- * Utilidade única e compartilhada: checkout (buyer.whatsapp), RSVP da quadra
+ * Utilidade única e compartilhada: checkout (buyer.whatsapp), visita à quadra
  * e qualquer outro formulário que aceite telefone com DDD.
  *
  * Mantém apenas dígitos, no máximo 11 (DDD + 9 dígitos).

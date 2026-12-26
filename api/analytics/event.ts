@@ -13,7 +13,9 @@ import {
   VALID_KPI_EVENT_TYPES,
   type KpiEventType,
 } from '../_lib/kpiStore.js';
+import { saveQuadraVisit } from '../_lib/quadraVisits.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
+import { parseQuadraVisit } from '../../shared/quadraVisit.js';
 
 const PII_KEYS = new Set([
   'cpf',
@@ -89,11 +91,41 @@ function sanitizeMetadata(raw: Record<string, unknown>): Record<string, unknown>
   return count > 0 ? out : undefined;
 }
 
+/** Recebe `/api/quadra-visit` (rewrite em vercel.json): o plano gratuito não aceita uma 13ª função. */
+async function handleQuadraVisit(
+  req: ServerlessReq,
+  res: ServerlessRes,
+  raw: unknown,
+): Promise<void> {
+  const rl = await checkRateLimit('quadra_visit', clientIp(req), 10, 600);
+  if (!rl.allowed) {
+    res.status(429).json({ error: 'Muitos pedidos seguidos. Tente novamente em instantes.' });
+    return;
+  }
+  const parsed = parseQuadraVisit(raw);
+  if (!parsed.ok) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  try {
+    await saveQuadraVisit(parsed.visit);
+    res.status(201).json({ ok: true });
+  } catch (error) {
+    failInternal(res, 'quadra-visit', error, 'Nao foi possivel registrar a visita.');
+  }
+}
+
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   noStore(res);
 
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Metodo nao permitido.' });
+    return;
+  }
+
+  const body = parseJsonBody(req.body);
+  if (body?.visit) {
+    await handleQuadraVisit(req, res, body.visit);
     return;
   }
 
@@ -104,7 +136,6 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
     return;
   }
 
-  const body = parseJsonBody(req.body);
   if (!body) {
     res.status(400).json({ error: 'Corpo da requisicao invalido.' });
     return;

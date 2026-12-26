@@ -9,6 +9,7 @@ import {
   type ServerlessReq,
   type ServerlessRes,
 } from '../_lib/http.js';
+import { listQuadraVisits } from '../_lib/quadraVisits.js';
 import { getSalesFunnel } from '../_lib/salesFunnel.js';
 import { adjustStock, listStock, resolveOrderStock, retryOrderStock } from '../_lib/stockOps.js';
 
@@ -27,7 +28,7 @@ const ORDER_ACTIONS = new Map<
 /**
  * Operações do painel em uma rota só: o plano gratuito da Vercel aceita 12 funções, e esta é a 12ª.
  *
- * GET  ?view=history | stock | funnel&days=7
+ * GET  ?view=history | stock | funnel&days=7 | visits&month=2027-01
  * POST { action, orderId }, com uma ação de ORDER_ACTIONS
  * POST { action: 'adjust_stock', alaId, size, delta, reason }
  */
@@ -55,6 +56,15 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
         case 'funnel': {
           const days = Math.trunc(Number(readQuery(req.query, 'days') ?? 7)) || 7;
           res.status(200).json(await getSalesFunnel(Math.min(90, Math.max(1, days))));
+          return;
+        }
+        case 'visits': {
+          const month = readQuery(req.query, 'month') ?? '';
+          if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+            res.status(400).json({ error: 'Mes invalido.' });
+            return;
+          }
+          res.status(200).json({ visits: await listQuadraVisits(month) });
           return;
         }
         default:

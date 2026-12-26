@@ -102,9 +102,13 @@ O checkout tem quatro etapas em `src/components/flows/checkout/`. O estado intei
 
 ### Painel
 
-`src/admin/AdminApp.tsx` verifica a sessão e mostra o login ou `src/admin/components/AdminDashboard.tsx`. As sete telas são Pedidos, Precisa de atenção, Produção, Retirada, Estoque, Funil e Histórico. A tela aberta é um estado do React e não aparece na URL.
+`src/admin/AdminApp.tsx` verifica a sessão e mostra o login ou `src/admin/components/AdminDashboard.tsx`. As oito telas são Pedidos, Precisa de atenção, Produção, Retirada, Estoque, Visitas, Funil e Histórico. A tela aberta é um estado do React e não aparece na URL.
 
-Pedidos, Atenção, Produção e Retirada usam a lista de `GET /api/admin/orders`, renovada a cada 60 segundos. As outras três telas consultam `GET /api/admin/operations`. As ações passam por `POST /api/admin/operations` ou `POST /api/admin/cancel-order` e ficam no histórico.
+Pedidos, Atenção, Produção e Retirada usam a lista de `GET /api/admin/orders`, renovada a cada 60 segundos. As outras quatro telas consultam `GET /api/admin/operations`. As ações passam por `POST /api/admin/operations` ou `POST /api/admin/cancel-order` e ficam no histórico.
+
+### Visita à Quadra
+
+O formulário da seção Quadra abre o WhatsApp da escola com o pedido pronto e envia os mesmos dados para `POST /api/quadra-visit`. Esse endereço é um rewrite do `vercel.json` para `api/analytics/event.ts`, porque as 12 funções do plano gratuito já estão em uso. As regras ficam em `shared/quadraVisit.ts` e valem no formulário e no servidor. A tela Visitas lê um mês por vez com `operations?view=visits&month=AAAA-MM`.
 
 ### Funil e indicadores
 
@@ -122,8 +126,9 @@ O navegador envia eventos sem dados pessoais para `POST /api/analytics/event`. A
 | `/api/admin/auth` | GET, POST, DELETE | Chave e nome | 5 falhas em 15 min | Sessão do painel |
 | `/api/admin/orders` | GET | Sessão | 60 por min | Pedidos e indicadores |
 | `/api/admin/cancel-order` | POST | Sessão e mesma origem | 30 por min | Cancela pedido não pago |
-| `/api/admin/operations` | GET, POST | Sessão e mesma origem | 60 por min | Retirada, estoque, funil e histórico |
+| `/api/admin/operations` | GET, POST | Sessão e mesma origem | 60 por min | Retirada, estoque, visitas, funil e histórico |
 | `/api/analytics/event` | POST | Público | 120 por min | Eventos do funil |
+| `/api/quadra-visit` | POST | Público | 10 em 10 min | Pedido de visita, atendido por `analytics/event` |
 | `/api/analytics/summary` | GET | `ADMIN_API_KEY` | 30 por min | Resumo de indicadores, sem tela |
 | `/api/analytics/cron-snapshot` | GET, POST | `CRON_SECRET` | 10 por min | Consolidação diária |
 
@@ -145,6 +150,7 @@ O navegador envia eventos sem dados pessoais para `POST /api/analytics/event`. A
 | `ni:kpi:paid:<orderId>` | 120 dias | Impede contar um pagamento duas vezes |
 | `ni:kpi:charge:<orderId>` | 120 dias | Dados da cobrança para o funil |
 | `ni:kpi:snapshots` | Últimos 52 | Consolidações diárias |
+| `ni:quadra:visits:<AAAA-MM>` | 90 dias após o fim do mês da visita | Pedidos de visita, com nome e WhatsApp |
 | `ni:admin:audit` | 1 ano, últimas 1000 | Ações do painel |
 | `ni:admin:auth_fail:<ip>` | 15 minutos | Falhas de login |
 | `ni:admin:revoked:<id>` | Até a sessão expirar | Sessões encerradas |
@@ -178,7 +184,7 @@ Medidas locais de 26/12/2026:
 
 | Medida | Resultado | Comando |
 |---|---|---|
-| Testes Vitest | 264 em 31 arquivos | `npm test` |
+| Testes Vitest | 274 em 32 arquivos | `npm test` |
 | Testes de navegador | 93 | `npx playwright test` |
 | Primeiro conteúdo (FCP), mediana de 3 | 1.056 ms | `npm run perf` |
 | Maior conteúdo (LCP), mediana de 3 | 2.644 ms | `npm run perf` |

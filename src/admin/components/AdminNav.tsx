@@ -1,6 +1,7 @@
 import {
   BellRing,
   Boxes,
+  CalendarDays,
   Filter,
   History,
   PackageCheck,
@@ -15,6 +16,7 @@ const VIEWS = [
   { id: 'producao', label: 'Produção', Icon: Scissors },
   { id: 'retirada', label: 'Retirada', Icon: PackageCheck },
   { id: 'estoque', label: 'Estoque', Icon: Boxes },
+  { id: 'visitas', label: 'Visitas', Icon: CalendarDays },
   { id: 'funil', label: 'Funil', Icon: Filter },
   { id: 'historico', label: 'Histórico', Icon: History },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; Icon: LucideIcon }>;

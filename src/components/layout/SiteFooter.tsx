@@ -10,7 +10,7 @@ import type { StoredCheckoutData } from '../../utils/referral';
 
 interface SiteFooterProps {
   onScrollToFantasias: () => void;
-  onOpenRsvp: () => void;
+  onScrollToVisitForm: () => void;
   savedOrders?: readonly StoredCheckoutData[];
   onOpenSavedOrder?: (protocol: string) => void;
   onRemoveSavedOrder?: (protocol: string) => void;
@@ -18,7 +18,7 @@ interface SiteFooterProps {
 
 export function SiteFooter({
   onScrollToFantasias,
-  onOpenRsvp,
+  onScrollToVisitForm,
   savedOrders = [],
   onOpenSavedOrder = () => {},
   onRemoveSavedOrder = () => {},
@@ -98,14 +98,14 @@ export function SiteFooter({
           <div className="site-footer__col">
             <p className="site-footer__heading">Carnaval 2027</p>
             <p className="muted" style={{ fontSize: '0.875rem' }}>
-              Garanta sua fantasia dos 70 anos via Pix ou Cartão, ou confirme presença nos
-              ensaios em Caratoíra.
+              Garanta sua fantasia dos 70 anos via Pix ou Cartão, ou peça uma
+              visita à quadra em Caratoíra.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
               <ActionButton intent="purchase" size="sm" onClick={onScrollToFantasias}>
                 Comprar Fantasia 2027
               </ActionButton>
-              <ActionButton intent="proceed" size="sm" onClick={onOpenRsvp}>
+              <ActionButton intent="proceed" size="sm" onClick={onScrollToVisitForm}>
                 Agendar Visita à Quadra
               </ActionButton>
             </div>

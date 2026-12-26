@@ -81,9 +81,6 @@ const CostumeCheckoutModal = lazy(() =>
     default: m.CostumeCheckoutModal,
   })),
 );
-const QuadraRsvpModal = lazy(() =>
-  import('./components/flows/QuadraRsvpModal').then((m) => ({ default: m.QuadraRsvpModal })),
-);
 const NewsReaderDrawer = lazy(() =>
   import('./components/flows/NewsReaderDrawer').then((m) => ({ default: m.NewsReaderDrawer })),
 );
@@ -133,7 +130,6 @@ function AppContent() {
   const [checkoutMagicToken, setCheckoutMagicToken] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<SiteNotice | null>(null);
   const [savedOrders, setSavedOrders] = useState(listCheckoutSessions);
-  const [rsvpOpen, setRsvpOpen] = useState(false);
 
   const [lightboxItems, setLightboxItems] = useState<readonly GalleryInspectItem[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number>(-1);
@@ -309,6 +305,10 @@ function AppContent() {
     document.getElementById('alas')?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
+  const scrollToVisitForm = useCallback(() => {
+    document.getElementById('agendar-visita')?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
   const handleInspectAla = useCallback(
     (ala: AlaItem) => {
       trackCheckoutEvent('ala_detail_view', { alaId: ala.id, alaCode: ala.code });
@@ -329,18 +329,17 @@ function AppContent() {
     (action: EditorialHighlight['ctaAction']) => {
       if (action === 'register-ala') {
         openCheckout();
-      } else if (action === 'rsvp-quadra') {
-        setRsvpOpen(true);
+      } else if (action === 'visit-quadra') {
+        scrollToVisitForm();
       } else {
         document.getElementById('enredo-2027')?.scrollIntoView({ behavior: 'smooth' });
       }
     },
-    [openCheckout],
+    [openCheckout, scrollToVisitForm],
   );
 
   const anyModalOpen =
     checkoutOpen ||
-    rsvpOpen ||
     lightboxIndex >= 0 ||
     Boolean(activeArticle) ||
     Boolean(notice);
@@ -381,7 +380,7 @@ function AppContent() {
 
       <SiteFooter
         onScrollToFantasias={scrollToFantasias}
-        onOpenRsvp={() => setRsvpOpen(true)}
+        onScrollToVisitForm={scrollToVisitForm}
         savedOrders={savedOrders}
         onOpenSavedOrder={openSavedOrder}
         onRemoveSavedOrder={removeSavedOrder}
@@ -480,7 +479,6 @@ function AppContent() {
           </div>
         )}
 
-        {rsvpOpen && <QuadraRsvpModal isOpen={rsvpOpen} onClose={() => setRsvpOpen(false)} />}
 
         {activeArticle && (
           <NewsReaderDrawer

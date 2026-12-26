@@ -12,7 +12,7 @@ test('homepage carrega com identidade da escola, 7 seções exatas e CTAs princi
   await expect(page.locator('main > section')).toHaveCount(7);
   await expect(page.getByRole('button', { name: COMPRAR }).first()).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /Agendar Visita na Quadra/ }).first(),
+    page.getByRole('button', { name: /Pedir visita pelo WhatsApp/ }).first(),
   ).toBeVisible();
 });
 
@@ -185,41 +185,31 @@ test('modo sênior: ativa fonte ampliada, dataset no html e barra de conforto', 
   await expect(page.locator('html')).not.toHaveAttribute('data-senior');
 });
 
-test('formulário inline da quadra em #quadra agenda visita com protocolo QUADRA-', async ({
+test('visita à Quadra: o rodapé leva ao formulário, que abre o WhatsApp e registra o pedido', async ({
   page,
+  context,
 }) => {
-  await page.goto('/');
-  const quadraForm = page.locator('#quadra form.quadra-visit-form');
-  await expect(quadraForm).toBeVisible();
-
-  await quadraForm.getByLabel(/seu nome completo/i).fill('Maria das Graças');
-  await quadraForm.getByLabel(/whatsapp com ddd/i).fill('27999990000');
-  await quadraForm.getByRole('button', { name: /Agendar Visita na Quadra/ }).click();
-
-  await expect(page.locator('#quadra .quadra-visit-confirmed')).toContainText(
-    /VISITA AGENDADA · QUADRA-\d{3}/,
-  );
-});
-
-test('modal RSVP da quadra: as três etapas com e-mail geram o protocolo QUADRA-', async ({
-  page,
-}) => {
+  await context.route('https://wa.me/**', (route) => route.fulfill({ body: 'WhatsApp' }));
+  let saved: Record<string, unknown> | undefined;
+  await page.route('**/api/quadra-visit', async (route) => {
+    saved = (route.request().postDataJSON() as { visit: Record<string, unknown> }).visit;
+    await route.fulfill({ status: 201, json: { ok: true } });
+  });
   await page.goto('/');
   await page.getByRole('button', { name: /Agendar Visita à Quadra/ }).click();
+  const form = page.locator('#agendar-visita');
+  await expect(form.getByRole('heading')).toBeInViewport();
 
-  const modal = page.getByRole('dialog');
-  await expect(modal.getByText(/ETAPA 1 DE 3/)).toBeVisible();
-  await modal.getByRole('button', { name: /Ensaio Geral da Família Imperiana/ }).click();
-  await modal.getByRole('button', { name: /Avançar Etapa/ }).click();
+  await form.getByLabel(/seu nome completo/i).fill('Maria das Graças');
+  await form.getByLabel(/whatsapp com ddd/i).fill('27999990000');
+  const popup = context.waitForEvent('page');
+  await form.getByRole('button', { name: /Pedir visita pelo WhatsApp/ }).click();
+  const whatsapp = await popup;
+  await whatsapp.waitForURL(/^https:\/\/wa\.me\/5527997030982\?text=/);
+  expect(new URL(whatsapp.url()).searchParams.get('text')).toContain('Maria das Graças');
 
-  await expect(modal.getByText(/ETAPA 2 DE 3/)).toBeVisible();
-  await modal.getByLabel(/seu nome completo/i).fill('Carlos Henrique');
-  await modal.getByLabel(/e-mail para confirmação/i).fill('carlos@imperio.org');
-  await modal.getByRole('button', { name: /Avançar Etapa/ }).click();
-
-  await expect(modal.getByText(/Revise os dados antes de confirmar sua presença/)).toBeVisible();
-  await modal.getByRole('button', { name: /Confirmar Presença/ }).click();
-  await expect(modal.getByText(/CÓDIGO QUADRA-\d{3}/)).toBeVisible();
-  await expect(modal.getByRole('button', { name: /Concluir Agendamento/ })).toBeVisible();
-  await expect(modal.getByText(/Enviar Confirmação no WhatsApp/i)).toHaveCount(0);
+  await expect(page.locator('#quadra').getByRole('status')).toContainText(
+    'Envie a mensagem no WhatsApp para confirmar',
+  );
+  expect(saved).toMatchObject({ name: 'Maria das Graças', whatsapp: '27999990000' });
 });

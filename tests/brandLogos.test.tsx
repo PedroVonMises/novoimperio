@@ -57,7 +57,7 @@ describe('BrandCrest, SiteHeader e SiteFooter (logos 5:4)', () => {
 
   it('renderiza SiteFooter com .site-footer__watermark acessível e proporção 600x480', () => {
     const { container } = render(
-      <SiteFooter onOpenRegistration={vi.fn()} onOpenRsvp={vi.fn()} />,
+      <SiteFooter onOpenRegistration={vi.fn()} onScrollToVisitForm={vi.fn()} />,
     );
     const watermark = container.querySelector('img.site-footer__watermark');
     expect(watermark).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe('BrandCrest, SiteHeader e SiteFooter (logos 5:4)', () => {
           onToggleSeniorMode={vi.fn()}
           onToggleHighContrastLight={vi.fn()}
         />
-        <SiteFooter onOpenRegistration={vi.fn()} onOpenRsvp={vi.fn()} />
+        <SiteFooter onOpenRegistration={vi.fn()} onScrollToVisitForm={vi.fn()} />
       </>,
     );
     expect(container.querySelector('header.site-header')).toHaveAttribute(
@@ -104,7 +104,7 @@ describe('BrandCrest, SiteHeader e SiteFooter (logos 5:4)', () => {
           onToggleSeniorMode={vi.fn()}
           onToggleHighContrastLight={vi.fn()}
         />
-        <SiteFooter onOpenRegistration={vi.fn()} onOpenRsvp={vi.fn()} />
+        <SiteFooter onOpenRegistration={vi.fn()} onScrollToVisitForm={vi.fn()} />
       </ThemeProvider>,
     );
     expect(container.querySelector('header.site-header')).toHaveAttribute(

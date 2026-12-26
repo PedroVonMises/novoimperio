@@ -10,7 +10,7 @@ export interface EditorialHighlight {
   readonly summary: string;
   readonly body: readonly string[];
   readonly ctaLabel: string;
-  readonly ctaAction: 'register-ala' | 'rsvp-quadra' | 'open-enredo';
+  readonly ctaAction: 'register-ala' | 'visit-quadra' | 'open-enredo';
   readonly pressUrl?: string;
 }
 
@@ -65,10 +65,10 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
       'Comunidade, segmentos e visitantes se reúnem na quadra para alinhar canto, evolução e o peso inconfundível da O.C.P.',
     body: [
       'A preparação rumo ao desfile de 30 de janeiro de 2027 movimenta Caratoíra e toda a região de Santo Antônio com ensaios abertos à Família Imperiana.',
-      'Você pode registrar interesse e confirmar presença nos próximos encontros usando o agendamento rápido na seção Quadra.',
+      'Você pode pedir uma visita pelo formulário da seção Quadra. A escola confirma o dia pelo WhatsApp.',
     ],
-    ctaLabel: 'Confirmar Presença no Ensaio',
-    ctaAction: 'rsvp-quadra',
+    ctaLabel: 'Agendar Visita à Quadra',
+    ctaAction: 'visit-quadra',
   },
   {
     id: 'campea-2022',
@@ -102,8 +102,8 @@ export const EDITORIAL_HIGHLIGHTS: readonly EditorialHighlight[] = [
     body: [
       'A obra reforça o espírito Família Imperiana e o diálogo entre arte urbana e o enredo 2027.',
     ],
-    ctaLabel: 'Confirmar Presença no Ensaio',
-    ctaAction: 'rsvp-quadra',
+    ctaLabel: 'Agendar Visita à Quadra',
+    ctaAction: 'visit-quadra',
   },
   {
     id: 'arrastao-oficial',

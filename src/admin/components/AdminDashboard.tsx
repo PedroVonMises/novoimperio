@@ -26,6 +26,7 @@ import { HistoryView } from '../views/HistoryView';
 import { PickupView } from '../views/PickupView';
 import { ProductionView } from '../views/ProductionView';
 import { StockView } from '../views/StockView';
+import { VisitsView } from '../views/VisitsView';
 import { filterAndSortOrders } from '../../../shared/orderFilters';
 import type {
   AdminOrdersSort,
@@ -434,6 +435,8 @@ export function AdminDashboard({
           <HistoryView onUnauthorized={onUnauthorized} />
         ) : view === 'estoque' ? (
           <StockView onUnauthorized={onUnauthorized} />
+        ) : view === 'visitas' ? (
+          <VisitsView onUnauthorized={onUnauthorized} />
         ) : view === 'funil' ? (
           <FunnelView onUnauthorized={onUnauthorized} />
         ) : (loading && !data) || (!isOrdersView && data && !matchesPeriod) ? (

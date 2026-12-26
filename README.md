@@ -25,7 +25,7 @@ Documentação: [como o sistema funciona](docs/ARCHITECTURE.md), [o que cada arq
 - **Camada Serverless & Fonte Única da Verdade:**
   - Fonte única e autoritativa de preços e cotas em `shared/costumeCatalog.ts`, compartilhada puramente entre o frontend e a API.
   - 12 rotas serverless em `api/` (Vercel Functions), o limite do plano gratuito. A lista está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#rotas-da-api).
-  - Painel da diretoria em `/admin/`: pedidos, atenção, produção, retirada, estoque, funil e histórico.
+  - Painel da diretoria em `/admin/`: pedidos, atenção, produção, retirada, estoque, visitas à Quadra, funil e histórico.
   - Adaptador primário **Asaas v3**, com CNPJ da agremiação `27.418.102/0001-88` (compatível com o enquadramento `399-9` de associações culturais), e adaptador alternativo **InfinitePay**. O passo a passo para a diretoria obter as chaves está em [docs/ASAAS-GUIA-NAO-TECNICO.md](docs/ASAAS-GUIA-NAO-TECNICO.md). Catálogo vigente: 12 alas (03, 04, 06, 07, 10, 12, 13, 14, 15, 16 e 18 a R$ 200,00, mais `Amigos do Império` a R$ 180,00), todas com preço confirmado (`isPlaceholderPrice: false`). A abertura (`HeroSection`) usa `hero-v2.webp` (gerada de `ala13.jpeg`) com os efeitos visuais preservados.
   - Persistência durável de pedidos (180 dias), controle de concorrência com locks e idempotência (24h), rate limiting e métricas diárias de conversão suportadas por **Upstash Redis** (com fallback local `/tmp` em desenvolvimento).
 

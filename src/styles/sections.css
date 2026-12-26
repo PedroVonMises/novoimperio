@@ -989,6 +989,7 @@ html[data-senior-light='true'] .history-row__star--active > svg {
 }
 
 .quadra-visit-form {
+  scroll-margin-top: 96px;
   background-color: var(--ni-alabaster-elevated);
   border: 1.5px solid var(--ni-alabaster-border-strong);
   border-radius: var(--radius-sm);
@@ -1616,36 +1617,6 @@ html[data-senior='true'] .lightbox-photo-tabs__btn {
   background-color: var(--ni-royal);
 }
 
-.rsvp-event-option {
-  width: 100%;
-  text-align: left;
-  padding: var(--space-4);
-  background-color: var(--ni-alabaster-elevated);
-  border: 1.5px solid var(--ni-alabaster-border-strong);
-  border-radius: var(--radius-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  transition:
-    background-color var(--dur-fast) var(--ease-editorial),
-    border-color var(--dur-fast) var(--ease-editorial);
-}
-
-.rsvp-event-option:hover {
-  border-color: var(--ni-royal);
-  background-color: var(--ni-alabaster);
-}
-
-.rsvp-event-option--selected {
-  border-color: var(--ni-royal);
-  box-shadow: inset 4px 0 0 var(--ni-royal);
-}
-
-.rsvp-event-option--selected:hover {
-  border-color: var(--ni-royal);
-  background-color: var(--ni-alabaster);
-}
-
 /* Dirty-Form Discard Guard (Pink Confirmation Strip) */
 .discard-guard {
   padding: var(--space-4);
@@ -2236,44 +2207,6 @@ html[data-senior='true'] .quadra-time-slot {
   gap: 12px;
   flex-wrap: wrap;
   margin-top: var(--space-1);
-}
-
-/* --- RSVP summary cards and event titles --- */
-.rsvp-event-option__title {
-  font-weight: 700;
-  color: var(--ni-obsidian);
-}
-
-.rsvp-summary-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-  border-radius: var(--radius-sm);
-  background-color: #FFFFFF;
-  border: 1px solid var(--ni-alabaster-border-strong);
-  color: var(--ni-obsidian);
-}
-
-.rsvp-summary-card--confirmed {
-  gap: 6px;
-  padding: 20px;
-  border-width: 1.5px;
-  border-color: var(--ni-royal);
-}
-
-[data-polarity='dark'] .rsvp-event-option__title {
-  color: var(--ni-alabaster);
-}
-
-[data-polarity='dark'] .rsvp-summary-card {
-  background-color: var(--ni-obsidian-elevated);
-  border-color: var(--ni-obsidian-border-strong);
-  color: var(--ni-alabaster);
-}
-
-[data-polarity='dark'] .rsvp-summary-card--confirmed {
-  border-color: var(--ni-cerulean);
 }
 
 /* --- Orquestra icons keep consistent hover specificity --- */

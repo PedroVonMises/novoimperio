@@ -1519,6 +1519,219 @@ html[data-senior='true'] .admin-nav__item {
   background-color: var(--admin-accent);
 }
 
+/* Visitas à Quadra: calendário do mês e modal do dia */
+.admin-calendar__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-calendar__month {
+  text-align: center;
+}
+
+.admin-calendar__month h3 {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.admin-calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+
+.admin-calendar th {
+  padding-bottom: 4px;
+  color: var(--admin-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.admin-calendar td {
+  padding: 0;
+}
+
+.admin-calendar__day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--radius-sm);
+  color: var(--admin-ink-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-calendar__day strong {
+  font-size: 1.0625rem;
+}
+
+.admin-calendar__unit {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+button.admin-calendar__day {
+  color: var(--admin-ink);
+  cursor: pointer;
+}
+
+.admin-calendar [data-level='1'],
+.admin-calendar__legend [data-level='1'] {
+  background-color: color-mix(in srgb, var(--admin-accent) 16%, var(--admin-surface));
+}
+
+.admin-calendar [data-level='2'],
+.admin-calendar__legend [data-level='2'] {
+  background-color: color-mix(in srgb, var(--admin-accent) 42%, var(--admin-surface));
+}
+
+.admin-calendar [data-level='3'],
+.admin-calendar__legend [data-level='3'] {
+  background-color: var(--admin-accent);
+}
+
+.admin-calendar button[data-level='3'] {
+  color: var(--admin-accent-ink);
+}
+
+button.admin-calendar__day:hover {
+  border-color: var(--admin-ink);
+}
+
+button.admin-calendar__day:focus-visible {
+  outline: 2px solid var(--admin-focus-ring);
+  outline-offset: 2px;
+}
+
+.admin-calendar__day[aria-current='date'] {
+  border: 2px solid var(--admin-accent);
+  font-weight: 800;
+}
+
+.admin-calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.admin-calendar__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-calendar__legend i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 2px;
+}
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  background-color: rgba(18, 18, 18, 0.72);
+}
+
+.admin-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 580px;
+  max-height: calc(100svh - 48px);
+  overflow-y: auto;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--admin-surface);
+  color: var(--admin-ink);
+  box-shadow: var(--shadow-modal);
+}
+
+.admin-modal__head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--admin-border);
+  background-color: var(--admin-surface);
+}
+
+.admin-visit-list {
+  margin: 0;
+  padding: 0 var(--space-5);
+  list-style: none;
+}
+
+.admin-visit-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: var(--space-4);
+}
+
+.admin-visit-list li + li {
+  border-top: 1px solid var(--admin-border);
+}
+
+.admin-visit-list__hour {
+  font-size: 1.0625rem;
+}
+
+.admin-visit-list__person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .admin-calendar {
+    border-spacing: 2px;
+  }
+
+  .admin-calendar__day {
+    align-items: center;
+    min-height: 4.5rem;
+    padding: 6px 2px;
+  }
+
+  .admin-calendar__unit {
+    display: none;
+  }
+
+  .admin-visit-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .admin-visit-list .ni-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .admin-modal-backdrop {
+    align-items: flex-end;
+    padding: var(--space-3);
+  }
+}
+
 .admin-attention-group {
   display: flex;
   flex-direction: column;
