@@ -25,7 +25,6 @@ export interface AlaItem {
   readonly category: Exclude<AlaCategory, 'Todas'>;
   readonly chapter: string;
   readonly priceBrl: number;
-  readonly regularPriceBrl?: number;
   readonly isPlaceholderPrice: boolean;
   readonly isActive?: boolean;
   readonly accessMode?: 'public' | 'magic_link';

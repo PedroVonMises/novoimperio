@@ -11,7 +11,7 @@ import {
   encryptCpfForStorage,
   resetAdminAuthStateForTests,
 } from '../api/_lib/adminAuth.js';
-import type { AdminOrdersResponseDto } from '../api/_lib/adminOrders.js';
+import { buildAdminOrdersReport, type AdminOrdersResponseDto } from '../api/_lib/adminOrders.js';
 import type { ServerlessRes } from '../api/_lib/http.js';
 import {
   initializeInventoryFromCatalog,
@@ -858,6 +858,31 @@ describe('admin security, session revocation, PII encryption & orders reports', 
         sortedDescRes,
       );
       expect((sortedDescRes.body as AdminOrdersResponseDto).orders[0]?.orderId).toBe('ORD-1');
+    });
+
+    it('pedido antigo mantém no painel o preço cobrado, mesmo diferente do catálogo atual', async () => {
+      await saveOrderRecord(
+        makeOrder({
+          orderId: 'PROMO',
+          protocol: 'NI-PROMO',
+          amountBrl: 100,
+          items: [
+            {
+              alaId: 'olodum',
+              code: 'ALA 13',
+              title: 'Olodum',
+              size: 'M',
+              quantity: 1,
+              unitPriceBrl: 100,
+              subtotalBrl: 100,
+            },
+          ],
+        }),
+      );
+      const report = await buildAdminOrdersReport();
+      expect(report.orders[0]?.amountBrl).toBe(100);
+      expect(report.orders[0]?.items[0]?.unitPriceBrl).toBe(100);
+      expect(report.summary.confirmedRevenueBrl).toBe(100);
     });
 
     it('uses Redis ZADD/ZREVRANGE plus SCAN/MGET fallback to list both indexed and legacy pre-index orders', async () => {

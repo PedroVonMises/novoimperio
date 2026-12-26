@@ -12,7 +12,7 @@ Grupo do desfile cuja fantasia é vendida. Preço, tamanhos e cota ficam só em 
 - `amigos-do-imperio` a R$ 180, também em PP e P, fora da vitrine. A venda por link mágico está pausada desde 23/12/2026 (veja `decisions.md`).
 - `funk` (Ala 16) tem cota zero e aparece como esgotada.
 - Máximo de 10 fantasias por pedido (`MAX_COSTUMES_PER_ORDER`).
-- Promoção de Natal encerrada (`CHRISTMAS_PROMO` em `shared/costumeCatalog.ts`): de `24/12/2026 23:59` até `25/12/2026 23:59:59` (`-03:00`), todas as fantasias custaram R$ 100. O código continua no site, sem efeito. Pedidos desse período valem R$ 100 por unidade.
+- Pedidos feitos entre `24/12/2026 23:59` e `25/12/2026 23:59:59` (`-03:00`) valem R$ 100 por unidade, por uma promoção de Natal já encerrada e removida do código.
 
 O servidor recalcula o preço; valor enviado pelo navegador nunca é usado.
 

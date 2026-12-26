@@ -36,7 +36,6 @@ test('comprovante pago reabre em outra aba com o preço cobrado e pode ser remov
   page,
   context,
 }, testInfo) => {
-  // Compra durante a promoção de Natal (R$ 100)
   await page.clock.setFixedTime(new Date('2026-12-25T12:00:00-03:00'));
   await simularApi(page);
   await page.goto('/');
@@ -54,9 +53,22 @@ test('comprovante pago reabre em outra aba com o preço cobrado e pode ser remov
   await expect(compra.getByText(/Pagamento Confirmado!/)).toBeVisible();
   await expect(compra.getByText(/fica guardado neste aparelho/)).toBeVisible();
   await compra.getByRole('button', { name: /Concluir e Voltar ao Site/ }).click();
+
+  // O pedido guardado passa a ter um preço diferente do catálogo atual (R$ 200)
+  const alterados = await page.evaluate((protocolo) => {
+    let total = 0;
+    for (const chave of Object.keys(localStorage)) {
+      const valor = localStorage.getItem(chave) ?? '';
+      if (!valor.includes(protocolo) || !valor.includes('"unitPriceBrl":200')) continue;
+      localStorage.setItem(chave, valor.replaceAll('"unitPriceBrl":200', '"unitPriceBrl":100'));
+      total += 1;
+    }
+    return total;
+  }, PROTOCOLO);
+  expect(alterados).toBe(1);
   await page.close();
 
-  // Outro dia, outra aba: a promoção acabou e o catálogo voltou a R$ 200
+  // Outro dia, outra aba
   const volta = await context.newPage();
   await volta.clock.setFixedTime(new Date('2027-01-10T12:00:00-03:00'));
   await simularApi(volta);
