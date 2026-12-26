@@ -84,6 +84,10 @@ O pedido é salvo antes da cobrança para que nenhum pagamento chegue sem pedido
 
 O pagamento pode ser descoberto por dois caminhos, o webhook e a consulta de status. Os dois chamam as mesmas funções (`updateOrderStatus` e `settlePaidOrderStock`), e repetir a chamada não dá baixa duas vezes.
 
+Toda alteração de um pedido já salvo passa por `changeOrder`, em `api/_lib/orderStore.ts`. Um script Lua grava só se o registro não mudou desde a leitura; se mudou, a alteração é refeita sobre o registro novo. Assim, um pagamento e uma entrega ao mesmo tempo não apagam um ao outro.
+
+Se o Redis falhar logo depois de criar a cobrança, a compra responde com o Pix ou link mesmo assim, e o webhook completa o pedido. Responder erro levaria a pessoa a gerar outra cobrança.
+
 ### Estados do pedido
 
 `PENDING`, `PAID`, `OVERDUE` e `CANCELLED`. `PAID` e `CANCELLED` ignoram avisos atrasados de pendente ou vencido. Um cancelado só volta a `PAID` quando o provedor confirma o pagamento. A tabela completa está em [ai/domain.md](ai/domain.md).
@@ -102,9 +106,9 @@ O checkout tem quatro etapas em `src/components/flows/checkout/`. O estado intei
 
 ### Painel
 
-`src/admin/AdminApp.tsx` verifica a sessão e mostra o login ou `src/admin/components/AdminDashboard.tsx`. As oito telas são Pedidos, Precisa de atenção, Produção, Retirada, Estoque, Visitas, Funil e Histórico. A tela aberta é um estado do React e não aparece na URL.
+`src/admin/AdminApp.tsx` verifica a sessão e mostra o login ou `src/admin/components/AdminDashboard.tsx`. As nove telas são Pedidos, Precisa de atenção, Produção, Retirada, Resumo, Estoque, Visitas, Funil e Histórico. Cada uma tem endereço, como `/admin/#retirada`, então recarregar e voltar funcionam.
 
-Pedidos, Atenção, Produção e Retirada usam a lista de `GET /api/admin/orders`, renovada a cada 60 segundos. As outras quatro telas consultam `GET /api/admin/operations`. As ações passam por `POST /api/admin/operations` ou `POST /api/admin/cancel-order` e ficam no histórico.
+Pedidos, Atenção, Produção, Retirada e Resumo usam a lista de `GET /api/admin/orders`, renovada a cada 60 segundos. As outras quatro telas consultam `GET /api/admin/operations`. As ações passam por `POST /api/admin/operations` ou `POST /api/admin/cancel-order` e ficam no histórico.
 
 ### Visita à Quadra
 
@@ -184,8 +188,8 @@ Medidas locais de 26/12/2026:
 
 | Medida | Resultado | Comando |
 |---|---|---|
-| Testes Vitest | 278 em 32 arquivos | `npm test` |
-| Testes de navegador | 93 | `npx playwright test` |
+| Testes Vitest | 294 em 32 arquivos | `npm test` |
+| Testes de navegador | 105 | `npx playwright test` |
 | Primeiro conteúdo (FCP), mediana de 3 | 1.056 ms | `npm run perf` |
 | Maior conteúdo (LCP), mediana de 3 | 2.644 ms | `npm run perf` |
 

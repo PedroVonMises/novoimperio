@@ -11,6 +11,7 @@ import {
 import { appendKpiEvent } from '../_lib/kpiStore.js';
 import { returnOrderStock, settlePaidOrderStock } from '../_lib/orderStock.js';
 import { getOrderRecord, patchOrderRecord, updateOrderStatus } from '../_lib/orderStore.js';
+import { clearChargeback, hasOpenChargeback, recordDisputeEvent } from '../_lib/paymentDispute.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export function mapWebhookStatus(
@@ -199,16 +200,25 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       verifiedPaidAt = checked.paidAt ?? (verifiedStatus === 'PAID' ? verifiedPaidAt : undefined);
     }
 
-    // Um aviso antigo pode chegar depois do cancelamento ou do estorno: só reabre com o status atual.
+    if (provider.name === 'asaas') {
+      await recordDisputeEvent(existing.orderId, details.providerChargeId, recordPayload);
+    }
+
+    // Um aviso antigo pode chegar depois do cancelamento, do estorno ou da contestação: só vale o
+    // status atual da cobrança.
+    const chargeback = hasOpenChargeback(existing, details.providerChargeId);
     if (
       provider.name === 'asaas' &&
-      existing.status === 'CANCELLED' &&
+      (existing.status === 'CANCELLED' || chargeback) &&
       verifiedStatus === 'PAID'
     ) {
       const checked = await provider.getChargeStatus(
         details.providerChargeId ?? existing.providerChargeId,
       );
       verifiedStatus = checked.status;
+      if (chargeback && verifiedStatus === 'PAID') {
+        await clearChargeback(existing.orderId, details.providerChargeId);
+      }
     }
 
     const updated =

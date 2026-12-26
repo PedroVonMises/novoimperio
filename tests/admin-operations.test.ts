@@ -139,6 +139,27 @@ describe('POST /api/admin/operations: retirada', () => {
     expect((await getOrderRecord('ORD-1'))?.deliveredAt).toBeUndefined();
   });
 
+  it('pagamento contestado só é entregue com confirmação, e isso fica no histórico', async () => {
+    await saveOrderRecord(
+      order({ paymentDispute: { kind: 'CHARGEBACK_REQUESTED', since: '2026-12-26T12:00:00.000Z' } }),
+    );
+    const refused = await call({ action: 'deliver', orderId: 'ORD-1' });
+    expect(refused.statusCode).toBe(409);
+    expect((await getOrderRecord('ORD-1'))?.deliveredAt).toBeUndefined();
+
+    expect((await call({ action: 'deliver_disputed', orderId: 'ORD-1' })).statusCode).toBe(200);
+    expect((await listAudit())[0].detail).toContain('contestado');
+  });
+
+  it('resolver a contestação libera a entrega e tira o aviso do painel', async () => {
+    await saveOrderRecord(
+      order({ paymentDispute: { kind: 'PARTIAL_REFUND', since: '2026-12-26T12:00:00.000Z' } }),
+    );
+    const resolved = await call({ action: 'resolve_dispute', orderId: 'ORD-1' });
+    expect((resolved.body as { order: object }).order).not.toHaveProperty('paymentDispute');
+    expect((await call({ action: 'deliver', orderId: 'ORD-1' })).statusCode).toBe(200);
+  });
+
   it('dois aparelhos ao mesmo tempo: só um entrega', async () => {
     await saveOrderRecord(order());
     const codes = await Promise.all(

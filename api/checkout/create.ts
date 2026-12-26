@@ -315,17 +315,20 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
 
     const updatedAt = new Date().toISOString();
     const paidAt = charge.status === 'PAID' ? updatedAt : undefined;
-    const updatedOrder = {
-      ...initialOrderRecord,
-      provider: charge.provider,
-      providerChargeId: charge.providerChargeId,
-      status: charge.status,
-      amountBrl: charge.amountBrl,
-      paidAt,
-      updatedAt,
-    };
 
-    await saveOrderRecord(updatedOrder);
+    // A cobrança já existe: responder erro aqui faria a pessoa gerar outra. Se a gravação falhar,
+    // o webhook completa o pedido, porque a cobrança leva o `orderId`.
+    const updatedOrder = await updateOrderStatus(
+      { orderId, providerChargeId: charge.providerChargeId },
+      charge.status,
+      paidAt,
+    ).catch((error) => {
+      console.error('[checkout/create] Cobranca criada, mas o pedido nao foi atualizado:', {
+        orderId,
+        error: error instanceof Error ? error.message : error,
+      });
+      return undefined;
+    });
 
     // If gateway settled synchronously (e.g. instant capture), record paid KPI and confirm stock
     if (charge.status === 'PAID') {
@@ -340,7 +343,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
         amountBrl: charge.amountBrl,
         referralCode,
       });
-      await settlePaidOrderStock(updatedOrder);
+      await settlePaidOrderStock(updatedOrder ?? initialOrderRecord);
     }
 
     await appendKpiEvent({

@@ -16,11 +16,13 @@ import { settlePaidOrderStock } from '../api/_lib/orderStock.js';
 import {
   getOrderRecord,
   listAllOrderRecords,
+  patchOrderRecord,
   resetOrderStoreForTests,
   saveOrderRecord,
   updateOrderStatus,
   type OrderRecord,
 } from '../api/_lib/orderStore.js';
+import { resolvePaymentDispute } from '../api/_lib/paymentDispute.js';
 import { resetMemoryRateLimits } from '../api/_lib/rateLimit.js';
 import { createFakeRedis, type FakeRedis } from './helpers/fakeRedis';
 
@@ -88,13 +90,21 @@ function adminHeaders(): Record<string, string> {
   };
 }
 
-async function sendWebhook(orderId: string, event: string, status: string) {
+async function sendWebhook(
+  orderId: string,
+  event: string,
+  status: string,
+  payment: Record<string, unknown> = {},
+) {
   const res = mockRes();
   await webhookPaymentHandler(
     {
       method: 'POST',
       headers: { 'asaas-access-token': WEBHOOK_TOKEN },
-      body: { event, payment: { id: `pay_${orderId}`, externalReference: orderId, status } },
+      body: {
+        event,
+        payment: { id: `pay_${orderId}`, externalReference: orderId, status, ...payment },
+      },
     },
     res,
   );
@@ -208,8 +218,97 @@ for (const mode of ['local', 'redis'] as const) {
       await settlePaidOrderStock(late);
       expect((await getOrderRecord('TARDE'))?.stockIssue).toBeUndefined();
     });
+
+    it('pagamento e outra gravação ao mesmo tempo: nenhuma das duas se perde', async () => {
+      for (let round = 0; round < 20; round += 1) {
+        const id = `DISPUTA-${round}`;
+        await saveOrderRecord(order(id));
+        await Promise.all([
+          updateOrderStatus({ orderId: id }, 'PAID', '2026-12-22'),
+          patchOrderRecord(id, { stockIssue: 'SHORTAGE' }),
+        ]);
+        expect(await getOrderRecord(id), id).toMatchObject({
+          status: 'PAID',
+          paidAt: '2026-12-22',
+          stockIssue: 'SHORTAGE',
+        });
+      }
+    });
   });
 }
+
+describe('contestação e estorno parcial', () => {
+  const paid = () => saveOrderRecord(order('X', { status: 'PAID', method: 'CREDIT_CARD' }));
+  const dispute = async () => (await getOrderRecord('X'))?.paymentDispute;
+
+  it.each([
+    ['PAYMENT_CHARGEBACK_REQUESTED', 'CHARGEBACK_REQUESTED'],
+    ['PAYMENT_CHARGEBACK_DISPUTE', 'CHARGEBACK_DISPUTE'],
+  ])('%s marca o pedido, que continua pago', async (event, kind) => {
+    await paid();
+    expect((await sendWebhook('X', event, kind)).statusCode).toBe(200);
+    expect(await getOrderRecord('X')).toMatchObject({ status: 'PAID', paymentDispute: { kind } });
+  });
+
+  it('estorno parcial guarda o valor devolvido, sem contar devolução cancelada', async () => {
+    await paid();
+    await sendWebhook('X', 'PAYMENT_PARTIALLY_REFUNDED', 'RECEIVED', {
+      refunds: [
+        { value: 50, status: 'DONE' },
+        { value: 30, status: 'CANCELLED' },
+      ],
+    });
+    expect(await getOrderRecord('X')).toMatchObject({
+      status: 'PAID',
+      paymentDispute: { kind: 'PARTIAL_REFUND', refundedBrl: 50 },
+    });
+  });
+
+  it('aviso repetido não muda a marca nem reabre um caso já resolvido', async () => {
+    await paid();
+    await sendWebhook('X', 'PAYMENT_CHARGEBACK_REQUESTED', 'CHARGEBACK_REQUESTED');
+    const first = await dispute();
+    vi.setSystemTime(START + MINUTE);
+    await sendWebhook('X', 'PAYMENT_CHARGEBACK_REQUESTED', 'CHARGEBACK_REQUESTED');
+    expect(await dispute()).toEqual(first);
+
+    await resolvePaymentDispute('X', 'Ana');
+    await sendWebhook('X', 'PAYMENT_CHARGEBACK_REQUESTED', 'CHARGEBACK_REQUESTED');
+    expect((await dispute())?.resolvedAt).toBeTruthy();
+  });
+
+  it('disputa vencida pela escola tira a marca', async () => {
+    await paid();
+    await sendWebhook('X', 'PAYMENT_CHARGEBACK_DISPUTE', 'CHARGEBACK_DISPUTE');
+    await sendWebhook('X', 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL', 'AWAITING_CHARGEBACK_REVERSAL');
+    expect(await dispute()).toBeUndefined();
+  });
+
+  it('aviso de pagamento só tira a marca se o Asaas confirmar aquela cobrança', async () => {
+    await paid();
+    const asaas = mockAsaas({ charge: { status: 'CHARGEBACK_REQUESTED' } });
+    await sendWebhook('X', 'PAYMENT_CHARGEBACK_REQUESTED', 'CHARGEBACK_REQUESTED');
+
+    await sendWebhook('X', 'PAYMENT_RECEIVED', 'RECEIVED');
+    expect(await dispute()).toBeDefined();
+
+    asaas.options.charge = { status: 'CONFIRMED' };
+    await sendWebhook('X', 'PAYMENT_RECEIVED', 'RECEIVED', { id: 'outra_parcela' });
+    expect(await dispute()).toBeDefined();
+
+    await sendWebhook('X', 'PAYMENT_CONFIRMED', 'CONFIRMED');
+    expect(await dispute()).toBeUndefined();
+    expect((await getOrderRecord('X'))?.status).toBe('PAID');
+  });
+
+  it('disputa perdida: o estorno cancela o pedido e tira a marca', async () => {
+    await paid();
+    await sendWebhook('X', 'PAYMENT_CHARGEBACK_REQUESTED', 'CHARGEBACK_REQUESTED');
+    await sendWebhook('X', 'PAYMENT_REFUNDED', 'REFUNDED');
+    expect((await getOrderRecord('X'))?.status).toBe('CANCELLED');
+    expect(await dispute()).toBeUndefined();
+  });
+});
 
 describe('cobranças que não podem mais ser atendidas', () => {
   it('encerra a cobrança vencida quando a última unidade é paga por outra pessoa', async () => {

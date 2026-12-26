@@ -26,8 +26,13 @@ const VISITS = [
 
 type PanelView = 'Retirada' | 'Precisa de atenção' | 'Produção' | 'Estoque' | 'Funil' | 'Visitas';
 
-async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void> {
+async function openPanel(
+  page: Page,
+  view: PanelView = 'Retirada',
+  firstOrder: Record<string, unknown> = {},
+): Promise<void> {
   const report = structuredClone(MOCK_ORDERS_REPORT);
+  Object.assign(report.orders[0], firstOrder);
   report.orders[0].stockIssue = 'SHORTAGE';
   const entries: HistoryEntry[] = [];
   const alas = [
@@ -84,7 +89,7 @@ async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void
         return;
       }
       const at = '2026-12-22T15:00:00.000Z';
-      const deliver = body.action === 'deliver';
+      const deliver = body.action !== 'undo_delivery';
       order.deliveredAt = deliver ? at : undefined;
       order.deliveredBy = deliver ? 'Ana' : undefined;
       entries.unshift({
@@ -99,7 +104,7 @@ async function openPanel(page: Page, view: PanelView = 'Retirada'): Promise<void
   });
 
   await page.goto('/admin/');
-  await page.getByRole('button', { name: view, exact: true }).click();
+  await page.getByRole('link', { name: new RegExp(`^${view}`) }).click();
 }
 
 async function expectNoSideScroll(page: Page): Promise<void> {
@@ -121,12 +126,32 @@ test('entrega, desfaz e consulta o histórico', async ({ page }) => {
   await page.getByRole('button', { name: 'Desfazer entrega' }).click();
   await expect(page.getByRole('button', { name: 'Marcar como entregue' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await page.getByRole('link', { name: 'Histórico' }).click();
   await expect(page.getByRole('cell', { name: /Entregou o pedido NI-2027-A1B2/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /Desfez a entrega NI-2027-A1B2/ })).toBeVisible();
   const table = page.getByRole('region', { name: 'Tabela do histórico' });
   expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expectNoSideScroll(page);
+});
+
+test('compra contestada: aparece na fila de atenção e a retirada pede confirmação', async ({ page }) => {
+  await openPanel(page, 'Precisa de atenção', {
+    paymentDispute: { kind: 'CHARGEBACK_REQUESTED', since: '2026-12-26T12:00:00.000Z' },
+  });
+  const group = page.getByRole('region', { name: 'Contestação ou estorno parcial' });
+  await expect(group.getByText('Compra contestada no cartão')).toBeVisible();
+  await expectNoSideScroll(page);
+
+  await page.getByRole('link', { name: 'Retirada' }).click();
+  await page.getByLabel('Protocolo, nome ou CPF').fill('maria helena');
+  await page.getByRole('button', { name: 'Marcar como entregue' }).click();
+  await expect(page.getByText(/Entregue em/)).toHaveCount(0);
+  await expectNoSideScroll(page);
+
+  await page.getByRole('button', { name: 'Não entregar agora' }).click();
+  await page.getByRole('button', { name: 'Marcar como entregue' }).click();
+  await page.getByRole('button', { name: 'Entregar mesmo assim' }).click();
+  await expect(page.getByText(/Entregue em .* por Ana/)).toBeVisible();
 });
 
 test('pedido sem pagamento confirmado não pode ser entregue', async ({ page }) => {

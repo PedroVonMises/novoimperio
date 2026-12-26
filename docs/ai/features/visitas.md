@@ -20,7 +20,7 @@ summary: Pedido de visita à Quadra pelo site, enviado ao WhatsApp da escola e l
 Exemplos em `tests/e2e/novo-imperio.e2e.ts` e `tests/e2e/admin-operations.e2e.ts`.
 
 ```ts
-await page.getByRole('button', { name: 'Visitas', exact: true }).click();
+await page.getByRole('link', { name: 'Visitas' }).click();
 await page.getByRole('button', { name: '30 de dezembro: 2 visitas' }).click();
 ```
 

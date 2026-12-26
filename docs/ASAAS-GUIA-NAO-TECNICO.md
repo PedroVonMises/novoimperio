@@ -43,6 +43,12 @@ O webhook é a forma como o Asaas avisa o site que um Pix ou cartão foi pago.
    - `PAYMENT_OVERDUE`
    - `PAYMENT_DELETED`
    - `PAYMENT_REFUNDED`
+   - `PAYMENT_PARTIALLY_REFUNDED`
+   - `PAYMENT_CHARGEBACK_REQUESTED`
+   - `PAYMENT_CHARGEBACK_DISPUTE`
+   - `PAYMENT_AWAITING_CHARGEBACK_REVERSAL`
+
+   Os quatro últimos avisam o painel sobre estorno parcial e compra contestada no cartão. Se o webhook já existe, edite-o e marque os que faltam. Sem eles, o aviso nunca aparece.
 5. Salve. O painel mostra um **Token de autenticação** (também chamado de `access token`). Copie esse token - ele deve ter 32 ou mais caracteres.
 6. Guarde o token com o mesmo cuidado da chave de API.
 

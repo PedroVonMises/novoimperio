@@ -1,8 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Check, MessageCircle, RotateCcw } from 'lucide-react';
 import { ActionButton } from '../../components/ui/ActionButton';
-import { cancelAdminOrder, resolveOrderStock, retryOrderStock } from '../api';
-import { buyerWhatsappUrl, groupOrdersNeedingAttention } from '../attention';
+import { cancelAdminOrder, resolveOrderDispute, resolveOrderStock, retryOrderStock } from '../api';
+import {
+  buyerWhatsappUrl,
+  countOrdersNeedingAttention,
+  groupOrdersNeedingAttention,
+} from '../attention';
 import { AdminOrderAlerts } from '../components/AdminOrderAlerts';
 import { formatBrl, formatDateTime } from '../format';
 import type { AdminOrderDto } from '../types';
@@ -26,15 +30,14 @@ function firstName(order: AdminOrderDto): string {
 
 export function AttentionView({ orders, onChanged }: AttentionViewProps) {
   const groups = groupOrdersNeedingAttention(orders, Date.now());
-  const total = new Set(
-    Object.values(groups).flatMap((group: AdminOrderDto[]) => group.map((order) => order.orderId)),
-  ).size;
+  const total = countOrdersNeedingAttention(groups);
 
-  const resolve: RowAction = {
+  const resolveWith = (run: RowAction['run']): RowAction => ({
     label: 'Já resolvi',
     icon: <Check size={16} aria-hidden="true" />,
-    run: resolveOrderStock,
-  };
+    run,
+  });
+  const resolve = resolveWith(resolveOrderStock);
   const aboutPayment = (order: AdminOrderDto): string =>
     `Olá, ${firstName(order)}! Aqui é da Novo Império. O pedido ${order.protocol}, de ` +
     `${formatBrl(order.amountBrl)}, ainda não teve o pagamento confirmado. Podemos ajudar?`;
@@ -52,6 +55,14 @@ export function AttentionView({ orders, onChanged }: AttentionViewProps) {
         </p>
       </header>
 
+      <Group
+        title="Contestação ou estorno parcial"
+        hint="Não entregue sem conferir. Veja a cobrança no Asaas e, se a compra foi contestada, envie os documentos por lá dentro do prazo. Se a escola vencer, o aviso some sozinho."
+        orders={groups.disputed}
+        message={aboutOrder}
+        actions={() => [resolveWith(resolveOrderDispute)]}
+        onChanged={onChanged}
+      />
       <Group
         title="Pagos para conferir"
         hint="O pagamento entrou, mas o estoque não baixou ou o pedido já estava cancelado. Entregue, troque ou devolva o valor, e depois marque como resolvido."

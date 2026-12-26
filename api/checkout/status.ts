@@ -76,7 +76,8 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       return;
     }
 
-    if (stored.status === 'PAID' || stored.status === 'CANCELLED') {
+    // Sem `providerChargeId`, a gravação depois da cobrança falhou e só o webhook sabe o resultado.
+    if (stored.status === 'PAID' || stored.status === 'CANCELLED' || !stored.providerChargeId) {
       res.status(200).json({
         orderId: stored.orderId,
         protocol: stored.protocol,

@@ -21,6 +21,17 @@ export interface StoredOrderBuyer {
   email?: string;
 }
 
+/** Contestação no cartão ou estorno parcial. O pedido continua `PAID`. */
+export interface PaymentDispute {
+  kind: 'CHARGEBACK_REQUESTED' | 'CHARGEBACK_DISPUTE' | 'PARTIAL_REFUND';
+  /** No parcelado, cada parcela é uma cobrança com seu próprio aviso. */
+  chargeId?: string;
+  refundedBrl?: number;
+  since: string;
+  /** A diretoria marcou como resolvido. */
+  resolvedAt?: string;
+}
+
 export interface OrderRecord {
   orderId: string;
   protocol: string;
@@ -56,6 +67,7 @@ export interface OrderRecord {
   /** Cancelado, mas as unidades ainda não voltaram ao estoque. */
   stockReturnPending?: boolean;
   cancelReason?: 'SOLD_OUT';
+  paymentDispute?: PaymentDispute;
   deliveredAt?: string;
   deliveredBy?: string;
 }
@@ -77,6 +89,10 @@ function toOrderRecord(value: unknown): OrderRecord | undefined {
     SUPPORTED_STATUSES.has(record.status)
     ? (value as OrderRecord)
     : undefined;
+}
+
+export function openDispute(order: OrderRecord): PaymentDispute | undefined {
+  return order.paymentDispute?.resolvedAt ? undefined : order.paymentDispute;
 }
 
 export class DurableStorageUnavailableError extends Error {
@@ -133,6 +149,7 @@ const IDEMPOTENCY_LOCK_SECONDS = 60;
 const MAX_LOCAL_ORDERS = 2000;
 const MAX_SCAN_ITERATIONS = 25;
 const MGET_BATCH_SIZE = 100;
+const MAX_CHANGE_ATTEMPTS = 8;
 
 function orderKey(orderId: string): string {
   return `ni:order:${orderId}`;
@@ -296,7 +313,10 @@ export async function saveOrderRecord(record: OrderRecord): Promise<void> {
     return;
   }
 
-  const store = await ensureLocalLoaded();
+  await saveLocalOrder(await ensureLocalLoaded(), record);
+}
+
+function saveLocalOrder(store: LocalOrderStoreState, record: OrderRecord): Promise<void> {
   if (store.byOrderId.size >= MAX_LOCAL_ORDERS && !store.byOrderId.has(record.orderId)) {
     const oldestKey = store.byOrderId.keys().next().value;
     if (oldestKey) {
@@ -311,49 +331,115 @@ export async function saveOrderRecord(record: OrderRecord): Promise<void> {
   if (record.providerChargeId) {
     store.byChargeId.set(record.providerChargeId, record.orderId);
   }
-  await persistLocalStore(store);
+  return persistLocalStore(store);
 }
 
-export async function getOrderRecord(id: string): Promise<OrderRecord | undefined> {
+interface StoredOrder {
+  order: OrderRecord;
+  /** Texto exato lido do Redis; ausente quando o pedido veio da memória local. */
+  raw?: string;
+}
+
+function parseStoredOrder(raw: unknown): StoredOrder | undefined {
+  if (typeof raw !== 'string') return undefined;
+  try {
+    const order = toOrderRecord(JSON.parse(raw));
+    return order && { order, raw };
+  } catch {
+    return undefined;
+  }
+}
+
+async function readStoredOrder(id: string): Promise<StoredOrder | undefined> {
   if (!id) return undefined;
 
   if (hasRedisConfig()) {
-    const directRes = await redisPipeline([
+    const found = await redisPipeline([
       ['GET', orderKey(id)],
       ['GET', chargeIndexKey(id)],
     ]);
-    if (directRes) {
-      const rawDirect = directRes[0];
-      if (typeof rawDirect === 'string') {
-        try {
-          return toOrderRecord(JSON.parse(rawDirect));
-        } catch {
-          return undefined;
-        }
-      }
-      const mappedOrderId = directRes[1];
-      if (typeof mappedOrderId === 'string' && mappedOrderId.length > 0) {
-        const lookup = await redisCommand(['GET', orderKey(mappedOrderId)]);
-        if (lookup.ok && typeof lookup.result === 'string') {
-          try {
-            return toOrderRecord(JSON.parse(lookup.result));
-          } catch {
-            return undefined;
-          }
-        }
-      }
-      return undefined;
+    if (found) {
+      const [direct, mappedOrderId] = found;
+      if (typeof direct === 'string') return parseStoredOrder(direct);
+      if (typeof mappedOrderId !== 'string' || mappedOrderId.length === 0) return undefined;
+      const lookup = await redisCommand(['GET', orderKey(mappedOrderId)]);
+      if (lookup.ok) return parseStoredOrder(lookup.result);
     }
     if (isProduction()) {
       throw new Error('Falha ao consultar pedido no Redis.');
     }
   }
 
-  const store = await ensureLocalLoaded();
-  const direct = store.byOrderId.get(id);
-  if (direct) return toOrderRecord(direct);
-  const mappedOrderId = store.byChargeId.get(id);
-  return mappedOrderId ? toOrderRecord(store.byOrderId.get(mappedOrderId)) : undefined;
+  const order = findLocalOrder(await ensureLocalLoaded(), id);
+  return order && { order };
+}
+
+function findLocalOrder(store: LocalOrderStoreState, id: string): OrderRecord | undefined {
+  return toOrderRecord(
+    store.byOrderId.get(id) ?? store.byOrderId.get(store.byChargeId.get(id) ?? ''),
+  );
+}
+
+export async function getOrderRecord(id: string): Promise<OrderRecord | undefined> {
+  return (await readStoredOrder(id))?.order;
+}
+
+/**
+ * Grava só se o pedido ainda for o que foi lido.
+ * KEYS: pedido, índice de cobrança. ARGV: texto lido, texto novo, validade, orderId.
+ */
+const REPLACE_ORDER_SCRIPT = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+if KEYS[2] then redis.call('SET', KEYS[2], ARGV[4], 'EX', ARGV[3]) end
+return 1
+`;
+
+/**
+ * Único caminho para alterar um pedido que já existe. Se outra gravação chegar entre a leitura
+ * e a escrita, lê de novo e reaplica `change`, que por isso não pode ter efeitos colaterais.
+ * Devolver o próprio `current` significa que não há o que gravar.
+ */
+export async function changeOrder(
+  id: string,
+  change: (current: OrderRecord) => OrderRecord,
+): Promise<OrderRecord | undefined> {
+  assertDurableStorageReady();
+
+  if (!hasRedisConfig()) {
+    const store = await ensureLocalLoaded();
+    // Sem `await` entre a leitura e a escrita, nada se intromete.
+    const current = findLocalOrder(store, id);
+    if (!current) return undefined;
+    const updated = change(current);
+    if (updated === current) return current;
+    await saveLocalOrder(store, updated);
+    return updated;
+  }
+
+  for (let attempt = 0; attempt < MAX_CHANGE_ATTEMPTS; attempt += 1) {
+    const stored = await readStoredOrder(id);
+    if (!stored) return undefined;
+    if (stored.raw === undefined) break;
+    const updated = change(stored.order);
+    if (updated === stored.order) return updated;
+
+    const keys = [orderKey(updated.orderId)];
+    if (updated.providerChargeId) keys.push(chargeIndexKey(updated.providerChargeId));
+    const written = await redisCommand([
+      'EVAL',
+      REPLACE_ORDER_SCRIPT,
+      keys.length,
+      ...keys,
+      stored.raw,
+      JSON.stringify(updated),
+      ORDER_TTL_SECONDS,
+      updated.orderId,
+    ]);
+    if (!written.ok) break;
+    if (Number(written.result) === 1) return updated;
+  }
+  throw new Error('Falha ao persistir pedido no Redis.');
 }
 
 /** Altera campos de um pedido existente; `undefined` remove o campo. */
@@ -361,11 +447,11 @@ export async function patchOrderRecord(
   orderId: string,
   patch: Partial<Omit<OrderRecord, 'orderId'>>,
 ): Promise<OrderRecord | undefined> {
-  const existing = await getOrderRecord(orderId);
-  if (!existing) return undefined;
-  const updated: OrderRecord = { ...existing, ...patch, updatedAt: new Date().toISOString() };
-  await saveOrderRecord(updated);
-  return updated;
+  return changeOrder(orderId, (current) => ({
+    ...current,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  }));
 }
 
 export interface OrderListing {
@@ -507,23 +593,12 @@ export async function listAllOrderRecords(limit?: number): Promise<OrderRecord[]
   return (await listOrderRecords(limit)).orders;
 }
 
-/**
- * Updates an existing durable order's payment status.
- * Returns undefined if the order is unknown (never invents a synthetic zero-value order).
- */
-export async function updateOrderStatus(
-  ids: { orderId?: string; providerChargeId?: string },
+function withPaymentStatus(
+  existing: OrderRecord,
   status: PaymentStatus,
-  paidAt?: string,
-): Promise<OrderRecord | undefined> {
-  const existing =
-    (ids.orderId ? await getOrderRecord(ids.orderId) : undefined) ??
-    (ids.providerChargeId ? await getOrderRecord(ids.providerChargeId) : undefined);
-
-  if (!existing) {
-    return undefined;
-  }
-
+  paidAt: string | undefined,
+  providerChargeId: string | undefined,
+): OrderRecord {
   const now = new Date().toISOString();
   // PAID and CANCELLED never go back to PENDING/OVERDUE from an out-of-order event.
   // PAID -> CANCELLED (refund) and CANCELLED -> PAID (late payment) are still allowed.
@@ -533,7 +608,7 @@ export async function updateOrderStatus(
 
   const updated: OrderRecord = {
     ...existing,
-    providerChargeId: ids.providerChargeId || existing.providerChargeId,
+    providerChargeId: providerChargeId || existing.providerChargeId,
     status: effectiveStatus,
     paidAt:
       effectiveStatus === 'PAID'
@@ -551,10 +626,27 @@ export async function updateOrderStatus(
     delete updated.paidAfterCancel;
     delete updated.stockIssue;
     delete updated.stockResolvedAt;
+    delete updated.paymentDispute;
   }
 
-  await saveOrderRecord(updated);
   return updated;
+}
+
+/**
+ * Updates an existing durable order's payment status.
+ * Returns undefined if the order is unknown (never invents a synthetic zero-value order).
+ */
+export async function updateOrderStatus(
+  ids: { orderId?: string; providerChargeId?: string },
+  status: PaymentStatus,
+  paidAt?: string,
+): Promise<OrderRecord | undefined> {
+  const change = (existing: OrderRecord): OrderRecord =>
+    withPaymentStatus(existing, status, paidAt, ids.providerChargeId);
+  return (
+    (ids.orderId ? await changeOrder(ids.orderId, change) : undefined) ??
+    (ids.providerChargeId ? await changeOrder(ids.providerChargeId, change) : undefined)
+  );
 }
 
 export async function getIdempotentCheckout(

@@ -3,6 +3,7 @@ import { returnOrderStock } from './orderStock.js';
 import {
   acquireIdempotencyLock,
   getOrderRecord,
+  openDispute,
   patchOrderRecord,
   releaseIdempotencyLock,
   type OrderRecord,
@@ -14,11 +15,15 @@ export type ActionResult =
 
 export const refuse = (status: number, error: string): ActionResult => ({ ok: false, status, error });
 
-/** Marca ou desfaz a retirada. A trava impede que dois aparelhos entreguem o mesmo pedido. */
+/**
+ * Marca ou desfaz a retirada. A trava impede que dois aparelhos entreguem o mesmo pedido.
+ * Com contestação ou estorno parcial em aberto, a entrega exige `despiteDispute`.
+ */
 export async function setDelivered(
   orderId: string,
   delivered: boolean,
   operator: string,
+  despiteDispute = false,
 ): Promise<ActionResult> {
   const lockKey = `deliver:${orderId}`;
   if (!(await acquireIdempotencyLock(lockKey))) {
@@ -33,6 +38,10 @@ export async function setDelivered(
     }
     if (delivered && order.status !== 'PAID') {
       return refuse(409, 'So pedidos pagos podem ser entregues.');
+    }
+    const disputed = delivered && openDispute(order) !== undefined;
+    if (disputed && !despiteDispute) {
+      return refuse(409, 'O pagamento foi contestado ou estornado em parte. Confirme antes de entregar.');
     }
     if (!delivered && !order.deliveredAt) return { ok: true, order };
 
@@ -50,7 +59,9 @@ export async function setDelivered(
       operator,
       action: delivered ? 'ORDER_DELIVERED' : 'DELIVERY_UNDONE',
       protocol: order.protocol,
-      detail: `${units} ${units === 1 ? 'fantasia' : 'fantasias'}`,
+      detail:
+        `${units} ${units === 1 ? 'fantasia' : 'fantasias'}` +
+        (disputed ? ', com pagamento contestado ou estornado em parte' : ''),
     });
     return { ok: true, order: updated };
   } finally {

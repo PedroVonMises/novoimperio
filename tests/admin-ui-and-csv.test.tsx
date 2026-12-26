@@ -9,6 +9,7 @@ import {
   createSampleOrder,
   createSampleOrdersReport,
   jsonResponse,
+  mockAdminApi,
 } from './helpers/adminFixtures';
 
 vi.mock('motion/react', async (importOriginal) => {
@@ -135,6 +136,8 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    window.history.replaceState(null, '', '/admin/');
+    Element.prototype.scrollIntoView = vi.fn();
     class MockIntersectionObserver {
       observe = vi.fn();
       unobserve = vi.fn();
@@ -264,6 +267,9 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
 
     // Dashboard rendered with 4 KPIs, charts, and orders table
     expect(await screen.findByRole('heading', { name: /Pedidos de Fantasias 2027/i })).toBeInTheDocument();
+    expect(await screen.findByText('Maria Helena Santos')).toBeInTheDocument();
+    expect(screen.queryByText('Receita Confirmada')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Resumo' }));
     expect(await screen.findByText('Receita Confirmada')).toBeInTheDocument();
     expect(screen.getByText('Pedidos Ativos / Pagos')).toBeInTheDocument();
     expect(screen.getByText('Fantasias Vendidas')).toBeInTheDocument();
@@ -277,6 +283,12 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     // Never persisted accessKey in localStorage or sessionStorage
     expect(JSON.stringify(localStorage)).not.toContain(secretKey);
     expect(JSON.stringify(sessionStorage)).not.toContain(secretKey);
+
+    // O status escolhido no Resumo abre a lista já filtrada
+    fireEvent.click(screen.getByRole('button', { name: /^Pendente/ }));
+    expect(await screen.findByText('Carlos Eduardo Lima')).toBeInTheDocument();
+    expect(screen.queryByText('Maria Helena Santos')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Limpar filtros/i }));
 
     // CPFs start masked; releasing "Ocultar CPFs" shows them
     expect(screen.getByText('Maria Helena Santos')).toBeInTheDocument();
@@ -446,6 +458,34 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
     expect(calls.filter((call) => call.url.startsWith('/api/admin/orders')).length).toBeGreaterThanOrEqual(2);
   });
 
+  it.each([
+    ['#producao', 'Produção'],
+    ['#endereco-que-nao-existe', 'Pedidos'],
+  ])('abre a tela do endereço %s', async (hash, label) => {
+    window.history.replaceState(null, '', `/admin/${hash}`);
+    mockAdminApi({ '/api/admin/orders': () => jsonResponse(createSampleOrdersReport()) });
+    render(<AdminApp />);
+    expect(await screen.findByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('o menu conta os mesmos pedidos que a tela "Precisa de atenção", mesmo com período escolhido', async () => {
+    const report = createSampleOrdersReport();
+    report.orders[0] = createSampleOrder({ stockIssue: 'SHORTAGE' });
+    mockAdminApi({
+      '/api/admin/orders': (_init, url) =>
+        jsonResponse(url.includes('from=') ? { ...report, orders: [] } : report),
+    });
+    render(<AdminApp />);
+    const link = await screen.findByRole('link', { name: 'Precisa de atenção 2 pedidos' });
+
+    fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-12-25' } });
+    expect(await screen.findByText(/Nenhum pedido/)).toBeInTheDocument();
+    expect(link).toHaveAccessibleName('Precisa de atenção 2 pedidos');
+
+    fireEvent.click(link);
+    expect(await screen.findByText('2 pedidos.')).toBeInTheDocument();
+  });
+
   it('exports the currently filtered and ordered list as PDF', async () => {
     const report = createSampleOrdersReport();
     const downloadSpy = vi
@@ -476,10 +516,6 @@ describe('AdminApp login gate, error states, dashboard & logout flow', () => {
 
     const exportBtn = screen.getByRole('button', { name: /Exportar relatório/i });
     expect(exportBtn).toBeEnabled();
-
-    // "Cancelado" status card is visible in "Por Status do Pedido"
-    const statusGroup = screen.getByRole('group', { name: /Filtrar pedidos por status/i });
-    expect(within(statusGroup).getByText('Cancelado')).toBeInTheDocument();
 
     // Sort by lowest amount first (order2 R$200 before order1 R$380); CPFs are masked by default
     fireEvent.change(screen.getByLabelText('Ordenação'), { target: { value: 'amount_asc' } });

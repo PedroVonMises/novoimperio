@@ -11,6 +11,7 @@ const ACTION_LABEL: Record<AdminAuditAction, string> = {
   STOCK_SETTLED: 'Baixou o estoque do pedido',
   STOCK_RESOLVED: 'Marcou como resolvido o pedido',
   STOCK_ADJUSTED: 'Ajustou o estoque',
+  DISPUTE_RESOLVED: 'Resolveu a contestação ou o estorno do pedido',
 };
 
 export function HistoryView({ onUnauthorized }: { onUnauthorized: (message?: string) => void }) {

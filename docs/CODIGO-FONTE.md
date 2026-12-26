@@ -65,6 +65,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `api/_lib/env.ts` | Leitura de variáveis e detecção de produção. |
 | `api/_lib/http.ts` | Tipos de requisição, cabeçalhos, cookies, comparação segura, origem e erros. |
 | `api/_lib/inventoryStore.ts` | Estoque e retenções, com scripts Lua no Redis e versão em memória. |
+| `api/_lib/paymentDispute.ts` | Contestação no cartão e estorno parcial: marca, remove e resolve no pedido. |
 | `api/_lib/kpiStore.ts` | Eventos, consolidações e cálculo de indicadores. |
 | `api/_lib/magicLink.ts` | Token do link mágico. |
 | `api/_lib/orderStock.ts` | Baixa e devolução de estoque de um pedido, com registro de falhas. |
@@ -172,9 +173,10 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/admin/csvExport.ts` | Exportação CSV com proteção contra fórmulas. |
 | `src/admin/pdfReport.ts` | Relatório em PDF, carregado sob demanda. |
 | `src/admin/hooks/useAdminReport.ts` | Busca os pedidos e os renova a cada 60 segundos. |
+| `src/admin/hooks/useHashView.ts` | Tela aberta, lida do endereço (`/admin/#retirada`). |
 | `src/admin/hooks/useOperationsView.ts` | Busca os dados de Estoque, Visitas, Funil e Histórico. |
 | `src/admin/components/AdminDashboard.tsx` | Estrutura do painel, período, exportações e troca de telas. |
-| `src/admin/components/AdminNav.tsx` | Menu das sete telas. |
+| `src/admin/components/AdminNav.tsx` | Menu das nove telas, com o endereço de cada uma e a contagem de "Precisa de atenção". |
 | `src/admin/components/AdminLoginGate.tsx` | Login com nome e chave, com contagem do bloqueio. |
 | `src/admin/components/AdminOrdersTable.tsx` | Lista de pedidos, 25 por página. |
 | `src/admin/components/AdminOrderFilters.tsx` | Busca e filtros. |
@@ -188,6 +190,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/admin/views/AttentionView.tsx` | Precisa de atenção. |
 | `src/admin/views/ProductionView.tsx` | Produção. |
 | `src/admin/views/PickupView.tsx` | Retirada. |
+| `src/admin/views/SummaryView.tsx` | Resumo: indicadores e gráficos do período. |
 | `src/admin/views/StockView.tsx` | Estoque. |
 | `src/admin/views/FunnelView.tsx` | Funil. |
 | `src/admin/views/VisitsView.tsx` | Calendário de visitas à Quadra. |

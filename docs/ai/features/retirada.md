@@ -22,7 +22,7 @@ summary: Retirada das fantasias no painel - busca, leitura do QR do comprovante,
 Exemplo completo, inclusive com câmera falsa, em `tests/e2e/admin-operations.e2e.ts`.
 
 ```ts
-await page.getByRole('button', { name: 'Retirada' }).click();
+await page.getByRole('link', { name: 'Retirada' }).click();
 await page.getByLabel('Protocolo, nome ou CPF').fill('NI-2027-A1B2');
 await page.getByRole('button', { name: 'Marcar como entregue' }).click();
 ```
@@ -33,3 +33,4 @@ await page.getByRole('button', { name: 'Marcar como entregue' }).click();
 - A câmera exige HTTPS e `Permissions-Policy: camera=(self)`, liberado apenas para `/admin` em `vercel.json`.
 - Pedido já entregue responde 409 com o nome de quem entregou, para dois aparelhos não entregarem duas vezes.
 - A entrega vale para o pedido inteiro.
+- Com contestação ou estorno parcial em aberto, `deliver` responde 409. A tela pede confirmação e envia `deliver_disputed`, e o histórico registra isso.

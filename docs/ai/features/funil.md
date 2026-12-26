@@ -20,7 +20,7 @@ summary: Funil de vendas do painel, com o número de visitas que chegou a cada e
 Exemplo completo em `tests/e2e/admin-operations.e2e.ts`.
 
 ```ts
-await page.getByRole('button', { name: 'Funil', exact: true }).click();
+await page.getByRole('link', { name: 'Funil' }).click();
 ```
 
 ## Gotchas

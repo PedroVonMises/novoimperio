@@ -104,6 +104,12 @@ async function installAdminApiMock(
   return { getDeleteCalls: () => deleteCalls };
 }
 
+/** No celular, exportação e preferências ficam atrás do botão "Opções". */
+async function openOptions(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Opções' });
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 async function measureContrastRatio(page: Page, selector: string): Promise<number> {
   return page.evaluate((sel) => {
     const el = document.querySelector<HTMLElement>(sel);
@@ -215,8 +221,6 @@ test('hardening HTML em /admin/ e fluxo completo de login (401/403/200), filtros
   await page.getByRole('button', { name: /Entrar no Painel/i }).click();
   await expect(page.getByRole('heading', { name: /Pedidos de Fantasias 2027/i })).toBeVisible();
 
-  // KPIs & orders table visible
-  await expect(page.getByText('Receita Confirmada')).toBeVisible();
   await expect(page.getByText('Maria Helena Santos')).toBeVisible();
 
   // CPF começa oculto e só aparece quando a pessoa pede
@@ -234,7 +238,9 @@ test('hardening HTML em /admin/ e fluxo completo de login (401/403/200), filtros
   await expect(firstDetailsBtn).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(/Componente: Mariana Costa/i)).toBeVisible();
 
-  // Filter by status via status card + payment method select
+  // Filter by status via status card (Resumo) + payment method select
+  await page.getByRole('link', { name: 'Resumo' }).click();
+  await expect(page.getByText('Receita Confirmada')).toBeVisible();
   await page.locator('.admin-status-card').filter({ hasText: 'Pago' }).click();
   await expect(page.getByText('Maria Helena Santos')).toBeVisible();
   await expect(page.getByText('Carlos Eduardo Lima')).toBeHidden();
@@ -261,6 +267,8 @@ test('matriz Mode x Control (Light, Dark, Senior, Senior-Light): overflow, alvos
   await installAdminApiMock(page, { startAuthenticated: true });
   await page.goto('/admin/');
   await expect(page.getByRole('heading', { name: /Pedidos de Fantasias 2027/i })).toBeVisible();
+
+  await openOptions(page);
 
   const vp = page.viewportSize();
   const isDesktop = (vp?.width ?? 1440) >= 1024;
@@ -308,27 +316,43 @@ test('matriz Mode x Control (Light, Dark, Senior, Senior-Light): overflow, alvos
     await mode.setup();
 
     // 1. Zero horizontal overflow
-    const overflow = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-    }));
-    expect(
-      overflow.scrollWidth,
-      `Overflow horizontal em ${mode.name} (${vp?.width}px)`,
-    ).toBeLessThanOrEqual(overflow.innerWidth + 1);
-
+    const expectNoOverflow = async (screen: string): Promise<void> => {
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(
+        overflow.scrollWidth,
+        `Overflow horizontal em ${screen}, ${mode.name} (${vp?.width}px)`,
+      ).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    };
     // 2. Touch target sizes (>= 44px normal, >= 56px Senior)
-    for (const sel of ['.admin-senior-btn', '.admin-cpf-toggle', '.admin-details-btn', '.admin-status-card']) {
-      const box = await page.locator(sel).first().boundingBox();
+    const expectTouchTarget = async (sel: string): Promise<void> => {
+      const box = await page.locator(sel).filter({ visible: true }).first().boundingBox();
       expect(box?.height ?? 0, `${sel} height em ${mode.name}`).toBeGreaterThanOrEqual(
         mode.minTargetPx,
       );
+    };
+
+    await page.getByRole('link', { name: 'Resumo' }).click();
+    await expect(page.getByText('Receita Confirmada')).toBeVisible();
+    await expectNoOverflow('Resumo');
+    await expectTouchTarget('.admin-status-card');
+    await expect
+      .poll(() => measureContrastRatio(page, '.admin-kpi-card__value'), { timeout: 2000 })
+      .toBeGreaterThanOrEqual(4.5);
+
+    await page.getByRole('link', { name: 'Pedidos' }).click();
+    await expect(page.locator('.admin-cpf-toggle')).toBeVisible();
+    await expectNoOverflow('Pedidos');
+    for (const sel of ['.admin-senior-btn', '.admin-cpf-toggle', '.admin-details-btn', '.admin-nav__item']) {
+      await expectTouchTarget(sel);
     }
 
     // 3. WCAG AA contrast (>= 4.5:1) on key text & interactive elements (poll so theme transition settles)
     for (const sel of [
       '.admin-header__title',
-      '.admin-kpi-card__value',
+      '.admin-nav__count',
       '.admin-status-chip--paid',
       '.admin-status-chip--pending',
       '.admin-cpf-toggle',
@@ -414,6 +438,28 @@ test('matriz Mode x Control (Light, Dark, Senior, Senior-Light): overflow, alvos
   }
 });
 
+test('a lista aparece na primeira tela, e cada tela tem endereço próprio', async ({ page }) => {
+  await installAdminApiMock(page, { startAuthenticated: true });
+  await page.goto('/admin/');
+  await expect(page.getByText('Maria Helena Santos')).toBeVisible();
+  const list = (await page.locator('#admin-pedidos-tabela').boundingBox())!;
+  expect(list.y).toBeLessThan(page.viewportSize()!.height);
+
+  const current = page.getByRole('navigation', { name: 'Seções do painel' }).locator('[aria-current]');
+  await page.getByRole('link', { name: 'Retirada' }).click();
+  await expect(page).toHaveURL(/#retirada$/);
+  await page.reload();
+  await expect(current).toHaveText('Retirada');
+  await page.goBack();
+  await expect(current).toHaveText('Pedidos');
+
+  await page.getByRole('link', { name: 'Resumo' }).click();
+  await page.getByRole('link', { name: 'Pular para o conteúdo principal' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#admin-conteudo-principal$/);
+  await expect(current).toHaveText('Resumo');
+});
+
 test('pedidos cabem na largura da tela e viram cartões no celular', async ({ page }) => {
   await installAdminApiMock(page, { startAuthenticated: true });
   await page.goto('/admin/');
@@ -447,6 +493,7 @@ test('exporta CSV do que está filtrado, com CPF oculto', async ({ page }) => {
   await expect(page.getByText('Carlos Eduardo Lima')).toBeHidden();
 
   const downloading = page.waitForEvent('download');
+  await openOptions(page);
   await page.getByRole('button', { name: 'Exportar CSV' }).click();
   const stream = await (await downloading).createReadStream();
   let csv = '';
@@ -480,6 +527,7 @@ test('pagamento com data sem hora aparece no mesmo dia na tela e no CSV, com as 
   await expect(page.getByText('22/12/2026', { exact: true })).toBeVisible();
 
   const downloading = page.waitForEvent('download');
+  await openOptions(page);
   await page.getByRole('button', { name: 'Exportar CSV' }).click();
   const stream = await (await downloading).createReadStream();
   let csv = '';

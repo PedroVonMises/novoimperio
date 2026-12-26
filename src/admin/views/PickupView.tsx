@@ -93,17 +93,19 @@ export function PickupView({ orders, onChanged }: PickupViewProps) {
 function PickupCard({ order, onChanged }: { order: AdminOrderDto; onChanged: () => Promise<void> }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
-  const change = async (deliver: boolean): Promise<void> => {
+  const change = async (action: Parameters<typeof setOrderDelivered>[1]): Promise<void> => {
     setSaving(true);
     setError(null);
     try {
-      await setOrderDelivered(order.orderId, deliver);
+      await setOrderDelivered(order.orderId, action);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível salvar. Tente de novo.');
     }
     // Recarrega também no erro: outro aparelho pode ter acabado de entregar.
     await onChanged();
+    setConfirming(false);
     setSaving(false);
   };
 
@@ -140,14 +142,40 @@ function PickupCard({ order, onChanged }: { order: AdminOrderDto; onChanged: () 
             Entregue em <strong>{formatDateTime(order.deliveredAt)}</strong> por{' '}
             <strong>{order.deliveredBy ?? 'Diretoria'}</strong>.
           </p>
-          <ActionButton intent="cancel" size="sm" disabled={saving} onClick={() => void change(false)}>
+          <ActionButton intent="cancel" size="sm" disabled={saving} onClick={() => void change('undo_delivery')}>
             <RotateCcw size={16} aria-hidden="true" />
             <span>{saving ? 'Salvando…' : 'Desfazer entrega'}</span>
           </ActionButton>
         </div>
+      ) : order.status === 'PAID' && confirming ? (
+        <div
+          className="admin-pickup-card__action"
+          role="group"
+          aria-label="Confirmar entrega com pagamento contestado"
+        >
+          <p>
+            O pagamento foi contestado ou estornado em parte. Confira no Asaas antes de entregar.
+          </p>
+          <ActionButton
+            intent="confirm"
+            disabled={saving}
+            onClick={() => void change('deliver_disputed')}
+          >
+            <PackageCheck size={17} aria-hidden="true" />
+            <span>{saving ? 'Salvando…' : 'Entregar mesmo assim'}</span>
+          </ActionButton>
+          <ActionButton intent="cancel" disabled={saving} onClick={() => setConfirming(false)}>
+            <X size={17} aria-hidden="true" />
+            <span>Não entregar agora</span>
+          </ActionButton>
+        </div>
       ) : order.status === 'PAID' ? (
         <div className="admin-pickup-card__action">
-          <ActionButton intent="confirm" disabled={saving} onClick={() => void change(true)}>
+          <ActionButton
+            intent="confirm"
+            disabled={saving}
+            onClick={() => (order.paymentDispute ? setConfirming(true) : void change('deliver'))}
+          >
             <PackageCheck size={17} aria-hidden="true" />
             <span>{saving ? 'Salvando…' : 'Marcar como entregue'}</span>
           </ActionButton>
