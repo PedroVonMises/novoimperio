@@ -16,6 +16,7 @@ import { settlePaidOrderStock } from '../api/_lib/orderStock.js';
 import {
   getOrderRecord,
   listAllOrderRecords,
+  patchOrderRecord,
   resetOrderStoreForTests,
   saveOrderRecord,
   updateOrderStatus,
@@ -207,6 +208,22 @@ for (const mode of ['local', 'redis'] as const) {
       await setStockQuantity('olodum', 'M', 2);
       await settlePaidOrderStock(late);
       expect((await getOrderRecord('TARDE'))?.stockIssue).toBeUndefined();
+    });
+
+    it('pagamento e outra gravação ao mesmo tempo: nenhuma das duas se perde', async () => {
+      for (let round = 0; round < 20; round += 1) {
+        const id = `DISPUTA-${round}`;
+        await saveOrderRecord(order(id));
+        await Promise.all([
+          updateOrderStatus({ orderId: id }, 'PAID', '2026-12-22'),
+          patchOrderRecord(id, { stockIssue: 'SHORTAGE' }),
+        ]);
+        expect(await getOrderRecord(id), id).toMatchObject({
+          status: 'PAID',
+          paidAt: '2026-12-22',
+          stockIssue: 'SHORTAGE',
+        });
+      }
     });
   });
 }

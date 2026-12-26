@@ -16,6 +16,7 @@ import {
   releaseIdempotencyLock,
   resetOrderStoreForTests,
   saveOrderRecord,
+  updateOrderStatus,
   type OrderRecord,
 } from '../api/_lib/orderStore.js';
 import { readWindowKpiData, resetKpiStoreForTests } from '../api/_lib/kpiStore.js';
@@ -562,6 +563,74 @@ describe('checkout create, status, and webhook security', () => {
     expect((await getOrderRecord(capturedOrderId))?.status).toBe('CANCELLED');
     const afterStock = await checkStock('olodum', 'G', 1);
     expect(afterStock.available).toBe(beforeStock.available);
+  });
+
+  describe('gravação depois da cobrança', () => {
+    const buy = { items: [{ alaId: 'olodum', size: 'M', quantity: 1 }], paymentMethod: 'PIX', buyer: VALID_BUYER };
+
+    /** Asaas e Redis simulados; `onCharge` roda no instante em que a cobrança é criada. */
+    function mockServices(onCharge: (orderId: string) => void | Promise<void>) {
+      const redis = createFakeRedis();
+      const charges: string[] = [];
+      process.env.UPSTASH_REDIS_REST_URL = 'https://fake-redis.local';
+      process.env.UPSTASH_REDIS_REST_TOKEN = 'token';
+      globalThis.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+        const target = String(url);
+        if (target.startsWith('https://fake-redis.local')) return redis.fetch(target, init);
+        if (target.includes('/customers?')) return Response.json({ data: [{ id: 'cus_1' }] });
+        if (target.includes('/pixQrCode')) return Response.json({ payload: 'PIX', encodedImage: 'QR' });
+        const { externalReference } = JSON.parse(String(init?.body)) as { externalReference: string };
+        charges.push(externalReference);
+        await onCharge(externalReference);
+        return Response.json({ id: 'pay_1', status: 'PENDING' });
+      }) as unknown as typeof fetch;
+      return { redis, charges };
+    }
+
+    it('Redis fora do ar logo após a cobrança: entrega o Pix e o aviso completa o pedido', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(console, 'info').mockImplementation(() => {});
+      const services = mockServices(() => services.redis.failWhen(() => true));
+
+      const res = createMockRes();
+      await checkoutCreateHandler({ method: 'POST', headers: {}, body: buy }, res);
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toMatchObject({ providerChargeId: 'pay_1', pixPayload: 'PIX' });
+      expect(services.charges).toHaveLength(1);
+
+      services.redis.failWhen(null);
+      const [orderId] = services.charges;
+      const webhookRes = createMockRes();
+      await webhookPaymentHandler(
+        {
+          method: 'POST',
+          headers: { 'asaas-access-token': 'secret_webhook_token_123' },
+          body: {
+            event: 'PAYMENT_RECEIVED',
+            payment: { id: 'pay_1', externalReference: orderId, status: 'RECEIVED' },
+          },
+        },
+        webhookRes,
+      );
+      expect(webhookRes.statusCode).toBe(200);
+      expect(await getOrderRecord(orderId)).toMatchObject({
+        status: 'PAID',
+        providerChargeId: 'pay_1',
+      });
+    });
+
+    it('pagamento avisado antes da segunda gravação não volta a pendente', async () => {
+      const services = mockServices(async (orderId) => {
+        await updateOrderStatus({ orderId, providerChargeId: 'pay_1' }, 'PAID', '2026-12-26');
+      });
+      const res = createMockRes();
+      await checkoutCreateHandler({ method: 'POST', headers: {}, body: buy }, res);
+      expect(res.statusCode).toBe(200);
+      expect(await getOrderRecord(services.charges[0])).toMatchObject({
+        status: 'PAID',
+        paidAt: '2026-12-26',
+      });
+    });
   });
 
   it('deduplica via fingerprint do comprador/payload sem header e retorna 409 em conflito de payload', async () => {
