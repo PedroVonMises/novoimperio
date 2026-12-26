@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import '@testing-library/jest-dom';
 import { AdminApp } from '../src/admin/AdminApp';
 import { buildOrdersCsv, sanitizeCsvCell } from '../src/admin/csvExport';
+import { formatDateTime } from '../src/admin/format';
 import * as pdfReportModule from '../src/admin/pdfReport';
 import {
   createSampleOrder,
@@ -99,6 +100,32 @@ describe('pdfReport model generation', () => {
     });
     expect(modelUnmasked.rows[0]?.cpfCell).toBe('111.444.777-35');
     expect(modelUnmasked.rows[1]?.cpfCell).toBe('529.982.247-25');
+  });
+});
+
+describe('data do pagamento e parcelas em todas as saídas', () => {
+  const order = createSampleOrder({
+    method: 'CREDIT_CARD',
+    installments: 3,
+    paidAt: '2026-12-22',
+  });
+
+  it('data sem hora aparece como o mesmo dia na tela, no PDF e no CSV', () => {
+    expect(formatDateTime('2026-12-22')).toBe('22/12/2026');
+    expect(formatDateTime('2026-12-22T15:35:00.000Z')).toMatch(/^22\/12\/2026,? 12:35$/);
+
+    const pdf = pdfReportModule.buildPdfReportModel([order], { maskCpf: true });
+    expect(pdf.rows[0]?.dateCell).toMatch(/Pago: 22\/12\/2026$/);
+    expect(buildOrdersCsv([order], { maskCpf: true })).toContain(';22/12/2026;');
+  });
+
+  it('parcelas aparecem no PDF e no CSV; pedido antigo continua como Cartão', () => {
+    const pdf = pdfReportModule.buildPdfReportModel([order], { maskCpf: true });
+    expect(pdf.rows[0]?.paymentCell).toContain('Cartão 3x');
+    expect(buildOrdersCsv([order], { maskCpf: true })).toContain(';Cartão 3x;');
+    expect(
+      buildOrdersCsv([createSampleOrder({ method: 'CREDIT_CARD' })], { maskCpf: true }),
+    ).toContain(';Cartão;');
   });
 });
 

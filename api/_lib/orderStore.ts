@@ -28,6 +28,8 @@ export interface OrderRecord {
   provider: 'asaas' | 'infinitepay';
   providerChargeId: string;
   method: PaymentMethod;
+  /** Só em pedidos no cartão. Pedidos antigos não têm o campo. */
+  installments?: number;
   status: PaymentStatus;
   amountBrl: number;
   subtotalBrl?: number;

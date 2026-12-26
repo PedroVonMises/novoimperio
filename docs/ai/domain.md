@@ -12,7 +12,7 @@ Grupo do desfile cuja fantasia é vendida. Preço, tamanhos e cota ficam só em 
 - `amigos-do-imperio` a R$ 180, também em PP e P, fora da vitrine. A venda por link mágico está pausada desde 23/12/2026 (veja `decisions.md`).
 - `funk` (Ala 16) tem cota zero e aparece como esgotada.
 - Máximo de 10 fantasias por pedido (`MAX_COSTUMES_PER_ORDER`).
-- Promoção de Natal encerrada (`CHRISTMAS_PROMO` em `shared/costumeCatalog.ts`): de `24/12/2026 23:59` até `25/12/2026 23:59:59` (`-03:00`), todas as fantasias custaram R$ 100. O código continua no site, sem efeito. Pedidos desse período valem R$ 100 por unidade.
+- Pedidos feitos entre `24/12/2026 23:59` e `25/12/2026 23:59:59` (`-03:00`) valem R$ 100 por unidade, por uma promoção de Natal já encerrada e removida do código.
 
 O servidor recalcula o preço; valor enviado pelo navegador nunca é usado.
 
@@ -34,6 +34,15 @@ Formas de pagamento: `PIX` e `CREDIT_CARD` (até 3 parcelas). Qualquer outra rec
 `PAID` e `CANCELLED` ignoram avisos de vencido ou pendente que cheguem depois. Um cancelado só volta a `PAID` se a consulta ao Asaas confirmar o pagamento.
 
 O painel não cancela pedido `PAID`: responde 409, e o estorno é feito antes no provedor.
+
+## Datas e receita no painel
+
+O Asaas informa só o dia do pagamento (`2026-12-22`), sem hora. Tela, PDF e CSV mostram esse dia sem converter fuso, por `formatDateTime` em `src/admin/format.ts`.
+
+- **Vendas por dia:** pedido `PAID` conta no dia do pagamento; os demais contam no dia do pedido.
+- **Período de apuração:** filtra pedidos e cartões de resumo pela data do pedido, e o gráfico diário pela data da regra acima. Os totais podem diferir quando o pagamento cai fora do período do pedido.
+- **Ticket médio:** só pedidos `PAID`.
+- **Parcelas:** `installments` existe só em pedidos no cartão. Pedidos antigos não têm o campo e aparecem como "Cartão".
 
 ## Retenção de estoque
 

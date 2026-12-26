@@ -11,7 +11,7 @@ import {
   encryptCpfForStorage,
   resetAdminAuthStateForTests,
 } from '../api/_lib/adminAuth.js';
-import type { AdminOrdersResponseDto } from '../api/_lib/adminOrders.js';
+import { buildAdminOrdersReport, type AdminOrdersResponseDto } from '../api/_lib/adminOrders.js';
 import type { ServerlessRes } from '../api/_lib/http.js';
 import {
   initializeInventoryFromCatalog,
@@ -598,6 +598,7 @@ describe('admin security, session revocation, PII encryption & orders reports', 
               alaId: 'migrantes-da-esperanca',
               size: 'M',
               paymentMethod: method,
+              installments: 3,
               buyer: VALID_BUYER,
             },
           },
@@ -615,6 +616,7 @@ describe('admin security, session revocation, PII encryption & orders reports', 
 
         // Stored record has AES-256-GCM enc:v1: ciphertext
         const stored = await getOrderRecord(orderId);
+        expect(stored?.installments).toBe(method === 'CREDIT_CARD' ? 3 : undefined);
         expect(stored?.buyer?.cpf).toMatch(/^enc:v1:[^:]+:[^:]+:[^:]+$/);
         expect(stored?.buyer?.cpf).not.toContain(VALID_BUYER.cpf);
         expect(decryptCpfFromStorage(stored?.buyer?.cpf)).toBe(VALID_BUYER.cpf);
@@ -797,7 +799,7 @@ describe('admin security, session revocation, PII encryption & orders reports', 
       expect(report.summary.confirmedRevenueBrl).toBe(380);
       expect(report.summary.pendingRevenueBrl).toBe(600);
       expect(report.summary.totalCostumesActive).toBe(5);
-      expect(report.summary.averageTicketBrl).toBe(245); // (380+200+400)/4
+      expect(report.summary.averageTicketBrl).toBe(380); // só o pedido pago
       expect(report.summary.couponsUsedCount).toBe(1);
       expect(report.summary.totalDiscountBrl).toBe(20);
 
@@ -858,6 +860,85 @@ describe('admin security, session revocation, PII encryption & orders reports', 
         sortedDescRes,
       );
       expect((sortedDescRes.body as AdminOrdersResponseDto).orders[0]?.orderId).toBe('ORD-1');
+    });
+
+    it('pedido antigo mantém no painel o preço cobrado, mesmo diferente do catálogo atual', async () => {
+      await saveOrderRecord(
+        makeOrder({
+          orderId: 'PROMO',
+          protocol: 'NI-PROMO',
+          amountBrl: 100,
+          items: [
+            {
+              alaId: 'olodum',
+              code: 'ALA 13',
+              title: 'Olodum',
+              size: 'M',
+              quantity: 1,
+              unitPriceBrl: 100,
+              subtotalBrl: 100,
+            },
+          ],
+        }),
+      );
+      const report = await buildAdminOrdersReport();
+      expect(report.orders[0]?.amountBrl).toBe(100);
+      expect(report.orders[0]?.items[0]?.unitPriceBrl).toBe(100);
+      expect(report.summary.confirmedRevenueBrl).toBe(100);
+    });
+
+    it('ticket médio usa só pedidos pagos', async () => {
+      for (const id of ['A', 'B', 'C']) {
+        await saveOrderRecord(makeOrder({ orderId: `PAGO-${id}`, protocol: `NI-PAGO-${id}` }));
+      }
+      await saveOrderRecord(
+        makeOrder({ orderId: 'PEND', protocol: 'NI-PEND', status: 'PENDING', amountBrl: 800 }),
+      );
+      expect((await buildAdminOrdersReport()).summary.averageTicketBrl).toBe(200);
+    });
+
+    it('vendas por dia: pago conta no dia do pagamento e pendente no dia do pedido, dentro do período', async () => {
+      // Data sem hora, como o Asaas informa
+      await saveOrderRecord(
+        makeOrder({
+          orderId: 'PAGO-DEPOIS',
+          protocol: 'NI-1',
+          createdAt: '2026-12-20T15:00:00.000Z',
+          paidAt: '2026-12-22',
+        }),
+      );
+      await saveOrderRecord(
+        makeOrder({
+          orderId: 'PENDENTE',
+          protocol: 'NI-2',
+          status: 'PENDING',
+          amountBrl: 180,
+          createdAt: '2026-12-20T15:00:00.000Z',
+        }),
+      );
+      await saveOrderRecord(
+        makeOrder({
+          orderId: 'PAGO-SEM-DATA',
+          protocol: 'NI-3',
+          amountBrl: 100,
+          createdAt: '2026-12-21T15:00:00.000Z',
+        }),
+      );
+
+      const days = (sales: AdminOrdersResponseDto['dailySales']) =>
+        sales.map((d) => [d.date, d.orderCount, d.confirmedRevenueBrl, d.pendingRevenueBrl]);
+
+      expect(days((await buildAdminOrdersReport()).dailySales)).toEqual([
+        ['2026-12-20', 1, 0, 180],
+        ['2026-12-21', 1, 100, 0],
+        ['2026-12-22', 1, 200, 0],
+      ]);
+      expect(
+        days((await buildAdminOrdersReport({ from: '2026-12-22', to: '2026-12-22' })).dailySales),
+      ).toEqual([['2026-12-22', 1, 200, 0]]);
+      expect(
+        days((await buildAdminOrdersReport({ from: '2026-12-20', to: '2026-12-20' })).dailySales),
+      ).toEqual([['2026-12-20', 1, 0, 180]]);
     });
 
     it('uses Redis ZADD/ZREVRANGE plus SCAN/MGET fallback to list both indexed and legacy pre-index orders', async () => {

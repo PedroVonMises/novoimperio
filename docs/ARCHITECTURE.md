@@ -178,7 +178,7 @@ Medidas locais de 26/12/2026:
 
 | Medida | Resultado | Comando |
 |---|---|---|
-| Testes Vitest | 265 em 32 arquivos | `npm test` |
+| Testes Vitest | 264 em 31 arquivos | `npm test` |
 | Testes de navegador | 93 | `npx playwright test` |
 | Primeiro conteúdo (FCP), mediana de 3 | 1.056 ms | `npm run perf` |
 | Maior conteúdo (LCP), mediana de 3 | 2.644 ms | `npm run perf` |

@@ -38,6 +38,7 @@ export interface AdminOrderDto {
   provider: AdminOrderProvider;
   providerChargeId: string;
   method: AdminPaymentMethod;
+  installments?: number;
   status: AdminOrderStatus;
   amountBrl: number;
   subtotalBrl: number;

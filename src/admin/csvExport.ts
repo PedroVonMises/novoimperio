@@ -1,4 +1,4 @@
-import { METHOD_LABEL, STATUS_LABEL } from './format';
+import { formatDateTime, formatPaymentMethod, STATUS_LABEL } from './format';
 import type { AdminOrderDto } from './types';
 
 export interface CsvExportOptions {
@@ -20,17 +20,6 @@ export function sanitizeCsvCell(value: string | number | undefined | null): stri
     return `"${escaped}"`;
   }
   return escaped;
-}
-
-function formatIsoToBrDateTime(iso: string | undefined): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  }).format(date);
 }
 
 function formatMoneyCsv(value: number): string {
@@ -87,9 +76,9 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
     rows.push([
       order.protocol,
       order.orderId,
-      formatIsoToBrDateTime(order.createdAt),
+      formatDateTime(order.createdAt),
       STATUS_LABEL[order.status],
-      METHOD_LABEL[order.method],
+      formatPaymentMethod(order.method, order.installments),
       order.provider,
       order.buyer.name,
       cpfValue,
@@ -102,8 +91,8 @@ export function buildOrdersCsv(orders: readonly AdminOrderDto[], options: CsvExp
       formatMoneyCsv(order.amountBrl),
       order.couponCode ?? '',
       order.referralCode ?? '',
-      formatIsoToBrDateTime(order.paidAt),
-      formatIsoToBrDateTime(order.deliveredAt),
+      order.paidAt ? formatDateTime(order.paidAt) : '',
+      order.deliveredAt ? formatDateTime(order.deliveredAt) : '',
       order.deliveredBy ?? '',
     ]);
   }

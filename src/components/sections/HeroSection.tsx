@@ -1,20 +1,15 @@
 import { ArrowDownRight } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
 import { ActionButton } from '../ui/ActionButton';
-import { ChristmasPromoBanner } from '../ui/ChristmasPromoBanner';
 import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
-import { useChristmasPromo, type ChristmasPromoState } from '../../hooks/useChristmasPromo';
 import '../../styles/alas-social.css';
 
 interface HeroSectionProps {
   onScrollToFantasias: () => void;
-  christmasPromo?: ChristmasPromoState;
 }
 
-export function HeroSection({ onScrollToFantasias, christmasPromo }: HeroSectionProps) {
+export function HeroSection({ onScrollToFantasias }: HeroSectionProps) {
   const shouldReduceMotion = useReducedMotion();
-  const internalPromo = useChristmasPromo();
-  const activePromo = christmasPromo ?? internalPromo;
 
   const enterProps = (delay: number) =>
     shouldReduceMotion
@@ -70,16 +65,6 @@ export function HeroSection({ onScrollToFantasias, christmasPromo }: HeroSection
               <ArrowDownRight size={17} aria-hidden="true" />
             </a>
           </m.div>
-
-          {activePromo.isVisible && (
-            <m.div {...enterProps(0.28)}>
-              <ChristmasPromoBanner
-                promo={activePromo}
-                variant="hero"
-                onAction={onScrollToFantasias}
-              />
-            </m.div>
-          )}
         </div>
 
         <m.dl className="hero__facts" {...enterProps(0.3)}>

@@ -1149,6 +1149,10 @@ html[data-senior-light='true'] .admin-shell {
   white-space: nowrap;
 }
 
+.admin-method-badge > svg {
+  flex-shrink: 0;
+}
+
 .admin-items-summary {
   display: flex;
   flex-direction: column;

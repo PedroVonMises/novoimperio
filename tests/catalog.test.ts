@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatOrderDescription,
   generateProtocol,
@@ -19,6 +19,22 @@ import {
 import { ALAS_2027, ALL_ALAS_2027 } from '../src/data/alas';
 
 describe('shared catalog & cart resolution', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['2026-12-25T12:00:00-03:00', '2026-12-26T12:00:00-03:00'])(
+    'toda ala numerada custa R$ 200 no servidor em %s',
+    (now) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(now));
+      const numbered = ALAS_2027.filter((ala) => isNumberedAla(ala.id));
+      expect(numbered).toHaveLength(11);
+      for (const ala of numbered) {
+        const result = resolveCheckoutCart({ alaId: ala.id, size: 'M', quantity: 1 });
+        expect(result.ok && result.cart.amountBrl, ala.id).toBe(200);
+      }
+    },
+  );
+
   it('keeps frontend ALAS_2027 prices strictly in sync with SERVER_ALA_CATALOG', () => {
     for (const ala of ALAS_2027) {
       const serverEntry = SERVER_ALA_CATALOG[ala.id];

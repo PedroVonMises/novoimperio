@@ -25,7 +25,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 
 | Arquivo | O que faz |
 |---|---|
-| `shared/costumeCatalog.ts` | Preços, tamanhos, cotas, cupons, limite por pedido, promoção de Natal e regras de ala ativa ou por link mágico. |
+| `shared/costumeCatalog.ts` | Preços, tamanhos, cotas, cupons, limite por pedido e regras de ala ativa ou por link mágico. |
 | `shared/orderFilters.ts` | Busca, filtro e ordenação de pedidos. |
 
 ## `lib/`
@@ -122,7 +122,6 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/components/ui/ActionButton.tsx` | Botão com as intenções de cor do contrato visual. |
 | `src/components/ui/BackToTopFloat.tsx` | Botão de voltar ao topo. |
 | `src/components/ui/BrandCrest.tsx` | Logotipo. |
-| `src/components/ui/ChristmasPromoBanner.tsx` | Aviso da promoção de Natal, encerrada em 25/12/2026. |
 | `src/components/ui/LoadingSkeleton.tsx` | Esqueleto de carregamento. |
 | `src/components/ui/MotionPrimitives.tsx` | Animações de entrada, barra de rolagem e faixa festiva. |
 | `src/components/ui/PavilionStar.tsx` | Estrela do pavilhão. |
@@ -139,7 +138,6 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 |---|---|
 | `src/hooks/useCostumeCheckout.ts` | Todo o estado da compra: carrinho, dados, cupom, cobrança, espera e recuperação. |
 | `src/hooks/useLiveCatalogStock.ts` | Quantidade ao vivo aplicada às alas. |
-| `src/hooks/useChristmasPromo.ts` | Fase e contador da promoção de Natal. |
 | `src/hooks/useDialogFocusTrap.ts` | Mantém o foco dentro da janela aberta e fecha com Esc. |
 | `src/hooks/useSeniorMode.ts` | Modo Sênior e fundo claro de alto contraste. |
 | `src/hooks/useThemeMode.tsx` | Tema claro ou escuro. |
@@ -207,7 +205,6 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/styles/history-stars.css` | Estrelas da história. |
 | `src/styles/marquee.css` | Faixa festiva. |
 | `src/styles/back-to-top.css` | Botão de voltar ao topo. |
-| `src/styles/christmas-promo.css` | Promoção de Natal. |
 | `src/styles/skeleton.css` | Carregamento. |
 | `src/styles/admin.css` | Painel. |
 
@@ -231,7 +228,6 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `tests/catalog-stock-sync.test.ts` | Estoque igual na loja e no painel |
 | `tests/redisAndRatelimit.test.ts` | Cliente do Redis e limites |
 | `tests/no-cash-payment.test.ts` | Impede a volta do pagamento em dinheiro |
-| `tests/christmasPromo.test.tsx` | Promoção de Natal |
 | `tests/analytics-and-kpi.test.ts` | Funil e indicadores |
 | `tests/admin-security-and-orders.test.ts` | Sessão, cifra e relatório |
 | `tests/admin-cancel-order.test.ts` | Cancelamento |

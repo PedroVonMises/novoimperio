@@ -231,7 +231,7 @@ export function AdminSalesCharts({
               <h2 className="admin-panel__title">Evolução Diária de Vendas</h2>
             </div>
             <p className="admin-muted">
-              Receita diária de fantasias (fuso de Vitória/Brasília) separada por confirmação.
+              Valor confirmado no dia do pagamento e valor pendente no dia do pedido.
             </p>
           </div>
           <div className="admin-chart-legend" aria-label="Legenda do gráfico diário">

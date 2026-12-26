@@ -499,7 +499,7 @@ export function AdminDashboard({
                 </div>
                 <p className="admin-kpi-card__value">{formatBrl(summary.averageTicketBrl)}</p>
                 <p className="admin-kpi-card__sub">
-                  Taxa de confirmação:{' '}
+                  Média por pedido pago · Taxa de confirmação:{' '}
                   <strong>{summary.conversionPaidRate.toFixed(1).replace('.', ',')}%</strong>
                 </p>
                 <p className="admin-kpi-card__meta">
