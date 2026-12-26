@@ -122,7 +122,7 @@ export function AdminCancelledOrders({
                     </td>
                     <td role="cell" data-label="CPF" className="admin-mono admin-nowrap">{displayCpf}</td>
                     <td role="cell" data-label="Pagamento">
-                      <AdminMethodBadge method={order.method} />
+                      <AdminMethodBadge method={order.method} installments={order.installments} />
                     </td>
                     <td role="cell" data-label="Status">
                       <span className="admin-status-chip admin-status-chip--cancelled">

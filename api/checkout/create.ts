@@ -277,6 +277,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       provider: provider.name,
       providerChargeId: '',
       method,
+      ...(method === 'CREDIT_CARD' ? { installments } : {}),
       status: 'PENDING' as const,
       amountBrl,
       subtotalBrl,

@@ -40,6 +40,7 @@ export interface AdminOrderDto {
   provider: 'asaas' | 'infinitepay';
   providerChargeId: string;
   method: PaymentMethod;
+  installments?: number;
   status: PaymentStatus;
   amountBrl: number;
   subtotalBrl: number;
@@ -184,6 +185,8 @@ function roundPercent(value: number): number {
 }
 
 export function toSaoPauloDateKey(isoTimestamp: string): string {
+  // O Asaas informa só o dia, já no fuso do Brasil. Converter mudaria para a véspera.
+  if (ISO_DATE_RE.test(isoTimestamp)) return isoTimestamp;
   const parsed = Date.parse(isoTimestamp);
   if (!Number.isFinite(parsed)) {
     return ISO_DATE_RE.test(isoTimestamp.slice(0, 10)) ? isoTimestamp.slice(0, 10) : '';
@@ -245,6 +248,7 @@ export function serializeOrderRecord(record: OrderRecord): AdminOrderDto {
     provider: record.provider,
     providerChargeId: record.providerChargeId,
     method: record.method,
+    ...(record.installments ? { installments: record.installments } : {}),
     status: record.status,
     amountBrl,
     subtotalBrl,
@@ -275,6 +279,58 @@ function parseSort(raw: string | undefined): OrdersSort {
   return 'newest';
 }
 
+function filterByPeriod(
+  orders: AdminOrderDto[],
+  filters: AdminOrdersFilters,
+  dateKeyOf: (order: AdminOrderDto) => string,
+): AdminOrderDto[] {
+  const from = filters.from?.trim();
+  const to = filters.to?.trim();
+  const fromFilter = from && ISO_DATE_RE.test(from) ? from : undefined;
+  const toFilter = to && ISO_DATE_RE.test(to) ? to : undefined;
+  if (!fromFilter && !toFilter) return orders;
+  return orders.filter((order) => {
+    const dateKey = dateKeyOf(order);
+    if (!dateKey) return false;
+    return (!fromFilter || dateKey >= fromFilter) && (!toFilter || dateKey <= toFilter);
+  });
+}
+
+/** Dia em que o pedido entra em "vendas por dia": o do pagamento, ou o da criação se não foi pago. */
+function saleDateKey(order: AdminOrderDto): string {
+  return toSaoPauloDateKey(
+    order.status === 'PAID' ? (order.paidAt ?? order.createdAt) : order.createdAt,
+  );
+}
+
+function buildDailySales(orders: readonly AdminOrderDto[]): AdminDailySaleDto[] {
+  const days = new Map<string, AdminDailySaleDto>();
+  for (const order of orders) {
+    const date = saleDateKey(order);
+    if (!date) continue;
+    let day = days.get(date);
+    if (!day) {
+      day = {
+        date,
+        orderCount: 0,
+        costumeCount: 0,
+        confirmedRevenueBrl: 0,
+        pendingRevenueBrl: 0,
+      };
+      days.set(date, day);
+    }
+    day.orderCount += 1;
+    day.costumeCount += order.totalQuantity;
+    if (order.status === 'PAID') {
+      day.confirmedRevenueBrl = roundMoney(day.confirmedRevenueBrl + order.amountBrl);
+    } else {
+      day.pendingRevenueBrl = roundMoney(day.pendingRevenueBrl + order.amountBrl);
+    }
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Filtros da tabela, sem o período, que depende da data usada em cada parte do relatório. */
 function applyFilters(orders: AdminOrderDto[], filters: AdminOrdersFilters): AdminOrderDto[] {
   const statusUpper = filters.status?.trim().toUpperCase();
   const statusFilter =
@@ -295,22 +351,7 @@ function applyFilters(orders: AdminOrderDto[], filters: AdminOrdersFilters): Adm
   const alaIdRaw = filters.alaId?.trim();
   const alaIdFilter = alaIdRaw && alaIdRaw.toUpperCase() !== 'ALL' ? alaIdRaw : undefined;
 
-  const fromFilter =
-    filters.from && ISO_DATE_RE.test(filters.from.trim()) ? filters.from.trim() : undefined;
-  const toFilter =
-    filters.to && ISO_DATE_RE.test(filters.to.trim()) ? filters.to.trim() : undefined;
-
-  const inPeriod = orders.filter((order) => {
-    if (fromFilter || toFilter) {
-      const dateKey = toSaoPauloDateKey(order.createdAt);
-      if (!dateKey) return false;
-      if (fromFilter && dateKey < fromFilter) return false;
-      if (toFilter && dateKey > toFilter) return false;
-    }
-    return true;
-  });
-
-  return filterAndSortOrders(inPeriod, {
+  return filterAndSortOrders(orders, {
     status: statusFilter,
     method: methodFilter,
     alaId: alaIdFilter,
@@ -328,7 +369,10 @@ export async function buildAdminOrdersReport(
   ]);
 
   const allOrders = rawOrders.map(serializeOrderRecord);
-  const filteredOrders = applyFilters(allOrders, filters);
+  const matchingOrders = applyFilters(allOrders, filters);
+  const filteredOrders = filterByPeriod(matchingOrders, filters, (order) =>
+    toSaoPauloDateKey(order.createdAt),
+  );
   const analyzableOrders = filteredOrders.filter((order) => order.status !== 'CANCELLED');
   const cancelledOrders = filteredOrders.filter((order) => order.status === 'CANCELLED');
 
@@ -413,9 +457,6 @@ export async function buildAdminOrdersReport(
     });
   }
 
-  // Daily sales accumulators (America/Sao_Paulo, active orders)
-  const dailyBuckets = new Map<string, AdminDailySaleDto>();
-
   for (const order of analyzableOrders) {
     const statusBucket = statusBuckets.get(order.status);
     if (statusBucket) {
@@ -459,28 +500,6 @@ export async function buildAdminOrdersReport(
       methodBucket.totalRevenueBrl = roundMoney(
         methodBucket.confirmedRevenueBrl + methodBucket.expectedRevenueBrl,
       );
-    }
-
-    const dateKey = toSaoPauloDateKey(order.createdAt);
-    if (dateKey) {
-      let day = dailyBuckets.get(dateKey);
-      if (!day) {
-        day = {
-          date: dateKey,
-          orderCount: 0,
-          costumeCount: 0,
-          confirmedRevenueBrl: 0,
-          pendingRevenueBrl: 0,
-        };
-        dailyBuckets.set(dateKey, day);
-      }
-      day.orderCount += 1;
-      day.costumeCount += order.totalQuantity;
-      if (order.status === 'PAID') {
-        day.confirmedRevenueBrl = roundMoney(day.confirmedRevenueBrl + order.amountBrl);
-      } else {
-        day.pendingRevenueBrl = roundMoney(day.pendingRevenueBrl + order.amountBrl);
-      }
     }
 
     // Proportional net item revenue ratio when a fixed coupon discount is applied
@@ -527,7 +546,7 @@ export async function buildAdminOrdersReport(
   const activeOrders = paidOrders + pendingOrders + overdueOrders;
   const totalCostumesActive = paidCostumes + pendingCostumes;
   const activeRevenueTotal = roundMoney(confirmedRevenueBrl + pendingRevenueBrl);
-  const averageTicketBrl = activeOrders > 0 ? roundMoney(activeRevenueTotal / activeOrders) : 0;
+  const averageTicketBrl = paidOrders > 0 ? roundMoney(confirmedRevenueBrl / paidOrders) : 0;
   const conversionPaidRate =
     analyzableOrders.length > 0 ? roundPercent((paidOrders / analyzableOrders.length) * 100) : 0;
 
@@ -549,7 +568,11 @@ export async function buildAdminOrdersReport(
         : 0,
   }));
 
-  const dailySales = [...dailyBuckets.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const dailySales = buildDailySales(
+    filterByPeriod(matchingOrders, filters, saleDateKey).filter(
+      (order) => order.status !== 'CANCELLED',
+    ),
+  );
 
   return {
     generatedAt: new Date().toISOString(),

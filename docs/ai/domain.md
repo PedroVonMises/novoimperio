@@ -35,6 +35,15 @@ Formas de pagamento: `PIX` e `CREDIT_CARD` (até 3 parcelas). Qualquer outra rec
 
 O painel não cancela pedido `PAID`: responde 409, e o estorno é feito antes no provedor.
 
+## Datas e receita no painel
+
+O Asaas informa só o dia do pagamento (`2026-12-22`), sem hora. Tela, PDF e CSV mostram esse dia sem converter fuso, por `formatDateTime` em `src/admin/format.ts`.
+
+- **Vendas por dia:** pedido `PAID` conta no dia do pagamento; os demais contam no dia do pedido.
+- **Período de apuração:** filtra pedidos e cartões de resumo pela data do pedido, e o gráfico diário pela data da regra acima. Os totais podem diferir quando o pagamento cai fora do período do pedido.
+- **Ticket médio:** só pedidos `PAID`.
+- **Parcelas:** `installments` existe só em pedidos no cartão. Pedidos antigos não têm o campo e aparecem como "Cartão".
+
 ## Retenção de estoque
 
 `reservationId` é a retenção temporária das unidades durante o pagamento. Não é forma de pagamento. Vive em `api/_lib/inventoryStore.ts`:

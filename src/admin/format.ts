@@ -29,8 +29,19 @@ export function formatBrl(value: number): string {
   return BRL.format(Number.isFinite(value) ? value : 0);
 }
 
+/** Forma de pagamento com parcelas. Pedidos antigos não guardavam as parcelas. */
+export function formatPaymentMethod(method: AdminPaymentMethod, installments?: number): string {
+  const label = METHOD_LABEL[method];
+  return method === 'CREDIT_CARD' && installments ? `${label} ${installments}x` : label;
+}
+
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 export function formatDateTime(iso: string | undefined): string {
   if (!iso) return '—';
+  // O Asaas informa só o dia do pagamento. Passar por Date mostraria a véspera às 21:00.
+  const dateOnly = DATE_ONLY_RE.exec(iso);
+  if (dateOnly) return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1]}`;
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : DATE_TIME.format(date);
 }

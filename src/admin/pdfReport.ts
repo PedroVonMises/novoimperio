@@ -1,3 +1,4 @@
+import { formatDateTime, formatPaymentMethod } from './format';
 import type {
   AdminOrderDto,
   AdminOrdersSort,
@@ -124,17 +125,6 @@ function formatBrl(value: number): string {
   return BRL_FORMATTER.format(Number.isFinite(value) ? value : 0).replace(/\u00A0/g, ' ');
 }
 
-function formatIsoToBrDateTime(iso: string | undefined): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  }).format(date);
-}
-
 function formatDateOnlyBr(isoDate: string | undefined): string {
   if (!isoDate) return '';
   const parts = isoDate.split('-');
@@ -194,9 +184,9 @@ function formatProtocolCell(order: AdminOrderDto): string {
 }
 
 function formatDateCell(order: AdminOrderDto): string {
-  const lines = [formatIsoToBrDateTime(order.createdAt)];
+  const lines = [formatDateTime(order.createdAt)];
   if (order.paidAt) {
-    lines.push(`Pago: ${formatIsoToBrDateTime(order.paidAt)}`);
+    lines.push(`Pago: ${formatDateTime(order.paidAt)}`);
   }
   return lines.join('\n');
 }
@@ -258,7 +248,7 @@ export function buildPdfReportModel(
       dateCell: formatDateCell(order),
       buyerCell: formatBuyerCell(order),
       cpfCell,
-      paymentCell: `${METHOD_LABELS[order.method] ?? order.method}\n${PROVIDER_LABELS[order.provider] ?? order.provider}`,
+      paymentCell: `${formatPaymentMethod(order.method, order.installments)}\n${PROVIDER_LABELS[order.provider] ?? order.provider}`,
       status: order.status,
       statusLabel: STATUS_LABELS[order.status] ?? order.status,
       itemsCell: formatOrderItemsCell(order),
@@ -274,8 +264,8 @@ export function buildPdfReportModel(
     title: 'Relatório de Pedidos de Fantasias — Carnaval 2027',
     subtitle: 'A.C.S.E.G.R.E.S. Novo Império · Área Restrita · Diretoria',
     operator: options.operator?.trim() || 'Diretoria',
-    emittedAtLabel: formatIsoToBrDateTime(now.toISOString()),
-    dataUpdatedAtLabel: formatIsoToBrDateTime(options.dataUpdatedAt),
+    emittedAtLabel: formatDateTime(now.toISOString()),
+    dataUpdatedAtLabel: formatDateTime(options.dataUpdatedAt),
     filtersLine: buildFiltersDescription(options.filters, options.maskCpf),
     summary: {
       ordersCount: orders.length,

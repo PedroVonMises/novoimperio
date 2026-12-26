@@ -1,9 +1,14 @@
 import { CreditCard } from 'lucide-react';
 import { PixIcon } from '../../components/ui/PaymentMethodsIcons';
-import { METHOD_LABEL } from '../format';
+import { formatPaymentMethod } from '../format';
 import type { AdminPaymentMethod } from '../types';
 
-export function AdminMethodBadge({ method }: { method: AdminPaymentMethod }) {
+interface AdminMethodBadgeProps {
+  method: AdminPaymentMethod;
+  installments?: number;
+}
+
+export function AdminMethodBadge({ method, installments }: AdminMethodBadgeProps) {
   return (
     <span className="admin-method-badge">
       {method === 'PIX' ? (
@@ -11,7 +16,7 @@ export function AdminMethodBadge({ method }: { method: AdminPaymentMethod }) {
       ) : (
         <CreditCard size={15} strokeWidth={1.85} aria-hidden="true" />
       )}
-      <span>{METHOD_LABEL[method]}</span>
+      <span>{formatPaymentMethod(method, installments)}</span>
     </span>
   );
 }

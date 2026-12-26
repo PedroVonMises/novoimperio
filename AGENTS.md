@@ -14,7 +14,7 @@ Executa sempre da raiz do projeto (`E:\Users\HP\novoimperio`):
 |---|---|---|
 | `npm run dev` | Servidor Vite com hot reload | Desenvolvimento local |
 | `npm run typecheck` | `tsc` no frontend + `tsc` na API serverless | Antes de qualquer commit/PR |
-| `npm test` | Vitest (31 arquivos, 260 testes em 2026-12-26) | Após alterar src/ ou tests/ |
+| `npm test` | Vitest (31 arquivos, 264 testes em 2026-12-26) | Após alterar src/ ou tests/ |
 | `npx playwright test --workers=5` | E2E em 1440, 768 e 390px (exige `npm run build` antes) | Após alterar telas ou fluxos |
 | `npm run perf` | Mede a home em celular lento (exige build) | Após alterar carregamento, imagens ou bundle |
 | `npm run check:ai-docs` | Valida `docs/ai` (caminhos, seções, índice) | Após alterar `docs/ai` ou mover arquivos |

@@ -456,3 +456,34 @@ test('exporta CSV do que está filtrado, com CPF oculto', async ({ page }) => {
   expect(csv).not.toContain('Carlos Eduardo Lima');
   expect(csv.split('\r\n')[0].split(';').length).toBe(20);
 });
+
+test('pagamento com data sem hora aparece no mesmo dia na tela e no CSV, com as parcelas', async ({
+  page,
+}) => {
+  await installAdminApiMock(page, { startAuthenticated: true });
+  const [paid, ...others] = MOCK_ORDERS_REPORT.orders;
+  await page.route('**/api/admin/orders**', (route) =>
+    route.fulfill({
+      json: {
+        ...MOCK_ORDERS_REPORT,
+        orders: [
+          { ...paid, method: 'CREDIT_CARD', installments: 3, paidAt: '2026-12-22' },
+          ...others,
+        ],
+      },
+    }),
+  );
+  await page.goto('/admin/');
+
+  await expect(page.getByText('Cartão 3x')).toBeVisible();
+  await page.getByRole('button', { name: 'Detalhes' }).first().click();
+  await expect(page.getByText('22/12/2026', { exact: true })).toBeVisible();
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar CSV' }).click();
+  const stream = await (await downloading).createReadStream();
+  let csv = '';
+  for await (const chunk of stream) csv += String(chunk);
+  expect(csv).toContain(';Cartão 3x;');
+  expect(csv).toContain(';22/12/2026;');
+});
