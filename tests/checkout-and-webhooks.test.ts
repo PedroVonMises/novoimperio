@@ -350,7 +350,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'olodum', size: 'M', referralCode: 'bateria', buyer: VALID_BUYER },
+        body: { alaId: 'migrantes-da-esperanca', size: 'M', referralCode: 'bateria', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -1321,7 +1321,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': 'idem-cupom-1' },
         body: {
-          alaId: 'olodum',
+          alaId: 'migrantes-da-esperanca',
           size: 'M',
           couponCode: ' obrigado25 ',
           paymentMethod: 'PIX',
@@ -1358,7 +1358,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': 'idem-cupom-1' },
         body: {
-          alaId: 'olodum',
+          alaId: 'migrantes-da-esperanca',
           size: 'M',
           paymentMethod: 'PIX',
           buyer: VALID_BUYER,
@@ -1416,7 +1416,7 @@ describe('checkout create, status, and webhook security', () => {
         headers: {},
         body: {
           items: [
-            { alaId: 'olodum', size: 'G', quantity: 1 },
+            { alaId: 'nos-do-morro', size: 'G', quantity: 1 },
             { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
           ],
           couponCode: 'OBRIGADO25',
@@ -1601,7 +1601,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': 'idem-olodum-desc25' },
         body: {
-          alaId: 'olodum',
+          alaId: 'migrantes-da-esperanca',
           size: 'M',
           couponCode: 'DESCONTO25',
           paymentMethod: 'PIX',
@@ -1630,7 +1630,7 @@ describe('checkout create, status, and webhook security', () => {
         headers: { 'idempotency-key': 'idem-multi-desc25' },
         body: {
           items: [
-            { alaId: 'olodum', size: 'G', quantity: 1 },
+            { alaId: 'nos-do-morro', size: 'G', quantity: 1 },
             { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
           ],
           couponCode: 'desconto25',

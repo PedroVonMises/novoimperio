@@ -371,7 +371,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     }) as unknown as typeof fetch;
 
-    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    render(<CostumeCheckoutModal isOpen initialAlaId="migrantes-da-esperanca" onClose={vi.fn()} />);
 
     const couponInput = screen.getByLabelText(/cupom de desconto/i);
     fireEvent.change(couponInput, { target: { value: '  obrigado25 ' } });
@@ -409,7 +409,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
   });
 
   it('aplica desconto fixo de R$ 25 com 2 alas numeradas no carrinho e permite remover o cupom', () => {
-    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    render(<CostumeCheckoutModal isOpen initialAlaId="migrantes-da-esperanca" onClose={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Adicionar outra fantasia/i }));
     expect(screen.getByText(/Total a pagar \(2 fantasias\):.*R\$\s*400,00/)).toBeInTheDocument();
@@ -426,7 +426,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
   });
 
   it('rejeita cupom inválido exibindo alerta e mantendo o valor original', () => {
-    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    render(<CostumeCheckoutModal isOpen initialAlaId="migrantes-da-esperanca" onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
       target: { value: 'CUPOMFAKE' },
@@ -438,7 +438,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
   });
 
   it('permite aplicar OBRIGADO25 diretamente na Etapa 3 (Resumo e Pagamento)', () => {
-    render(<CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />);
+    render(<CostumeCheckoutModal isOpen initialAlaId="migrantes-da-esperanca" onClose={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
     fireEvent.change(screen.getByLabelText(/seu nome completo/i), {
@@ -604,7 +604,7 @@ describe('CostumeCheckoutModal (fluxo de compra da fantasia)', () => {
 
   it('aplica cupom DESCONTO25 (25% do pedido) em alas numeradas e rejeita DESCONTO50 antigo', () => {
     const numbered = render(
-      <CostumeCheckoutModal isOpen initialAlaId="olodum" onClose={vi.fn()} />,
+      <CostumeCheckoutModal isOpen initialAlaId="migrantes-da-esperanca" onClose={vi.fn()} />,
     );
     fireEvent.change(screen.getByLabelText(/cupom de desconto/i), {
       target: { value: 'DESCONTO50' },

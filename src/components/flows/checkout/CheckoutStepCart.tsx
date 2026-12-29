@@ -15,6 +15,9 @@ interface CheckoutStepCartProps {
   totalQuantity: number;
   subtotalAmount: number;
   discountAmount: number;
+  reveillonSavingsAmount?: number;
+  isAlaInReveillonPromo?: (alaId: string) => boolean;
+  getEffectiveAlaPrice?: (ala: Pick<AlaItem, 'id' | 'priceBrl'>) => number;
   totalAmount: number;
   couponInput: string;
   appliedCouponCode?: string;
@@ -37,6 +40,9 @@ export function CheckoutStepCart({
   totalQuantity,
   subtotalAmount,
   discountAmount,
+  reveillonSavingsAmount = 0,
+  isAlaInReveillonPromo,
+  getEffectiveAlaPrice,
   totalAmount,
   couponInput,
   appliedCouponCode,
@@ -107,6 +113,8 @@ export function CheckoutStepCart({
 
       {cartItems.map((entry, idx) => {
         const entryAla = resolveAla(entry.alaId, alas, canUseMagicCatalog);
+        const entryPrice = getEffectiveAlaPrice ? getEffectiveAlaPrice(entryAla) : entryAla.priceBrl;
+        const entryIsPromo = isAlaInReveillonPromo ? isAlaInReveillonPromo(entryAla.id) : false;
         const entryLabelId = `checkout-ala-${entry.uid}`;
         const participantInputId = `checkout-participant-${entry.uid}`;
 
@@ -115,7 +123,8 @@ export function CheckoutStepCart({
             {cartItems.length > 1 && (
               <div className="cart-item-card__head">
                 <span className="cart-item-card__title">
-                  Fantasia {idx + 1} · {formatBrl(entryAla.priceBrl)}
+                  Fantasia {idx + 1} · {formatBrl(entryPrice)}
+                  {entryIsPromo ? ' (Réveillon 50% OFF)' : ''}
                 </span>
                 <ActionButton
                   intent="cancel"
@@ -155,13 +164,16 @@ export function CheckoutStepCart({
                 >
                   {alas.map((item) => {
                     const isItemSoldOut = getTotalRemaining(item) <= 0;
+                    const itemPrice = getEffectiveAlaPrice ? getEffectiveAlaPrice(item) : item.priceBrl;
+                    const itemPromo = isAlaInReveillonPromo ? isAlaInReveillonPromo(item.id) : false;
                     return (
                       <option
                         key={item.id}
                         value={item.id}
                         disabled={isItemSoldOut && item.id !== entry.alaId}
                       >
-                        {item.code} - {item.title} ({formatBrl(item.priceBrl)})
+                        {item.code} - {item.title} ({formatBrl(itemPrice)}
+                        {itemPromo ? ' · Réveillon' : ''})
                         {isItemSoldOut ? ' (Esgotado)' : ''}
                       </option>
                     );
@@ -260,6 +272,14 @@ export function CheckoutStepCart({
               </li>
             ))}
           </ul>
+        )}
+        {reveillonSavingsAmount > 0 && (
+          <div className="cart-summary-list">
+            <div className="cart-summary-list__row reveillon-savings-row">
+              <span>Promoção de Réveillon (50% OFF)</span>
+              <strong>- {formatBrl(reveillonSavingsAmount)}</strong>
+            </div>
+          </div>
         )}
         {discountAmount > 0 && appliedCouponCode && (
           <div className="cart-summary-list">

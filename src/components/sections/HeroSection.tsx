@@ -1,8 +1,11 @@
 import { ArrowDownRight } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
 import { ActionButton } from '../ui/ActionButton';
+import { ReveillonSkylineBurst } from '../ui/ReveillonAssets';
+import { useReveillonPromo } from '../../hooks/useReveillonPromo';
 import { ENREDO_2027, SCHOOL_IDENTITY } from '../../data/heritage';
 import '../../styles/alas-social.css';
+import '../../styles/reveillon-promo.css';
 
 interface HeroSectionProps {
   onScrollToFantasias: () => void;
@@ -10,6 +13,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ onScrollToFantasias }: HeroSectionProps) {
   const shouldReduceMotion = useReducedMotion();
+  const reveillon = useReveillonPromo();
 
   const enterProps = (delay: number) =>
     shouldReduceMotion
@@ -36,6 +40,7 @@ export function HeroSection({ onScrollToFantasias }: HeroSectionProps) {
         />
       </div>
       <div className="hero__festive-glow" aria-hidden="true" />
+      {reveillon.isActive && <ReveillonSkylineBurst />}
       <div className="hero__scrim" aria-hidden="true" />
 
       <div className="wrap hero__content">
@@ -55,6 +60,14 @@ export function HeroSection({ onScrollToFantasias }: HeroSectionProps) {
             {SCHOOL_IDENTITY.communityName} leva os 70 anos da {SCHOOL_IDENTITY.shortName} ao Sambão
             do Povo com assinatura do carnavalesco {ENREDO_2027.carnavalesco}.
           </m.p>
+
+          {reveillon.isActive && (
+            <m.p className="hero__reveillon-strip" {...enterProps(0.2)}>
+              <span>
+                Promoção de Réveillon: <strong>7 alas por R$ 100</strong> até 31/12 às 23h59
+              </span>
+            </m.p>
+          )}
 
           <m.div className="hero__actions ni-btn-stack-mobile" {...enterProps(0.24)}>
             <ActionButton intent="purchase" onClick={onScrollToFantasias}>

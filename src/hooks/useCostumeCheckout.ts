@@ -27,6 +27,7 @@ import {
   storeCheckoutSession,
 } from '../utils/referral';
 import { formatPhoneInput } from '../utils/phones';
+import { useReveillonPromo } from './useReveillonPromo';
 import type { VoucherCostumeItem } from '../components/flows/WithdrawalVoucher';
 
 export type PaymentMethod = 'PIX' | 'CREDIT_CARD';
@@ -151,6 +152,9 @@ export function useCostumeCheckout(
   magicAccessToken?: string,
 ) {
   const isMagicLinkMode = Boolean(magicAccessToken) && isAlaActive(AMIGOS_MAGIC_ALA_ID);
+  const reveillon = useReveillonPromo();
+  const prevReveillonActiveRef = useRef<boolean>(reveillon.isActive);
+  const [promoExpiredNotice, setPromoExpiredNotice] = useState<string | null>(null);
   const alasRef = useRef<readonly AlaItem[]>(alas);
   alasRef.current = alas;
   const onStockChangedRef = useRef(onStockChanged);
@@ -276,7 +280,7 @@ export function useCostumeCheckout(
         paidAt: data.paidAt,
       });
       if (nextStatus === 'PAID' && session.status !== 'PAID') {
-        fireImperialConfetti();
+        fireImperialConfetti({ reveillon: reveillon.isActive });
       }
       return true;
     } catch {
@@ -326,6 +330,8 @@ export function useCostumeCheckout(
     setSharedForPayer(false);
     setIsCheckingStatus(false);
     setStatusCheckMessage(null);
+    setPromoExpiredNotice(null);
+    prevReveillonActiveRef.current = reveillon.isActive;
     paidTrackedOrderRef.current = null;
     stockNotifiedOrderRef.current = null;
     idempotencyKeyRef.current = createUid('idem');
@@ -387,7 +393,7 @@ export function useCostumeCheckout(
           );
           if (nextStatus === 'PAID') {
             setStatusCheckMessage(null);
-            fireImperialConfetti();
+            fireImperialConfetti({ reveillon: reveillon.isActive });
           }
         } else if (manual) {
           setStatusCheckMessage(
@@ -496,12 +502,32 @@ export function useCostumeCheckout(
           alaCode: ala.code,
           alaTitle: ala.title,
           size: entry.size,
-          unitPriceBrl: ala.priceBrl,
+          unitPriceBrl: reveillon.getEffectivePrice(ala),
           participantName: entry.participantName.trim() || undefined,
         };
       }),
-    [chargedItems, cartItems, alas, isMagicLinkMode],
+    [chargedItems, cartItems, alas, isMagicLinkMode, reveillon],
   );
+
+  const reveillonSavingsAmount = useMemo(() => {
+    if (chargedItems) return 0;
+    return cartItems.reduce((sum, entry) => {
+      const ala = resolveAla(entry.alaId, alas, isMagicLinkMode);
+      const effective = reveillon.getEffectivePrice(ala);
+      return sum + Math.max(0, ala.priceBrl - effective);
+    }, 0);
+  }, [chargedItems, cartItems, alas, isMagicLinkMode, reveillon]);
+
+  // Warn shopper honestly if the Réveillon promo ends at midnight while checkout is still open
+  useEffect(() => {
+    if (prevReveillonActiveRef.current && !reveillon.isActive && isOpen && step < 4) {
+      setPromoExpiredNotice(
+        'A Promoção de Réveillon encerrou às 23h59 de 31/12. Os valores do carrinho foram atualizados para o preço regular.',
+      );
+      resetIdempotencyKey();
+    }
+    prevReveillonActiveRef.current = reveillon.isActive;
+  }, [reveillon.isActive, isOpen, step, resetIdempotencyKey]);
 
   const primaryItem = resolvedItems[0];
   const totalQuantity = resolvedItems.length;
@@ -963,6 +989,10 @@ export function useCostumeCheckout(
     totalQuantity,
     subtotalAmount,
     discountAmount,
+    reveillonSavingsAmount,
+    promoExpiredNotice,
+    isAlaInReveillonPromo: reveillon.isAlaPromo,
+    getEffectiveAlaPrice: reveillon.getEffectivePrice,
     totalAmount,
     canAddMoreItems,
     helpSummary,

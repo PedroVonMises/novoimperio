@@ -206,7 +206,7 @@ function EnredoAudioDeck() {
             <span className="samba-deck__meter-bar" />
             <span className="samba-deck__meter-bar" />
           </span>
-          140 BPM · {isPlaying ? 'Ao vivo' : 'Pronto'}
+          73 BPM · {isPlaying ? 'Ao vivo' : 'Pronto'}
         </span>
       </div>
 
