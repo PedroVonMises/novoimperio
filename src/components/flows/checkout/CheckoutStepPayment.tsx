@@ -13,6 +13,7 @@ interface CheckoutStepPaymentProps {
   totalQuantity: number;
   subtotalAmount: number;
   discountAmount: number;
+  reveillonSavingsAmount?: number;
   totalAmount: number;
   couponInput: string;
   appliedCouponCode?: string;
@@ -33,6 +34,7 @@ export function CheckoutStepPayment({
   totalQuantity,
   subtotalAmount,
   discountAmount,
+  reveillonSavingsAmount = 0,
   totalAmount,
   couponInput,
   appliedCouponCode,
@@ -62,6 +64,14 @@ export function CheckoutStepPayment({
             </li>
           ))}
         </ul>
+        {reveillonSavingsAmount > 0 && (
+          <div className="cart-summary-list">
+            <div className="cart-summary-list__row reveillon-savings-row">
+              <span>Promoção de Réveillon (50% OFF)</span>
+              <strong>- {formatBrl(reveillonSavingsAmount)}</strong>
+            </div>
+          </div>
+        )}
         {discountAmount > 0 && appliedCouponCode && (
           <div className="cart-summary-list">
             <div className="cart-summary-list__row">

@@ -23,6 +23,24 @@ export const AMIGOS_COSTUME_SIZES = [
 
 export const MAX_COSTUMES_PER_ORDER = 10;
 
+export const REVEILLON_PROMO_START_ISO = '2026-12-29T00:00:00-03:00';
+export const REVEILLON_PROMO_END_ISO = '2026-12-31T23:59:59.999-03:00';
+export const REVEILLON_PROMO_START_MS = Date.parse(REVEILLON_PROMO_START_ISO);
+export const REVEILLON_PROMO_END_MS = Date.parse(REVEILLON_PROMO_END_ISO);
+export const REVEILLON_PROMO_PRICE_BRL = 100;
+
+export const REVEILLON_PROMO_ALA_IDS = [
+  'construindo-pontes', // ALA 04
+  'janelas-e-sonhos', // ALA 06
+  'noite-de-botequim-e-chores', // ALA 07
+  'senhor-gentileza', // ALA 10
+  'o-morro-e-pura-arte', // ALA 12
+  'olodum', // ALA 13
+  'foliao-imperiano', // ALA 18
+] as const;
+
+const REVEILLON_PROMO_ALA_SET: ReadonlySet<string> = new Set(REVEILLON_PROMO_ALA_IDS);
+
 export interface CostumePricingEntry {
   readonly id: string;
   readonly code: string;
@@ -198,6 +216,28 @@ export function isNumberedAla(alaId: string): boolean {
   return alaId !== 'amigos-do-imperio' && /^ALA\s+\d+$/i.test(entry.code);
 }
 
+export function isReveillonPromoActive(nowMs: number = Date.now()): boolean {
+  return nowMs >= REVEILLON_PROMO_START_MS && nowMs <= REVEILLON_PROMO_END_MS;
+}
+
+export function isAlaInReveillonPromo(alaId: string, nowMs: number = Date.now()): boolean {
+  return isReveillonPromoActive(nowMs) && REVEILLON_PROMO_ALA_SET.has(alaId);
+}
+
+export function getRegularAlaPriceBrl(alaId: CostumeAlaId): number {
+  return COSTUME_CATALOG_PRICING[alaId].priceBrl;
+}
+
+export function getEffectiveAlaPriceBrl(
+  alaId: CostumeAlaId,
+  nowMs: number = Date.now(),
+): number {
+  if (isAlaInReveillonPromo(alaId, nowMs)) {
+    return REVEILLON_PROMO_PRICE_BRL;
+  }
+  return COSTUME_CATALOG_PRICING[alaId].priceBrl;
+}
+
 export type DiscountCouponDefinition =
   | {
       readonly code: string;
@@ -246,6 +286,7 @@ export function normalizeCouponCode(raw: unknown): string | undefined {
 export function evaluateCouponDiscount(
   rawCode: unknown,
   items: ReadonlyArray<{ alaId: string; subtotalBrl?: number }>,
+  nowMs: number = Date.now(),
 ): CouponEvaluationResult {
   const code = normalizeCouponCode(rawCode);
   if (!code) {
@@ -260,10 +301,23 @@ export function evaluateCouponDiscount(
   }
 
   const coupon = DISCOUNT_COUPONS[code];
-  const eligibleItems = items.filter((item) => coupon.eligibleAlaPredicate(item.alaId));
+  const baseEligibleItems = items.filter((item) => coupon.eligibleAlaPredicate(item.alaId));
+
+  if (baseEligibleItems.length === 0) {
+    return { ok: false, code: coupon.code, error: coupon.ineligibleReason };
+  }
+
+  const eligibleItems = baseEligibleItems.filter(
+    (item) => !isAlaInReveillonPromo(item.alaId, nowMs),
+  );
 
   if (eligibleItems.length === 0) {
-    return { ok: false, code: coupon.code, error: coupon.ineligibleReason };
+    return {
+      ok: false,
+      code: coupon.code,
+      error:
+        'Cupons não acumulam com a Promoção de Réveillon — estas alas já estão com 50% OFF (R$ 100).',
+    };
   }
 
   const eligibleSubtotal = eligibleItems.reduce((sum, item) => {
@@ -271,7 +325,7 @@ export function evaluateCouponDiscount(
       return sum + Math.max(0, item.subtotalBrl);
     }
     if (Object.prototype.hasOwnProperty.call(COSTUME_CATALOG_PRICING, item.alaId)) {
-      return sum + COSTUME_CATALOG_PRICING[item.alaId as CostumeAlaId].priceBrl;
+      return sum + getEffectiveAlaPriceBrl(item.alaId as CostumeAlaId, nowMs);
     }
     return sum;
   }, 0);

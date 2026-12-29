@@ -124,6 +124,12 @@ export function CostumeCheckoutModal({
             </div>
           )}
 
+          {checkout.promoExpiredNotice && step <= 3 && (
+            <div className="reveillon-checkout-notice" role="status">
+              {checkout.promoExpiredNotice}
+            </div>
+          )}
+
           {checkout.showDiscardGuard && (
             <div className="discard-guard" role="alert">
               <p className="discard-guard__text">
@@ -154,6 +160,9 @@ export function CostumeCheckoutModal({
               totalQuantity={checkout.totalQuantity}
               subtotalAmount={checkout.subtotalAmount}
               discountAmount={checkout.discountAmount}
+              reveillonSavingsAmount={checkout.reveillonSavingsAmount}
+              isAlaInReveillonPromo={checkout.isAlaInReveillonPromo}
+              getEffectiveAlaPrice={checkout.getEffectiveAlaPrice}
               totalAmount={checkout.totalAmount}
               couponInput={checkout.couponInput}
               appliedCouponCode={checkout.appliedCouponCode}
@@ -188,6 +197,7 @@ export function CostumeCheckoutModal({
               totalQuantity={checkout.totalQuantity}
               subtotalAmount={checkout.subtotalAmount}
               discountAmount={checkout.discountAmount}
+              reveillonSavingsAmount={checkout.reveillonSavingsAmount}
               totalAmount={checkout.totalAmount}
               couponInput={checkout.couponInput}
               appliedCouponCode={checkout.appliedCouponCode}

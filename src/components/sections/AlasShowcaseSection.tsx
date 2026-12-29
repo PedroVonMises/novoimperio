@@ -6,7 +6,11 @@ import { SectionShell } from '../ui/SectionShell';
 import { ActionButton } from '../ui/ActionButton';
 import { ScrollReveal } from '../ui/MotionPrimitives';
 import { PaymentMethodsIcons } from '../ui/PaymentMethodsIcons';
+import { ReveillonPriceTicket } from '../ui/ReveillonAssets';
+import { ReveillonPromoBanner } from '../ui/ReveillonPromoBanner';
+import { useReveillonPromo } from '../../hooks/useReveillonPromo';
 import '../../styles/alas-social.css';
+import '../../styles/reveillon-promo.css';
 import {
   ALAS_2027,
   formatBrl,
@@ -65,11 +69,13 @@ export function AlasShowcaseSection({
   onReserveAla,
 }: AlasShowcaseSectionProps) {
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [promoOnly, setPromoOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'none' | 'asc' | 'desc'>('none');
   const [cardViews, setCardViews] = useState<Record<string, 'studio' | 'quadra'>>({});
   const [cardGalleryIndex, setCardGalleryIndex] = useState<Record<string, number>>({});
   const [gridRef] = useAutoAnimate<HTMLDivElement>({ duration: 240 });
 
+  const reveillon = useReveillonPromo();
   const prefersReducedMotion = useReducedMotion();
   const isSeniorMode = useIsSeniorMode();
   const staticCountdown = Boolean(prefersReducedMotion || isSeniorMode);
@@ -84,19 +90,45 @@ export function AlasShowcaseSection({
     return () => window.clearInterval(timer);
   }, [staticCountdown]);
 
-  let filteredAlas: AlaItem[] = availableOnly
-    ? alas.filter((ala) => getTotalRemaining(ala) > 0)
-    : [...alas];
   const alaNumber = (ala: AlaItem) => Number(ala.code.replace(/\D/g, '')) || 0;
   const isSoldOut = (ala: AlaItem) => getTotalRemaining(ala) <= 0;
+
+  const promoAlas = [...alas]
+    .filter((ala) => reveillon.isAlaPromo(ala.id))
+    .sort((a, b) => alaNumber(a) - alaNumber(b));
+
+  const effectivePromoOnly = reveillon.isActive && promoOnly;
+
+  let filteredAlas: AlaItem[] = [...alas];
+  if (effectivePromoOnly) {
+    filteredAlas = filteredAlas.filter((ala) => reveillon.isAlaPromo(ala.id));
+  }
   if (availableOnly) {
-    filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(a) - alaNumber(b));
-  } else if (sortOrder === 'asc') {
+    filteredAlas = filteredAlas.filter((ala) => getTotalRemaining(ala) > 0);
+  }
+
+  if (sortOrder === 'asc') {
     filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(a) - alaNumber(b));
   } else if (sortOrder === 'desc') {
     filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(b) - alaNumber(a));
+  } else if (reveillon.isActive) {
+    // Durante o Réveillon (até 31/12 23h59): as 7 alas promocionais vêm no topo em ordem numérica,
+    // seguidas das demais alas disponíveis e por fim as esgotadas.
+    filteredAlas = [...filteredAlas].sort((a, b) => {
+      const aPromo = reveillon.isAlaPromo(a.id);
+      const bPromo = reveillon.isAlaPromo(b.id);
+      if (aPromo && !bPromo) return -1;
+      if (!aPromo && bPromo) return 1;
+      const aOut = isSoldOut(a);
+      const bOut = isSoldOut(b);
+      if (!aOut && bOut) return -1;
+      if (aOut && !bOut) return 1;
+      return alaNumber(a) - alaNumber(b);
+    });
+  } else if (availableOnly) {
+    filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(a) - alaNumber(b));
   } else {
-    // Padrão: fantasias esgotadas no topo, depois em ordem numérica das Alas.
+    // Padrão fora da promoção: fantasias esgotadas no topo, depois em ordem numérica das Alas.
     filteredAlas = [...filteredAlas].sort((a, b) => {
       const aOut = isSoldOut(a);
       const bOut = isSoldOut(b);
@@ -106,7 +138,7 @@ export function AlasShowcaseSection({
     });
   }
 
-  const hasActiveFilter = availableOnly || sortOrder !== 'none';
+  const hasActiveFilter = availableOnly || effectivePromoOnly || sortOrder !== 'none';
 
   return (
     <SectionShell id="alas" ariaLabelledBy="alas-heading">
@@ -124,49 +156,71 @@ export function AlasShowcaseSection({
         </div>
       </ScrollReveal>
 
-      <div className="alas-briefing" aria-label="Contagem regressiva para o desfile 2027">
-        <div className="parade-countdown">
-          <div className="parade-countdown__head">
-            <span className="t-eyebrow t-eyebrow--accent parade-countdown__title">
-              <CalendarClock size={15} aria-hidden="true" />
-              30 de janeiro de 2027 - Sambão do Povo
-            </span>
-          </div>
-
-          {countdown.hasArrived ? (
-            <p className="parade-countdown__arrived">
-              Chegou o grande desfile dos 70 anos no Sambão do Povo!
-            </p>
-          ) : (
-            <div className="parade-countdown__units" aria-live="off">
-              <div className="parade-countdown__cell">
-                <span className="parade-countdown__value">
-                  {String(countdown.days).padStart(2, '0')}
-                </span>
-                <span className="parade-countdown__label">dias</span>
-              </div>
-              <div className="parade-countdown__cell">
-                <span className="parade-countdown__value">
-                  {String(countdown.hours).padStart(2, '0')}
-                </span>
-                <span className="parade-countdown__label">horas</span>
-              </div>
-              <div className="parade-countdown__cell">
-                <span className="parade-countdown__value">
-                  {String(countdown.minutes).padStart(2, '0')}
-                </span>
-                <span className="parade-countdown__label">min</span>
-              </div>
+      {reveillon.isActive ? (
+        <ReveillonPromoBanner
+          promoAlas={promoAlas}
+          promoPriceBrl={reveillon.promoPriceBrl}
+          remaining={reveillon.remaining}
+          isStaticDisplay={reveillon.isStaticDisplay}
+          promoFilterActive={effectivePromoOnly}
+          onTogglePromoFilter={() => setPromoOnly((v) => !v)}
+          onSelectPromoAla={(alaId) => onReserveAla(alaId)}
+        />
+      ) : (
+        <div className="alas-briefing" aria-label="Contagem regressiva para o desfile 2027">
+          <div className="parade-countdown">
+            <div className="parade-countdown__head">
+              <span className="t-eyebrow t-eyebrow--accent parade-countdown__title">
+                <CalendarClock size={15} aria-hidden="true" />
+                30 de janeiro de 2027 - Sambão do Povo
+              </span>
             </div>
-          )}
+
+            {countdown.hasArrived ? (
+              <p className="parade-countdown__arrived">
+                Chegou o grande desfile dos 70 anos no Sambão do Povo!
+              </p>
+            ) : (
+              <div className="parade-countdown__units" aria-live="off">
+                <div className="parade-countdown__cell">
+                  <span className="parade-countdown__value">
+                    {String(countdown.days).padStart(2, '0')}
+                  </span>
+                  <span className="parade-countdown__label">dias</span>
+                </div>
+                <div className="parade-countdown__cell">
+                  <span className="parade-countdown__value">
+                    {String(countdown.hours).padStart(2, '0')}
+                  </span>
+                  <span className="parade-countdown__label">horas</span>
+                </div>
+                <div className="parade-countdown__cell">
+                  <span className="parade-countdown__value">
+                    {String(countdown.minutes).padStart(2, '0')}
+                  </span>
+                  <span className="parade-countdown__label">min</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="alas-toolbar" role="region" aria-label="Filtrar fantasias">
         <div className="alas-filters">
           <span className="t-eyebrow muted" style={{ marginRight: '6px' }}>
             Filtro:
           </span>
+          {reveillon.isActive && (
+            <button
+              type="button"
+              className="ni-pill"
+              aria-pressed={effectivePromoOnly}
+              onClick={() => setPromoOnly((v) => !v)}
+            >
+              Promoção Réveillon · {formatBrl(reveillon.promoPriceBrl)} ({promoAlas.length})
+            </button>
+          )}
           <button
             type="button"
             className="ni-pill"
@@ -202,6 +256,7 @@ export function AlasShowcaseSection({
             size="sm"
             onClick={() => {
               setAvailableOnly(false);
+              setPromoOnly(false);
               setSortOrder('none');
             }}
           >
@@ -235,9 +290,15 @@ export function AlasShowcaseSection({
               : ala.objectPosition;
           const lowStockNote = getLowStockNote(ala);
           const soldOut = getTotalRemaining(ala) <= 0;
+          const isPromoAla = reveillon.isAlaPromo(ala.id);
+          const effectivePrice = reveillon.getEffectivePrice(ala);
 
           return (
-            <ScrollReveal key={ala.id} delay={idx * 0.06} className="ala-card interactive-card">
+            <ScrollReveal
+              key={ala.id}
+              delay={idx * 0.06}
+              className={`ala-card interactive-card${isPromoAla ? ' ala-card--reveillon' : ''}`}
+            >
               <div
                 className="media-frame ala-card__media"
                 onClick={() => onInspectAla(ala)}
@@ -275,6 +336,7 @@ export function AlasShowcaseSection({
                     <span className="ala-card__meta-chip">
                       {ala.code} · {ala.category}
                     </span>
+                    {isPromoAla && !soldOut && <ReveillonPriceTicket />}
                     {soldOut && <span className="ala-card__soldout-badge">ESGOTADO</span>}
                   </div>
                   <h3 className="t-h3" style={{ marginTop: '8px' }}>
@@ -342,10 +404,23 @@ export function AlasShowcaseSection({
 
                 <div className="ala-price-row">
                   <div>
-                    <span className="t-eyebrow muted">VALOR DE REFERÊNCIA</span>
-                    <p className="ala-price-value" data-assumed="true">
-                      {formatBrl(ala.priceBrl)}
-                    </p>
+                    <span className="t-eyebrow muted">
+                      {isPromoAla ? 'PROMOÇÃO DE RÉVEILLON' : 'VALOR DE REFERÊNCIA'}
+                    </span>
+                    {isPromoAla ? (
+                      <div className="ala-price-compare">
+                        <span className="ala-price-regular" aria-label={`Valor anterior ${formatBrl(ala.priceBrl)}`}>
+                          {formatBrl(ala.priceBrl)}
+                        </span>
+                        <p className="ala-price-value ala-price-value--reveillon">
+                          {formatBrl(effectivePrice)}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="ala-price-value" data-assumed="true">
+                        {formatBrl(effectivePrice)}
+                      </p>
+                    )}
                   </div>
                   <PaymentMethodsIcons />
                 </div>

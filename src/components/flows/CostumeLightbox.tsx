@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { ReveillonPriceTicket } from '../ui/ReveillonAssets';
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { useTheme } from '../../hooks/useThemeMode';
+import { useReveillonPromo } from '../../hooks/useReveillonPromo';
 import {
   ALAS_2027,
+  formatBrl,
   LOW_STOCK_THRESHOLD,
   getTotalRemaining,
   type AlaItem,
 } from '../../data/alas';
+import '../../styles/reveillon-promo.css';
 import type { GalleryInspectItem } from '../sections/Enredo2027Section';
 
 interface CostumeLightboxProps {
@@ -29,6 +33,7 @@ export function CostumeLightbox({
   onReserveAla,
 }: CostumeLightboxProps) {
   const { theme } = useTheme();
+  const reveillon = useReveillonPromo();
   const isOpen = currentIndex >= 0 && currentIndex < items.length;
   const dialogRef = useDialogFocusTrap(isOpen, onClose);
   const [photoTab, setPhotoTab] = useState<'studio' | 'quadra'>('studio');
@@ -74,6 +79,7 @@ export function CostumeLightbox({
       : item.title;
   const matchedAla = item.alaId ? alas.find((ala) => ala.id === item.alaId) : undefined;
   const isMatchedAlaSoldOut = matchedAla ? getTotalRemaining(matchedAla) <= 0 : false;
+  const isMatchedAlaPromo = matchedAla ? reveillon.isAlaPromo(matchedAla.id) : false;
 
   return (
     <div
@@ -161,11 +167,19 @@ export function CostumeLightbox({
             )}
 
             <div>
+              {isMatchedAlaPromo && matchedAla && (
+                <div style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <ReveillonPriceTicket />
+                  <span className="ala-price-regular">{formatBrl(matchedAla.priceBrl)}</span>
+                </div>
+              )}
               <h2 id="lightbox-title" className="t-h3">
                 {item.title}
               </h2>
               <p className="muted" style={{ fontSize: '0.875rem', marginTop: '6px' }}>
-                {item.subtitle}
+                {isMatchedAlaPromo
+                  ? 'Promoção de Réveillon até 31/12 às 23h59 · ' + item.subtitle
+                  : item.subtitle}
               </p>
             </div>
 

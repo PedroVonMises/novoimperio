@@ -77,17 +77,26 @@ const MARQUEE_PHRASES: readonly string[] = [
   'CARATOÍRA, VITÓRIA',
 ] as const;
 
+const REVEILLON_MARQUEE_PHRASES: readonly string[] = [
+  'PROMOÇÃO DE RÉVEILLON · 7 ALAS POR R$ 100',
+  'ALAS 04 · 06 · 07 · 10 · 12 · 13 · 18',
+  'ATÉ 31/12 ÀS 23H59 (BRT)',
+  'O IMPÉRIO DA ARTE DESCE O MORRO',
+  '70 ANOS DE NOVO IMPÉRIO',
+] as const;
+
 interface MarqueeSequenceProps {
   duplicate?: boolean;
   groupIndex: number;
+  phrases: readonly string[];
 }
 
-function MarqueeSequence({ duplicate = false, groupIndex }: MarqueeSequenceProps) {
+function MarqueeSequence({ duplicate = false, groupIndex, phrases }: MarqueeSequenceProps) {
   return (
     <ul className="festive-marquee__group" aria-hidden={duplicate || undefined}>
-      {MARQUEE_PHRASES.map((phrase, idx) => {
+      {phrases.map((phrase, idx) => {
         const accent =
-          (groupIndex * MARQUEE_PHRASES.length + idx) % 2 === 1 ? 'rose' : 'cerulean';
+          (groupIndex * phrases.length + idx) % 2 === 1 ? 'rose' : 'cerulean';
         return (
           <li key={phrase} className="festive-marquee__item">
             <span>{phrase}</span>
@@ -104,19 +113,28 @@ function MarqueeSequence({ duplicate = false, groupIndex }: MarqueeSequenceProps
   );
 }
 
-export function FestiveMarquee() {
+interface FestiveMarqueeProps {
+  reveillonActive?: boolean;
+}
+
+export function FestiveMarquee({ reveillonActive = false }: FestiveMarqueeProps) {
+  const phrases = reveillonActive ? REVEILLON_MARQUEE_PHRASES : MARQUEE_PHRASES;
   return (
     <div
       role="region"
       className="festive-marquee"
-      aria-label="Destaques dos 70 anos da Novo Império"
+      aria-label={
+        reveillonActive
+          ? 'Promoção de Réveillon e destaques dos 70 anos da Novo Império'
+          : 'Destaques dos 70 anos da Novo Império'
+      }
     >
       <div className="festive-marquee__viewport">
         <div className="festive-marquee__track">
-          <MarqueeSequence key="primary" groupIndex={0} />
-          <MarqueeSequence key="dup-1" groupIndex={1} duplicate />
-          <MarqueeSequence key="dup-2" groupIndex={2} duplicate />
-          <MarqueeSequence key="dup-3" groupIndex={3} duplicate />
+          <MarqueeSequence key="primary" groupIndex={0} phrases={phrases} />
+          <MarqueeSequence key="dup-1" groupIndex={1} phrases={phrases} duplicate />
+          <MarqueeSequence key="dup-2" groupIndex={2} phrases={phrases} duplicate />
+          <MarqueeSequence key="dup-3" groupIndex={3} phrases={phrases} duplicate />
         </div>
       </div>
     </div>

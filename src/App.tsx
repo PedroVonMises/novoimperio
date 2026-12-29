@@ -22,6 +22,7 @@ import { useDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { useSeniorMode } from './hooks/useSeniorMode';
 import { ThemeProvider, useTheme } from './hooks/useThemeMode';
 import { useLiveCatalogStock } from './hooks/useLiveCatalogStock';
+import { useReveillonPromo } from './hooks/useReveillonPromo';
 import { AMIGOS_MAGIC_ALA_ID, isAlaActive } from '../shared/costumeCatalog';
 import { ALAS_2027, formatBrl, type AlaItem } from './data/alas';
 import { buildWhatsAppUrl } from './data/placeholders';
@@ -85,11 +86,11 @@ const NewsReaderDrawer = lazy(() =>
   import('./components/flows/NewsReaderDrawer').then((m) => ({ default: m.NewsReaderDrawer })),
 );
 
-function alaToInspectItem(ala: AlaItem): GalleryInspectItem {
+function alaToInspectItem(ala: AlaItem, effectivePriceBrl: number): GalleryInspectItem {
   return {
     id: ala.id,
     code: `${ala.code} · ${ala.category.toUpperCase()}`,
-    title: `${ala.title} - ${formatBrl(ala.priceBrl)}`,
+    title: `${ala.title} - ${formatBrl(effectivePriceBrl)}`,
     subtitle: `${ala.chapter} · ${ala.pixAdvantage}`,
     image: ala.image,
     documentaryImage: ala.documentaryImage,
@@ -109,6 +110,7 @@ function AppContent() {
   } = useSeniorMode();
   const { theme, setTheme, toggleTheme } = useTheme();
   const { alas, refreshStock } = useLiveCatalogStock();
+  const reveillon = useReveillonPromo();
 
   // Mutual exclusion: dark theme and high-contrast senior light cannot coexist.
   useEffect(() => {
@@ -312,12 +314,14 @@ function AppContent() {
   const handleInspectAla = useCallback(
     (ala: AlaItem) => {
       trackCheckoutEvent('ala_detail_view', { alaId: ala.id, alaCode: ala.code });
-      const allAlaItems = alas.map(alaToInspectItem);
+      const allAlaItems = alas.map((item) =>
+        alaToInspectItem(item, reveillon.getEffectivePrice(item)),
+      );
       const idx = Math.max(0, alas.findIndex((item) => item.id === ala.id));
       setLightboxItems(allAlaItems);
       setLightboxIndex(idx);
     },
-    [alas],
+    [alas, reveillon],
   );
 
   const handleInspectSingle = useCallback((item: GalleryInspectItem) => {
@@ -356,7 +360,7 @@ function AppContent() {
       <main id="conteudo-principal">
         <HeroSection onScrollToFantasias={scrollToFantasias} />
 
-        <FestiveMarquee />
+        <FestiveMarquee reveillonActive={reveillon.isActive} />
 
         <AlasShowcaseSection
           alas={alas}

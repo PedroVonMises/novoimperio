@@ -46,6 +46,8 @@ describe('shared catalog & cart resolution', () => {
   });
 
   it('resolves multi-item cart using server prices and ignores client-supplied prices', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-05T12:00:00-03:00'));
     const res = resolveCheckoutCart({
       items: [
         {
@@ -247,6 +249,8 @@ describe('shared catalog & cart resolution', () => {
   });
 
   it('applies OBRIGADO25 fixed R$ 25 discount on numbered alas and blocks Amigos do Império', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-05T12:00:00-03:00'));
     // 1) Single numbered ala with lowercase/spaces input
     const single = resolveCheckoutCart({
       alaId: 'olodum',
@@ -297,6 +301,8 @@ describe('shared catalog & cart resolution', () => {
   });
 
   it('applies DESCONTO25 (25% off order) on numbered alas, blocks Amigos do Império, and removes DESCONTO50', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-05T12:00:00-03:00'));
     // 0) Old coupon DESCONTO50 no longer exists
     const oldCoupon = resolveCheckoutCart({
       alaId: 'olodum',

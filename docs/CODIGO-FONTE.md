@@ -129,6 +129,8 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/components/ui/PavilionStar.tsx` | Estrela do pavilhão. |
 | `src/components/ui/PaymentMethodsIcons.tsx` | Ícones de Pix e cartão. |
 | `src/components/ui/ProtocolQr.tsx` | QR do protocolo. |
+| `src/components/ui/ReveillonAssets.tsx` | Assets vetoriais da Promoção de Réveillon (brasão estelar, fogos geométricos no Hero e etiqueta 50% OFF). |
+| `src/components/ui/ReveillonPromoBanner.tsx` | Faixa editorial da Promoção de Réveillon com contador até 31/12 23h59 e atalhos das 7 alas. |
 | `src/components/ui/SectionShell.tsx` | Moldura das seções conforme o tema. |
 | `src/components/ui/SavedOrders.tsx` | "Meu comprovante" e "Meu pedido" no rodapé, com remoção confirmada. |
 | `src/components/ui/ThemeToggle.tsx` | Troca entre claro e escuro. |
@@ -140,6 +142,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 |---|---|
 | `src/hooks/useCostumeCheckout.ts` | Todo o estado da compra: carrinho, dados, cupom, cobrança, espera e recuperação. |
 | `src/hooks/useLiveCatalogStock.ts` | Quantidade ao vivo aplicada às alas. |
+| `src/hooks/useReveillonPromo.ts` | Janela ativa, contagem regressiva e preço efetivo da Promoção de Réveillon. |
 | `src/hooks/useDialogFocusTrap.ts` | Mantém o foco dentro da janela aberta e fecha com Esc. |
 | `src/hooks/useSeniorMode.ts` | Modo Sênior e fundo claro de alto contraste. |
 | `src/hooks/useThemeMode.tsx` | Tema claro ou escuro. |
@@ -212,6 +215,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | `src/styles/marquee.css` | Faixa festiva. |
 | `src/styles/back-to-top.css` | Botão de voltar ao topo. |
 | `src/styles/skeleton.css` | Carregamento. |
+| `src/styles/reveillon-promo.css` | Estilos da Promoção de Réveillon (claro, escuro e Modo Sênior). |
 | `src/styles/admin.css` | Painel. |
 
 ## `scripts/`
@@ -229,6 +233,7 @@ git ls-files api lib shared src scripts tests | xargs wc -l
 | Arquivo | O que cobre |
 |---|---|
 | `tests/catalog.test.ts` | Preços, carrinho e CPF |
+| `tests/reveillonPromo.test.tsx` | Promoção de Réveillon (7 alas a R$ 100 até 31/12 23h59, cupons e vitrine) |
 | `tests/checkout-and-webhooks.test.ts` | Criação, status e webhook |
 | `tests/late-payment.test.ts` | Pagamento depois dos 30 minutos |
 | `tests/catalog-stock-sync.test.ts` | Estoque igual na loja e no painel |
