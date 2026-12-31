@@ -78,8 +78,8 @@ const MARQUEE_PHRASES: readonly string[] = [
 ] as const;
 
 const REVEILLON_MARQUEE_PHRASES: readonly string[] = [
-  'PROMOÇÃO DE RÉVEILLON · 7 ALAS POR R$ 100',
-  'ALAS 04 · 06 · 07 · 10 · 12 · 13 · 18',
+  'PROMOÇÃO DE RÉVEILLON · 8 ALAS POR R$ 100',
+  'ALAS 03 · 04 · 06 · 07 · 10 · 12 · 13 · 18',
   'ATÉ 31/12 ÀS 23H59 (BRT)',
   'O IMPÉRIO DA ARTE DESCE O MORRO',
   '70 ANOS DE NOVO IMPÉRIO',

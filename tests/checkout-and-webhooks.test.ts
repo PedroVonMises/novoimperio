@@ -350,7 +350,7 @@ describe('checkout create, status, and webhook security', () => {
       {
         method: 'POST',
         headers: {},
-        body: { alaId: 'migrantes-da-esperanca', size: 'M', referralCode: 'bateria', buyer: VALID_BUYER },
+        body: { alaId: 'nos-do-morro', size: 'M', referralCode: 'bateria', buyer: VALID_BUYER },
       },
       createRes,
     );
@@ -1321,7 +1321,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': 'idem-cupom-1' },
         body: {
-          alaId: 'migrantes-da-esperanca',
+          alaId: 'nos-do-morro',
           size: 'M',
           couponCode: ' obrigado25 ',
           paymentMethod: 'PIX',
@@ -1358,7 +1358,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': 'idem-cupom-1' },
         body: {
-          alaId: 'migrantes-da-esperanca',
+          alaId: 'nos-do-morro',
           size: 'M',
           paymentMethod: 'PIX',
           buyer: VALID_BUYER,
@@ -1417,7 +1417,7 @@ describe('checkout create, status, and webhook security', () => {
         body: {
           items: [
             { alaId: 'nos-do-morro', size: 'G', quantity: 1 },
-            { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
+            { alaId: 'sereneta-d-favela', size: 'M', quantity: 1 },
           ],
           couponCode: 'OBRIGADO25',
           paymentMethod: 'PIX',
@@ -1601,7 +1601,7 @@ describe('checkout create, status, and webhook security', () => {
         method: 'POST',
         headers: { 'idempotency-key': 'idem-olodum-desc25' },
         body: {
-          alaId: 'migrantes-da-esperanca',
+          alaId: 'nos-do-morro',
           size: 'M',
           couponCode: 'DESCONTO25',
           paymentMethod: 'PIX',
@@ -1631,7 +1631,7 @@ describe('checkout create, status, and webhook security', () => {
         body: {
           items: [
             { alaId: 'nos-do-morro', size: 'G', quantity: 1 },
-            { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
+            { alaId: 'sereneta-d-favela', size: 'M', quantity: 1 },
           ],
           couponCode: 'desconto25',
           paymentMethod: 'PIX',

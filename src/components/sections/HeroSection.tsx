@@ -64,7 +64,7 @@ export function HeroSection({ onScrollToFantasias }: HeroSectionProps) {
           {reveillon.isActive && (
             <m.p className="hero__reveillon-strip" {...enterProps(0.2)}>
               <span>
-                Promoção de Réveillon: <strong>7 alas por R$ 100</strong> até 31/12 às 23h59
+                Promoção de Réveillon: <strong>8 alas por R$ 100</strong> até 31/12 às 23h59
               </span>
             </m.p>
           )}

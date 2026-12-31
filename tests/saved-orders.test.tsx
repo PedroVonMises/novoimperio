@@ -107,7 +107,7 @@ describe('Pedido salvo no aparelho', () => {
           : { status: 'PAID', paidAt: '2026-12-26' },
     })) as unknown as typeof fetch;
     const onClose = vi.fn();
-    render(<CostumeCheckoutModal isOpen onClose={onClose} />);
+    render(<CostumeCheckoutModal isOpen initialAlaId="nos-do-morro" onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Avançar para Dados/ }));
     fireEvent.change(screen.getByLabelText(/seu nome completo/i), {

@@ -217,7 +217,7 @@ interface ReveillonPriceTicketProps {
 }
 
 /**
- * Clean editorial badge marking the 7 Réveillon promotional alas (50% OFF).
+ * Clean editorial badge marking the 8 Réveillon promotional alas (50% OFF).
  */
 export function ReveillonPriceTicket({ label = 'RÉVEILLON · 50% OFF' }: ReveillonPriceTicketProps) {
   return (

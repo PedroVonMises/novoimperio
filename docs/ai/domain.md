@@ -13,7 +13,7 @@ Grupo do desfile cuja fantasia é vendida. Preço, tamanhos e cota ficam só em 
 - `funk` (Ala 16) tem cota zero e aparece como esgotada.
 - Máximo de 10 fantasias por pedido (`MAX_COSTUMES_PER_ORDER`).
 - Pedidos feitos entre `24/12/2026 23:59` e `25/12/2026 23:59:59` (`-03:00`) valem R$ 100 por unidade, por uma promoção de Natal já encerrada e removida do código.
-- **Promoção de Réveillon (`29/12/2026 00:00` até `31/12/2026 23:59:59`, `-03:00`):** as 7 alas numeradas **04, 06, 07, 10, 12, 13 e 18** valem **R$ 100** cada (50% OFF) e aparecem no topo da vitrine `#alas` por padrão. As demais alas numeradas (03, 14, 15, 16) mantêm R$ 200 e `amigos-do-imperio` mantém R$ 180 (pausada). Cupons (`OBRIGADO25` e `DESCONTO25`) não acumulam sobre itens promocionais (em carrinho misto, aplicam-se apenas às alas de R$ 200). A partir de `01/01/2027 00:00:00` (`-03:00`), tudo volta automaticamente ao preço regular.
+- **Promoção de Réveillon (`29/12/2026 00:00` até `31/12/2026 23:59:59`, `-03:00`):** as 8 alas numeradas **03, 04, 06, 07, 10, 12, 13 e 18** valem **R$ 100** cada (50% OFF) e aparecem no topo da vitrine `#alas` por padrão. As demais alas numeradas (14, 15, 16) mantêm R$ 200 e `amigos-do-imperio` mantém R$ 180 (pausada). Cupons (`OBRIGADO25` e `DESCONTO25`) não acumulam sobre itens promocionais (em carrinho misto, aplicam-se apenas às alas de R$ 200). A partir de `01/01/2027 00:00:00` (`-03:00`), tudo volta automaticamente ao preço regular.
 
 O servidor recalcula o preço; valor enviado pelo navegador nunca é usado.
 
