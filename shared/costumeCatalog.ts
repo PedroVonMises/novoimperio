@@ -30,6 +30,7 @@ export const REVEILLON_PROMO_END_MS = Date.parse(REVEILLON_PROMO_END_ISO);
 export const REVEILLON_PROMO_PRICE_BRL = 100;
 
 export const REVEILLON_PROMO_ALA_IDS = [
+  'migrantes-da-esperanca', // ALA 03
   'construindo-pontes', // ALA 04
   'janelas-e-sonhos', // ALA 06
   'noite-de-botequim-e-chores', // ALA 07

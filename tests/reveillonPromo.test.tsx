@@ -20,9 +20,8 @@ const LAST_SECOND_PROMO_MS = Date.parse('2026-12-31T23:59:59-03:00');
 const AFTER_PROMO_MS = Date.parse('2027-01-01T00:00:00-03:00');
 const BEFORE_PROMO_MS = Date.parse('2026-12-28T23:59:59-03:00');
 
-const PROMO_CODES = ['ALA 04', 'ALA 06', 'ALA 07', 'ALA 10', 'ALA 12', 'ALA 13', 'ALA 18'];
+const PROMO_CODES = ['ALA 03', 'ALA 04', 'ALA 06', 'ALA 07', 'ALA 10', 'ALA 12', 'ALA 13', 'ALA 18'];
 const REGULAR_IDS: CostumeAlaId[] = [
-  'migrantes-da-esperanca', // ALA 03
   'nos-do-morro', // ALA 14
   'sereneta-d-favela', // ALA 15
   'funk', // ALA 16
@@ -58,8 +57,8 @@ describe('Promoção de Réveillon Novo Império (até 31/12 23h59 BRT)', () => 
     expect(isReveillonPromoActive(AFTER_PROMO_MS)).toBe(false);
   });
 
-  it('aplica R$ 100 apenas para as 7 alas (04, 06, 07, 10, 12, 13 e 18) e mantém R$ 200 nas demais', () => {
-    expect(REVEILLON_PROMO_ALA_IDS).toHaveLength(7);
+  it('aplica R$ 100 apenas para as 8 alas (03, 04, 06, 07, 10, 12, 13 e 18) e mantém R$ 200 nas demais', () => {
+    expect(REVEILLON_PROMO_ALA_IDS).toHaveLength(8);
 
     const promoCodesResolved = REVEILLON_PROMO_ALA_IDS.map(
       (id) => ALAS_2027.find((ala) => ala.id === id)?.code,
@@ -104,12 +103,12 @@ describe('Promoção de Réveillon Novo Império (até 31/12 23h59 BRT)', () => 
       expect(promoOnly.cart.items[0].unitPriceBrl).toBe(100);
     }
 
-    // 3) Carrinho misto (Ala 04 R$ 100 + Ala 03 R$ 200) com DESCONTO25 -> 25% só sobre Ala 03 (R$ 50)
+    // 3) Carrinho misto (Ala 03 R$ 100 + Ala 14 R$ 200) com DESCONTO25 -> 25% só sobre Ala 14 (R$ 50)
     const mixed = resolveCheckoutCart(
       {
         items: [
-          { alaId: 'construindo-pontes', size: 'M', quantity: 1 },
-          { alaId: 'migrantes-da-esperanca', size: 'G', quantity: 1 },
+          { alaId: 'migrantes-da-esperanca', size: 'M', quantity: 1 },
+          { alaId: 'nos-do-morro', size: 'G', quantity: 1 },
         ],
         couponCode: 'DESCONTO25',
       },
@@ -141,7 +140,7 @@ describe('Promoção de Réveillon Novo Império (até 31/12 23h59 BRT)', () => 
     ).toBe(false);
   });
 
-  it('coloca as 7 alas promocionais no topo da vitrine por padrão durante o Réveillon e permite filtrar só as 7', () => {
+  it('coloca as 8 alas promocionais no topo da vitrine por padrão durante o Réveillon e permite filtrar só as 8', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(DURING_PROMO_MS));
 
@@ -155,21 +154,21 @@ describe('Promoção de Réveillon Novo Império (até 31/12 23h59 BRT)', () => 
     // Banner ativo
     expect(screen.getByText(/PROMOÇÃO DE RÉVEILLON · VÁLIDA ATÉ 31\/12 ÀS 23H59/i)).toBeInTheDocument();
 
-    // Ordem padrão: 7 promocionais no topo (04, 06, 07, 10, 12, 13, 18)
+    // Ordem padrão: 8 promocionais no topo (03, 04, 06, 07, 10, 12, 13, 18)
     const cards = Array.from(document.querySelectorAll('.ala-card'));
     expect(cards).toHaveLength(11);
-    const firstSevenCodes = cards
-      .slice(0, 7)
+    const firstEightCodes = cards
+      .slice(0, 8)
       .map((card) => within(card as HTMLElement).getByText(/^ALA \d+/).textContent?.slice(0, 6));
-    expect(firstSevenCodes).toEqual(PROMO_CODES);
+    expect(firstEightCodes).toEqual(PROMO_CODES);
 
-    // 7 selos promocionais renderizados
-    expect(screen.getAllByText(/RÉVEILLON · 50% OFF/i)).toHaveLength(7);
+    // 8 selos promocionais renderizados
+    expect(screen.getAllByText(/RÉVEILLON · 50% OFF/i)).toHaveLength(8);
 
-    // Filtro rápido mostra apenas as 7 alas a R$ 100
+    // Filtro rápido mostra apenas as 8 alas a R$ 100
     const filterBtn = screen.getByRole('button', { name: /Promoção Réveillon/i });
     fireEvent.click(filterBtn);
-    expect(document.querySelectorAll('.ala-card')).toHaveLength(7);
+    expect(document.querySelectorAll('.ala-card')).toHaveLength(8);
   });
 
   it('oculta o banner e restaura valores regulares após 01/01/2027 00:00', () => {

@@ -112,7 +112,7 @@ export function AlasShowcaseSection({
   } else if (sortOrder === 'desc') {
     filteredAlas = [...filteredAlas].sort((a, b) => alaNumber(b) - alaNumber(a));
   } else if (reveillon.isActive) {
-    // Durante o Réveillon (até 31/12 23h59): as 7 alas promocionais vêm no topo em ordem numérica,
+    // Durante o Réveillon (até 31/12 23h59): as 8 alas promocionais vêm no topo em ordem numérica,
     // seguidas das demais alas disponíveis e por fim as esgotadas.
     filteredAlas = [...filteredAlas].sort((a, b) => {
       const aPromo = reveillon.isAlaPromo(a.id);

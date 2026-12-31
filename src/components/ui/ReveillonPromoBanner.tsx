@@ -27,7 +27,7 @@ export function ReveillonPromoBanner({
   return (
     <aside
       className="reveillon-banner"
-      aria-label="Promoção de Réveillon Novo Império — 7 alas por R$ 100 até 31 de dezembro às 23h59"
+      aria-label={`Promoção de Réveillon Novo Império — ${promoAlas.length} alas por R$ 100 até 31 de dezembro às 23h59`}
     >
       <div className="reveillon-banner__top">
         <div className="reveillon-banner__brand">
@@ -37,7 +37,7 @@ export function ReveillonPromoBanner({
               PROMOÇÃO DE RÉVEILLON · VÁLIDA ATÉ 31/12 ÀS 23H59
             </p>
             <h3 className="reveillon-banner__title">
-              7 Alas por{' '}
+              {promoAlas.length} Alas por{' '}
               <span className="reveillon-banner__price-highlight">
                 {formatBrl(promoPriceBrl)}
               </span>{' '}
@@ -103,7 +103,7 @@ export function ReveillonPromoBanner({
         <div
           className="reveillon-banner__alas"
           role="group"
-          aria-label="Atalhos das 7 alas na promoção de Réveillon"
+          aria-label={`Atalhos das ${promoAlas.length} alas na promoção de Réveillon`}
         >
           <span className="reveillon-banner__alas-label">Alas a R$ 100:</span>
           {promoAlas.map((ala) => (
@@ -128,12 +128,12 @@ export function ReveillonPromoBanner({
           {promoFilterActive ? (
             <>
               <CheckCircle size={16} aria-hidden="true" />
-              <span>Mostrando só as 7 Alas a R$ 100</span>
+              <span>Mostrando só as {promoAlas.length} Alas a R$ 100</span>
             </>
           ) : (
             <>
               <ArrowDown size={16} aria-hidden="true" />
-              <span>Filtrar só as 7 Alas a R$ 100</span>
+              <span>Filtrar só as {promoAlas.length} Alas a R$ 100</span>
             </>
           )}
         </ActionButton>
